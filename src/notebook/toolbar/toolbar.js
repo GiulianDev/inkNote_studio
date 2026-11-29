@@ -31,7 +31,7 @@ import {
 } from '../../shared/core/app-settings.js';
 import {
   getToolbarSettings, getActiveTool, getActiveToolConfig,
-  updateToolbarSettings, getEraserRadius, STROKE_STYLES,
+  updateToolbarSettings, STROKE_STYLES,
   onToolbarSettingsChanged
 } from './toolbar-settings.js';
 import {
@@ -216,6 +216,14 @@ export function mountToolbar() {
 
   on('auth:changed', () => {
     syncSendMenuAuthState();
+  });
+
+  on('editor:page-count-changed', () => {
+    refreshPageCounter();
+  });
+
+  on('editor:dock-drawing-hidden', ({ hidden, immediate } = {}) => {
+    setDockDrawingHidden(!!hidden, { immediate: !!immediate });
   });
 
   _mounted = true;

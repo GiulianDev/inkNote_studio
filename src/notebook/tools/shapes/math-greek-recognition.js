@@ -285,16 +285,6 @@ function buildSquareBracketUnit(side) {
   ];
 }
 
-function buildSummationUnit() {
-  return [
-    { x: 1.0, y: 0.0 },
-    { x: 0.0, y: 0.0 },
-    { x: 0.56, y: 0.5 },
-    { x: 0.0, y: 1.0 },
-    { x: 1.0, y: 1.0 }
-  ];
-}
-
 function buildAlphaUnit() {
   // α: parte alto-destra, scende girando a sinistra, torna in basso a destra
   const pts = [];
@@ -1334,7 +1324,6 @@ export function recognizeGreekMultiStroke(newPts, existingStrokes) {
 
   // 5. λ a 2 tratti: diagonale principale `\` + gamba `/` da metà verso basso-sinistra
   if (bar && bar.angleDeg >= 30 && bar.angleDeg <= 78) {
-    const newDx = bar.b.x - bar.a.x;
     const newDy = bar.b.y - bar.a.y;
     const newTop = newDy >= 0 ? bar.a : bar.b;
     const newBot = newDy >= 0 ? bar.b : bar.a;

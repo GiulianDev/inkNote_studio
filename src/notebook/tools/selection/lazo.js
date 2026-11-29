@@ -32,16 +32,17 @@ import { clearOverlay } from '../../render/canvas-overlay.js';
 import { layoutTextBox } from '../../render/text-box-render.js';
 import {
   redrawSelectionOverlay,
-  getSelectionBoundingBox, getVisualBoundingBox, getHandlePositions,
+  hasLassoSelectionItems,
+  getVisualBoundingBox, getHandlePositions,
   isPointInBBox, hitTestHandle, findClosestPointInSelection,
-  drawLassoIncrementalOnOverlay, drawSelectionBBoxOnOverlay
+  drawLassoIncrementalOnOverlay
 } from './lasso-overlay.js';
 import { pushHistory } from '../../history/history.js';
 import { scheduleSave } from '../../../shared/persistence/autosave.js';
 import { markPageDirty } from '../../../shared/persistence/session.js';
 import { packStrokes, unpackStrokes } from '../../../shared/persistence/serialization.js';
 import { pagePool } from '../../editor/page-pool.js';
-import { getCanvasCoords, getCanvasRect } from '../tool-shared.js';
+import { getCanvasCoords, getCanvasRect } from '../pointer-utils.js';
 import { getVisualViewportRect } from '../../../shared/ui-components/floating-menu-position.js';
 import { getEditorTopObstructionBottom } from '../../../shared/ui-components/floating-menu.js';
 import {
@@ -73,8 +74,7 @@ function _setCanvasCursor(pageData, cursor) {
 }
 
 export function hasLassoSelection() {
-  return (state.selectedStrokes.length > 0) ||
-    (Array.isArray(state.selectedTextBoxes) && state.selectedTextBoxes.length > 0);
+  return hasLassoSelectionItems();
 }
 
 export function hasLassoClipboard() {

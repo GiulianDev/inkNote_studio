@@ -8,8 +8,16 @@ import { state } from '../../shared/core/state.js';
 import { emit } from '../../shared/core/events.js';
 import { scheduleSave } from '../../shared/persistence/autosave.js';
 import { packStroke } from '../../shared/persistence/serialization.js';
-import { normalizeTextBoxes, resetTextToolState, commitActiveTextBox } from '../tools/text.js';
+import { normalizeTextBoxes } from '../tools/text-helpers.js';
 import { isAnyModalOpen } from '../../shared/ui-components/modal.js';
+
+let _commitActiveTextBox = () => false;
+let _resetTextToolState = () => {};
+
+export function registerHistoryTextAdapters({ commitActiveTextBox, resetTextToolState } = {}) {
+  if (typeof commitActiveTextBox === 'function') _commitActiveTextBox = commitActiveTextBox;
+  if (typeof resetTextToolState === 'function') _resetTextToolState = resetTextToolState;
+}
 
 const MAX_HISTORY_STEPS = 20;
 const MAX_CACHED_PAGES = 6;
@@ -279,7 +287,7 @@ export function resetHistory() {
 
 export function undo() {
   if (state.editingTextBoxId) {
-    commitActiveTextBox({ deselect: true });
+    _commitActiveTextBox({ deselect: true });
   }
   flushHistory();
   if (historyState.index <= 0) return;
@@ -291,7 +299,7 @@ export function undo() {
 
 export function redo() {
   if (state.editingTextBoxId) {
-    commitActiveTextBox({ deselect: true });
+    _commitActiveTextBox({ deselect: true });
   }
   flushHistory();
   if (historyState.index >= historyState.stack.length - 1) return;
@@ -327,7 +335,7 @@ function _applySnapshot(snap) {
   state.dragStartPoint = null;
   state.selectionMoved = false;
   document.getElementById('selectionMenu')?.classList.add('hidden');
-  resetTextToolState();
+  _resetTextToolState();
 
   const prevPattern = state.bgPattern;
   const patternChanged = !!(snap.bgPattern && snap.bgPattern !== prevPattern);

@@ -162,7 +162,7 @@ export function decompressPageBundle(compressed) {
  */
 export function terminateWorker() {
   if (_worker) {
-    try { _worker.terminate(); } catch (e) {}
+    try { _worker.terminate(); } catch {}
     _worker = null;
     for (const p of _pending.values()) p.reject(new Error('worker terminated'));
     _pending.clear();

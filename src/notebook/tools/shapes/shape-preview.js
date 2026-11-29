@@ -11,7 +11,7 @@ import {
 } from '../../render/canvas-helpers.js';
 import { fastHypot } from '../../../shared/core/helpers.js';
 import { computeLineAngleDegrees } from './line-snap.js';
-import { renderFullStroke, computeStrokeWidth, _buildLineDash } from '../../render/render.js';
+import { renderFullStroke, computeStrokeWidth, _buildLineDash } from '../../render/stroke-renderer.js';
 
 export function drawPendingShape(ctx, forceTargetDark) {
   const ps = state.pendingShape;

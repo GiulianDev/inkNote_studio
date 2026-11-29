@@ -17,6 +17,11 @@ export function getSelectionBoundingBox(includePad = true) {
   return getSelectionBBoxFromItems(state.selectedStrokes, state.selectedTextBoxes, pad);
 }
 
+export function hasLassoSelectionItems() {
+  return (state.selectedStrokes.length > 0) ||
+    (Array.isArray(state.selectedTextBoxes) && state.selectedTextBoxes.length > 0);
+}
+
 export function getVisualBoundingBoxFromReal(real, scale = 1) {
   if (!real) return null;
   const safeScale = Math.max(0.05, scale || 1);

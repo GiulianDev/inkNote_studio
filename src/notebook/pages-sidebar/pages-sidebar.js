@@ -34,7 +34,7 @@ import {
   getSettings, updateSettings, onSettingsChanged
 } from '../../shared/core/app-settings.js';
 import { onToolbarSettingsChanged } from '../toolbar/toolbar-settings.js';
-import { computeStrokeWidth, _buildLineDash } from '../render/render.js';
+import { computeStrokeWidth, _buildLineDash } from '../render/stroke-renderer.js';
 import { drawTextBoxOnCanvas } from '../render/text-box-render.js';
 import { invalidateClampCache } from '../viewport/transform.js';
 import {
@@ -706,7 +706,7 @@ function _setupSortable() {
   if (!list) return;
 
   if (_sortableInstance) {
-    try { _sortableInstance.destroy(); } catch (e) {}
+    try { _sortableInstance.destroy(); } catch {}
     _sortableInstance = null;
   }
 
@@ -797,7 +797,7 @@ function _clearThumbnailsDOM() {
   }
   _pendingContentKeys.clear();
   if (_sortableInstance) {
-    try { _sortableInstance.destroy(); } catch (e) {}
+    try { _sortableInstance.destroy(); } catch {}
     _sortableInstance = null;
   }
   _thumbCanvases.clear();

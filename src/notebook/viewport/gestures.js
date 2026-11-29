@@ -111,7 +111,7 @@ function _clearTouchPointers(viewportEl) {
   for (const [id, ptr] of viewport.activePointers) {
     if (!isPenPointerType(ptr.pointerType)) {
       viewport.activePointers.delete(id);
-      try { viewportEl.releasePointerCapture(id); } catch (err) {}
+      try { viewportEl.releasePointerCapture(id); } catch {}
     }
   }
 }
@@ -449,7 +449,7 @@ export function setupViewportGestures() {
       _startedAtBottom = !!(c0.bounds &&
         Math.abs(viewport.y - c0.bounds.minY) < 2);
 
-      try { viewportEl.setPointerCapture(e.pointerId); } catch (err) {}
+      try { viewportEl.setPointerCapture(e.pointerId); } catch {}
       return;
     }
 
@@ -459,7 +459,7 @@ export function setupViewportGestures() {
 
       if (initDist < PINCH_MIN_INITIAL_DIST || initDist > PINCH_MAX_INITIAL_DIST) {
         viewport.activePointers.delete(e.pointerId);
-        try { viewportEl.releasePointerCapture(e.pointerId); } catch (err) {}
+        try { viewportEl.releasePointerCapture(e.pointerId); } catch {}
         return;
       }
 
@@ -477,7 +477,7 @@ export function setupViewportGestures() {
       };
       viewport.pinchStartTransform = { x: viewport.x, y: viewport.y, scale: viewport.scale };
 
-      try { viewportEl.setPointerCapture(e.pointerId); } catch (err) {}
+      try { viewportEl.setPointerCapture(e.pointerId); } catch {}
       return;
     }
   };
@@ -607,7 +607,7 @@ export function setupViewportGestures() {
     if (!viewport.activePointers.has(e.pointerId)) return;
 
     viewport.activePointers.delete(e.pointerId);
-    try { viewportEl.releasePointerCapture(e.pointerId); } catch (err) {}
+    try { viewportEl.releasePointerCapture(e.pointerId); } catch {}
 
     if (viewport.activePointers.size === 0) {
       const shouldAddPage = _panCommitted && _startedAtBottom && state.pullOverscrollY >= PULL_THRESHOLD;

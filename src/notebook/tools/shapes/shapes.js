@@ -9,9 +9,9 @@
  */
 
 import { state } from '../../../shared/core/state.js';
-import { SHAPE_CAPABLE_TOOLS } from '../../render/canvas-helpers.js';
 import { showToast } from '../../../shared/ui-components/toast.js';
-import { renderFullStroke, redrawPageCanvas } from '../../render/render.js';
+import { renderFullStroke } from '../../render/stroke-renderer.js';
+import { redrawPageCanvas } from '../../render/render.js';
 import { clearOverlay } from '../../render/canvas-overlay.js';
 import { renderPendingShapeOnOverlay } from './shape-preview.js';
 import { invalidateStrokeBitmap } from '../../render/stroke-cache.js';

@@ -2,7 +2,7 @@
 // SHORTCUTS TASTIERA
 // ============================================================
 
-import { state, viewport } from '../../shared/core/state.js';
+import { state } from '../../shared/core/state.js';
 import { showToast, showStatusBadge } from '../../shared/ui-components/toast.js';
 import { setTool } from '../toolbar/toolbar.js';
 import { forceSave } from '../../shared/persistence/autosave.js';

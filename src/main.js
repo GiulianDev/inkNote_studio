@@ -49,7 +49,9 @@ import {
   hideSelectionStylePopover,
   isSelectionStylePopoverOpen
 } from './notebook/tools/selection/lazo.js';
-import { normalizeTextBoxes } from './notebook/tools/text.js';
+import { commitActiveTextBox, resetTextToolState } from './notebook/tools/text.js';
+import { normalizeTextBoxes } from './notebook/tools/text-helpers.js';
+import { registerHistoryTextAdapters } from './notebook/history/history.js';
 import { setupViewportGestures } from './notebook/viewport/gestures.js';
 import { setupKeyboardShortcuts } from './notebook/shortcuts/keyboard.js';
 import { openHelpModal } from './notebook/shortcuts/shortcuts-modal.js';
@@ -171,6 +173,7 @@ window.addEventListener('load', async () => {
 
   // 5. Handler editor + adapter cross-layer + binding UI (ora tutti gli id esistono).
   registerSessionAdapters({ getToolbarSettingsForSave, normalizeTextBoxes });
+  registerHistoryTextAdapters({ commitActiveTextBox, resetTextToolState });
   registerSyncNotebookHandlers({ openNotebook, closeNotebookIfOpen });
   registerBackupNotebookHandlers({ closeNotebookIfOpen });
   registerLibraryNotebookHandlers({

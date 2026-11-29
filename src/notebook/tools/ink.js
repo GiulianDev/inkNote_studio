@@ -6,10 +6,10 @@
 
 import { state, viewport } from '../../shared/core/state.js';
 import { getDeviceProfile } from '../platform/profiles/index.js';
-import { SHAPE_CAPABLE_TOOLS, isPaperDark } from '../render/canvas-helpers.js';
+import { SHAPE_CAPABLE_TOOLS } from '../render/canvas-helpers.js';
 import { emit } from '../../shared/core/events.js';
 import { showToast } from '../../shared/ui-components/toast.js';
-import { drawDotOnly, renderFullStroke } from '../render/render.js';
+import { drawDotOnly, renderFullStroke } from '../render/stroke-renderer.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
 import { renderPendingShapeOnOverlay } from './shapes/shape-preview.js';
 import { clearPredictions } from '../render/prediction.js';
@@ -27,9 +27,11 @@ import { finalizeScribble } from './scribble.js';
 import { pushHistory } from '../history/history.js';
 import { scheduleSave } from '../../shared/persistence/autosave.js';
 import {
-  getCanvasCoords, getCanvasRect, pushPointsToBatch, scheduleFlush,
-  isPredictionSupported, drawPredictions, clearLineHoldTimer,
-  resetLastValidPenPressure, seedLastValidPenPressure
+  getCanvasCoords, getCanvasRect, resetLastValidPenPressure, seedLastValidPenPressure
+} from './pointer-utils.js';
+import {
+  pushPointsToBatch, scheduleFlush,
+  isPredictionSupported, drawPredictions, clearLineHoldTimer
 } from './tool-shared.js';
 
 export function beginInkStroke(point) {

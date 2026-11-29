@@ -11,7 +11,7 @@
 
 import { state, viewport } from '../../shared/core/state.js';
 import { PAGE_WIDTH, PAGE_HEIGHT } from '../render/canvas-helpers.js';
-import { on } from '../../shared/core/events.js';
+import { emit, on } from '../../shared/core/events.js';
 import { generatePageId } from '../../shared/core/helpers.js';
 import { showToast } from '../../shared/ui-components/toast.js';
 import { showConfirmDialog } from '../../shared/ui-components/confirm-dialog.js';
@@ -25,9 +25,9 @@ import {
 } from '../../shared/persistence/session.js';
 import { clearSelection, hasLassoSelection } from '../tools/selection/lazo.js';
 import {
-  commitActiveTextBox, resetTextToolState, normalizeTextBoxes
+  commitActiveTextBox, resetTextToolState
 } from '../tools/text.js';
-import { refreshPageCounter } from '../toolbar/toolbar.js';
+import { normalizeTextBoxes } from '../tools/text-helpers.js';
 import {
   applyTransform, applyPinchTransform, clampViewport, invalidateClampCache
 } from '../viewport/transform.js';
@@ -97,7 +97,7 @@ export function addNewPage() {
   markPageDirty(newPage.pageId);
   markOrderDirty();
 
-  refreshPageCounter();
+  emit('editor:page-count-changed');
   scheduleSave({ markDirty: false, immediate: true });
   syncHistoryToPage();
   scheduleResolutionRefresh();
@@ -300,7 +300,7 @@ export function updateActivePageFromViewport() {
       commitActiveTextBox({ deselect: true });
     }
     state.activePageIndex = page.index;
-    refreshPageCounter();
+    emit('editor:page-count-changed');
     syncHistoryToPage();
     pagePool.updateAround(state.activePageIndex);
     scheduleSave({ markDirty: false, silent: true });
@@ -438,7 +438,7 @@ export function deletePage(index) {
     applyTransform(false);
   }
 
-  refreshPageCounter();
+  emit('editor:page-count-changed');
   pagePool.updateAround(state.activePageIndex);
   dropPageHistory(page.pageId);
   syncHistoryToPage();
@@ -485,7 +485,7 @@ export function movePage(from, to) {
 
   markOrderDirty();
 
-  refreshPageCounter();
+  emit('editor:page-count-changed');
   pagePool.updateAround(state.activePageIndex);
   invalidateClampCache();
   syncHistoryToPage();
@@ -546,7 +546,7 @@ export function scrollToPage(index) {
   }
 
   state.activePageIndex = index;
-  refreshPageCounter();
+  emit('editor:page-count-changed');
   if (pageChanged) syncHistoryToPage();
   applyTransform(true);
   pagePool.updateAround(index);
@@ -590,7 +590,7 @@ function restorePageFromSnapshot(snap) {
     }
   }
 
-  refreshPageCounter();
+  emit('editor:page-count-changed');
   invalidateClampCache();
   refreshCanvasResolution(false);
 }

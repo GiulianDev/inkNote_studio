@@ -144,7 +144,7 @@ export function resamplePolyline(pts, spacing = 4.5) {
   let acc = 0;
   let prev = pts[0];
   for (let i = 1; i < pts.length; i++) {
-    let curr = pts[i];
+    const curr = pts[i];
     let dx = curr.x - prev.x;
     let dy = curr.y - prev.y;
     let d = Math.hypot(dx, dy);
@@ -252,7 +252,7 @@ function _extractClosedCorners(uPts, cx, cy, eps, minEdgeLen, minTurnDeg) {
 
   const simp = rdpSimplify(loop, eps);
   if (simp.length >= 2) simp.pop();
-  let verts = simp.map(p => ({ x: p.x, y: p.y }));
+  const verts = simp.map(p => ({ x: p.x, y: p.y }));
 
   // Mergia vertici ravvicinati e rimuovi quasi-collineari
   const minTurnCos = Math.cos(minTurnDeg * Math.PI / 180);

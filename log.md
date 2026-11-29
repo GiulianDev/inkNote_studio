@@ -1,6 +1,10 @@
 # InkNote Studio — Changelog
 
 ## v0.2.16 — 2026-11-29
+- **Eliminazione cicli in `src/notebook/` e pulizia completa warning ESLint**:
+  - Estratti i moduli puri `notebook/render/stroke-renderer.js`, `notebook/tools/text-helpers.js` e `notebook/tools/pointer-utils.js` (con suite di unit test `text-helpers.test.js` e `pointer-utils.test.js`), rimuovendo il ciclo di rendering `render.js ↔ stroke-cache.js`.
+  - Disaccoppiati `editor/pages.js` e `tools/dispatcher.js` da `toolbar/toolbar.js` tramite eventi (`editor:page-count-changed`, `editor:dock-drawing-hidden`), e introdotti gli adapter espliciti `registerHistoryTextAdapters` in `history/history.js` (cablati da `main.js`) insieme a `hasLassoSelectionItems()` in `lasso-overlay.js` per sciogliere il ciclo tra `history/`, `page-pool.js`, `text.js` e `lazo.js`.
+  - Azzerati tutti i 44 warning ESLint residui tra `src/notebook/` e `src/shared/` mantenendo 263 unit test verdi.
 - **Unificazione `shared/persistence/` (`backup/` & `sync/`) e disaccoppiamento completo di `src/shared/`**:
   - Spostato `backup-format.js` al livello base di `shared/persistence/` (condiviso tra `persistence/backup/` e `sharing/`), raccolti i moduli `.inknote` in `shared/persistence/backup/` e il motore/UI di sincronizzazione cloud in `shared/persistence/sync/`.
   - Disaccoppiati `db.js` e `autosave.js` rispettivamente da `sync-helpers.js` (tombstone gestite tramite eventi `db:item-saved` / `db:items-deleted`) e da `ui-components/toast.js` (notifiche UI tramite evento `autosave:status`).

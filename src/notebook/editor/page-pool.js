@@ -11,8 +11,7 @@ import { state, viewport } from '../../shared/core/state.js';
 import { PAGE_WIDTH, PAGE_HEIGHT } from '../render/canvas-helpers.js';
 import { getDeviceProfile } from '../platform/profiles/index.js';
 import { redrawPageCanvas } from '../render/render.js';
-import { redrawSelectionOverlay } from '../tools/selection/lasso-overlay.js';
-import { hasLassoSelection } from '../tools/selection/lazo.js';
+import { redrawSelectionOverlay, hasLassoSelectionItems } from '../tools/selection/lasso-overlay.js';
 
 const POOL_SIZE = 5;
 const POOL_RADIUS = 2;
@@ -55,13 +54,13 @@ class PageRendererPool {
       slot.ctx.setTransform(1, 0, 0, 1, 0, 0);
       slot.ctx.clearRect(0, 0, slot.canvas.width, slot.canvas.height);
       slot.ctx.restore();
-    } catch (e) {}
+    } catch {}
     try {
       slot.overlayCtx.save();
       slot.overlayCtx.setTransform(1, 0, 0, 1, 0, 0);
       slot.overlayCtx.clearRect(0, 0, slot.overlayCanvas.width, slot.overlayCanvas.height);
       slot.overlayCtx.restore();
-    } catch (e) {}
+    } catch {}
     if (slot.overlayCanvas) {
       slot.overlayCanvas.style.opacity = '';
       slot.overlayCanvas.style.mixBlendMode = '';
@@ -72,8 +71,8 @@ class PageRendererPool {
     for (const slot of this.slots) {
       this._clearSlotCanvas(slot);
       if (slot.wrapper) {
-        try { slot.wrapper.removeChild(slot.canvas); } catch (e) {}
-        try { slot.wrapper.removeChild(slot.overlayCanvas); } catch (e) {}
+        try { slot.wrapper.removeChild(slot.canvas); } catch {}
+        try { slot.wrapper.removeChild(slot.overlayCanvas); } catch {}
       }
       const page = slot.pageIndex >= 0 ? state.pages[slot.pageIndex] : null;
       if (page) {
@@ -121,8 +120,8 @@ class PageRendererPool {
       }
     }
     if (slot.wrapper) {
-      try { slot.wrapper.removeChild(slot.canvas); } catch (e) {}
-      try { slot.wrapper.removeChild(slot.overlayCanvas); } catch (e) {}
+      try { slot.wrapper.removeChild(slot.canvas); } catch {}
+      try { slot.wrapper.removeChild(slot.overlayCanvas); } catch {}
     }
     this._clearSlotCanvas(slot);
     slot.pageIndex = -1;
@@ -264,7 +263,7 @@ function _resizeSlot(slot, page, cachedVpRect = null, opts = {}) {
   page.overlayCtx = slot.overlayCtx;
   if (opts && opts.skipRedraw) return;
   redrawPageCanvas(page);
-  if (page.index === state.activePageIndex && hasLassoSelection()) {
+  if (page.index === state.activePageIndex && hasLassoSelectionItems()) {
     redrawSelectionOverlay(page);
   }
 }

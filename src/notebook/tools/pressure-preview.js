@@ -13,7 +13,7 @@ import { state } from '../../shared/core/state.js';
 import { on } from '../../shared/core/events.js';
 import { getEffectiveColor } from '../render/canvas-helpers.js';
 import { onSettingsChanged } from '../../shared/core/app-settings.js';
-import { computeStrokeWidth } from '../render/render.js';
+import { computeStrokeWidth } from '../render/stroke-renderer.js';
 import { renderPencilPreviewStroke } from '../render/pencil-grain.js';
 import {
   getPressureParams,

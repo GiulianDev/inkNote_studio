@@ -13,9 +13,13 @@
 
 import { state, viewport } from '../../shared/core/state.js';
 import { getDeviceProfile } from '../platform/profiles/index.js';
+import { emit } from '../../shared/core/events.js';
 import {
   getCanvasCoords, invalidateStrokeRect, resetPointPool,
-  pushPointsToBatch, forceFlushNow, cancelFlush, isPenEraser, resetLastValidPenPressure
+  isPenEraser, resetLastValidPenPressure
+} from './pointer-utils.js';
+import {
+  pushPointsToBatch, forceFlushNow, cancelFlush
 } from './tool-shared.js';
 import {
   updateEraserCursor, hideEraserCursor, shouldShowEraserCursor,
@@ -25,20 +29,18 @@ import {
 import { clearPredictions } from '../render/prediction.js';
 import { flushHistory, pushHistory, syncHistoryToPage } from '../history/history.js';
 import { scheduleSave } from '../../shared/persistence/autosave.js';
-import { refreshPageCounter, setDockDrawingHidden } from '../toolbar/toolbar.js';
 import { finalizePendingShape } from './shapes/shapes.js';
 import { resetScribbleState } from './scribble.js';
 import {
   clearSelection, applyResizeSelection, endResizeSelection,
   beginLasso, moveLasso, endLasso, flushLassoFrame,
-  beginSelectionDrag, moveSelectionDrag, endSelectionDrag,
+  moveSelectionDrag, endSelectionDrag,
   resetSelectionDragState, updateCursorForSelection,
   hasLassoSelection, canStartLassoDragOnTouch,
   isSelectionStylePopoverOpen, hideSelectionStylePopover
 } from './selection/lazo.js';
-import { redrawPageCanvas, getStrokeBBoxCanvas } from '../render/render.js';
-import { clearOverlay, clearOverlayBBox } from '../render/canvas-overlay.js';
-import { redrawSelectionOverlay } from './selection/lasso-overlay.js';
+import { redrawPageCanvas } from '../render/render.js';
+import { clearOverlay } from '../render/canvas-overlay.js';
 import { beginInkStroke, moveInkStroke, endInkStroke } from './ink.js';
 import {
   beginTextPointer, moveTextPointer, endTextPointer,
@@ -124,7 +126,7 @@ export function handlePointerDown(e, pageData) {
     const orphanPage = state.currentPageForPointer || pageData;
     const prevPointerId = state.currentPointerId;
     if (prevPointerId !== null && orphanPage?.wrapper) {
-      try { orphanPage.wrapper.releasePointerCapture(prevPointerId); } catch (err) {}
+      try { orphanPage.wrapper.releasePointerCapture(prevPointerId); } catch {}
     }
     if (orphanPage && orphanPage.canvas) {
       if (state.activeTool === 'text' && !state._penEraserActive && state.isDrawing) {
@@ -182,11 +184,11 @@ export function handlePointerDown(e, pageData) {
     state.currentPointerId = e.pointerId;
     state.currentPageForPointer = pageData;
     state._penEraserActive = false;
-    refreshPageCounter();
+    emit('editor:page-count-changed');
     const point = getCanvasCoords(e, pageData.canvas);
     beginTextPointer(pageData, point);
     if (state.isDrawing) {
-      try { pageData.wrapper.setPointerCapture(e.pointerId); } catch (err) {}
+      try { pageData.wrapper.setPointerCapture(e.pointerId); } catch {}
     }
     return;
   }
@@ -195,20 +197,20 @@ export function handlePointerDown(e, pageData) {
     commitActiveTextBox({ deselect: true });
   }
 
-  try { pageData.wrapper.setPointerCapture(e.pointerId); } catch (err) {}
+  try { pageData.wrapper.setPointerCapture(e.pointerId); } catch {}
 
   state.activePageIndex = pageData.index;
   if (pageChanged) syncHistoryToPage();
   state.currentPointerId = e.pointerId;
   state.currentPageForPointer = pageData;
   state._penEraserActive = penEraser;
-  refreshPageCounter();
+  emit('editor:page-count-changed');
 
   const point = getCanvasCoords(e, pageData.canvas);
 
   const effectiveTool = penEraser ? 'eraser' : state.activeTool;
 
-  setDockDrawingHidden(true);
+  emit('editor:dock-drawing-hidden', { hidden: true });
 
   if (effectiveTool === 'lasso') return beginLasso(pageData, point);
 
@@ -286,7 +288,7 @@ export function handlePointerUp(e, pageData) {
   if (e.pointerId !== state.currentPointerId) return;
 
   if (isTextToolGesture) {
-    try { pageData.wrapper.releasePointerCapture(e.pointerId); } catch (err) {}
+    try { pageData.wrapper.releasePointerCapture(e.pointerId); } catch {}
     const wasDraggingText = state.isDrawing;
     state.isDrawing = false;
     state.currentPointerId = null;
@@ -296,7 +298,7 @@ export function handlePointerUp(e, pageData) {
     return;
   }
 
-  setDockDrawingHidden(false);
+  emit('editor:dock-drawing-hidden', { hidden: false });
 
   if (!shouldShowEraserCursor(e)) hideEraserCursor();
 
@@ -344,13 +346,13 @@ export function handlePointerUp(e, pageData) {
 
   if (state.pendingShape) {
     endInkStroke(pageData);
-    try { pageData.wrapper.releasePointerCapture(e.pointerId); } catch (err) {}
+    try { pageData.wrapper.releasePointerCapture(e.pointerId); } catch {}
     state.isDrawing = false; state.currentPointerId = null; state.currentPageForPointer = null;
     resetSelectionDragState(); resetPointPool(); invalidateStrokeRect();
     return;
   }
 
-  try { pageData.wrapper.releasePointerCapture(e.pointerId); } catch (err) {}
+  try { pageData.wrapper.releasePointerCapture(e.pointerId); } catch {}
 
   if (state.scribbleMode) {
     endInkStroke(pageData);
@@ -393,7 +395,7 @@ export function handlePointerUp(e, pageData) {
 }
 
 export function abortCurrentDrawing() {
-  setDockDrawingHidden(false);
+  emit('editor:dock-drawing-hidden', { hidden: false });
   if (state.pendingShape) finalizePendingShape();
   hideEraserCursor();
   cancelFlush();
@@ -401,7 +403,7 @@ export function abortCurrentDrawing() {
   const currPage = state.currentPageForPointer || state.pages[state.activePageIndex];
   if (state.activeTool === 'text' && state.isDrawing) {
     if (state.currentPointerId !== null && state.currentPageForPointer) {
-      try { state.currentPageForPointer.wrapper.releasePointerCapture(state.currentPointerId); } catch (err) {}
+      try { state.currentPageForPointer.wrapper.releasePointerCapture(state.currentPointerId); } catch {}
     }
     state.isDrawing = false;
     state.currentPointerId = null;
@@ -410,14 +412,14 @@ export function abortCurrentDrawing() {
   }
   if (state.isResizingSelection) {
     if (state.currentPointerId !== null && state.currentPageForPointer) {
-      try { state.currentPageForPointer.wrapper.releasePointerCapture(state.currentPointerId); } catch (err) {}
+      try { state.currentPageForPointer.wrapper.releasePointerCapture(state.currentPointerId); } catch {}
     }
     if (currPage?.canvas) endResizeSelection(currPage, state.selectionMoved);
     state.currentPointerId = null;
     state.currentPageForPointer = null;
   } else if (state.isDraggingSelection) {
     if (state.currentPointerId !== null && state.currentPageForPointer) {
-      try { state.currentPageForPointer.wrapper.releasePointerCapture(state.currentPointerId); } catch (err) {}
+      try { state.currentPageForPointer.wrapper.releasePointerCapture(state.currentPointerId); } catch {}
     }
     if (currPage?.canvas) endSelectionDrag(currPage, state.selectionMoved);
     state.currentPointerId = null;
@@ -429,7 +431,7 @@ export function abortCurrentDrawing() {
       scheduleSave({ pageId: currPage?.pageId });
     }
     if (state.currentPointerId !== null && state.currentPageForPointer) {
-      try { state.currentPageForPointer.wrapper.releasePointerCapture(state.currentPointerId); } catch (err) {}
+      try { state.currentPageForPointer.wrapper.releasePointerCapture(state.currentPointerId); } catch {}
     }
     state.isDrawing = false;
     state.currentStroke = null;

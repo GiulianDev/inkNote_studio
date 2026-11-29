@@ -66,8 +66,8 @@ function createMockHistory() {
 test('back inside open notebook returns to library cleanly', () => {
   const { historyObj, windowObj } = createMockHistory();
   let editorOpen = false;
-  let currentFolderId = null;
-  let returnedCalls = [];
+  const currentFolderId = null;
+  const returnedCalls = [];
 
   const nav = createBackNavigationController({
     historyObj,
@@ -260,7 +260,7 @@ test('popEditorIfActive syncs history when returning via UI button without doubl
 test('pushEditorBackState omits folderId -> inherits getCurrentFolderId()', async () => {
   const { initBackNavigation, pushEditorBackState } = await import('./back-navigation.js');
   const { historyObj, windowObj } = createMockHistory();
-  let currentFolderId = 'fld_parent';
+  const currentFolderId = 'fld_parent';
 
   const nav = initBackNavigation({
     historyObj,

@@ -4,7 +4,7 @@
 // Eviction LRU O(1) basata su Set con cap su entry e pixel totali.
 // ============================================================
 
-import { renderFullStroke } from './render.js';
+import { renderFullStroke } from './stroke-renderer.js';
 import { state } from '../../shared/core/state.js';
 import { sliderToBaseSize } from './canvas-helpers.js';
 import { getStrokeBBoxRect, setNonEnumerable } from './stroke-geometry.js';

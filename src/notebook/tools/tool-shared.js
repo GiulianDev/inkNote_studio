@@ -4,43 +4,27 @@
 // ============================================================
 
 import { drawPredictions, clearPredictions, isPredictionSupported } from '../render/prediction.js';
-import { drawIncrementalBatch, renderFullStroke } from '../render/render.js';
+import { drawIncrementalBatch, renderFullStroke } from '../render/stroke-renderer.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
 import { getRawStrokeBBox, setNonEnumerable } from '../render/stroke-geometry.js';
 import { state, viewport } from '../../shared/core/state.js';
 import {
-  PAGE_WIDTH, PAGE_HEIGHT, SHAPE_CAPABLE_TOOLS,
-  isPaperDark, sliderToBaseSize
+  SHAPE_CAPABLE_TOOLS, isPaperDark, sliderToBaseSize
 } from '../render/canvas-helpers.js';
 import { fastHypot } from '../../shared/core/helpers.js';
 import { getDeviceProfile } from '../platform/profiles/index.js';
 import { checkForScribble, drawScribbleSegment } from './scribble.js';
 import { trySnapLineDuringDraw, trySnapGeometricShapeDuringDraw } from './shapes/shapes.js';
 import {
-  getPressureParams,
-  normalizePenPressure,
   createStrokeStabilizer,
-  getHoldMoveTolerancePx,
-  extractEventTilt
+  getHoldMoveTolerancePx
 } from './ink-calibration.js';
+import { resetPointPool, seedLastValidPenPressure } from './pointer-utils.js';
 
 const MAX_BATCH_POINTS = 16;
-const MAX_POOL_SIZE = 2000;
 
 // Hold-to-snap stile GoodNotes SOLO per forme geometriche (cerchi, ellissi, rettangoli, triangoli)
 const HOLD_SNAP_DELAY_MS = 320;
-
-let _lastValidPenPressure = 0;
-
-export function resetLastValidPenPressure() {
-  _lastValidPenPressure = 0;
-}
-
-export function seedLastValidPenPressure(pressure) {
-  if (Number.isFinite(pressure) && pressure > 0) {
-    _lastValidPenPressure = Math.max(0.02, Math.min(1.0, pressure));
-  }
-}
 
 // pointermove + getCoalescedEvents() + getPredictedEvents() garantisce
 // predizione attiva e minor carico CPU su Surface Go 1 / Android / WebView.
@@ -91,125 +75,10 @@ function _armShapeHoldTimer(pageData, stroke, delayMs) {
 }
 
 // ------------------------------------------------------------
-// Riconoscimento pen-eraser (tasto laterale penna)
-// ------------------------------------------------------------
-export function isPenEraser(e) {
-  if (!e) return false;
-  if (e.pointerType === 'eraser') return true;
-  if (e.button === 5) return true;
-  if (typeof e.buttons === 'number' && (e.buttons & 32) !== 0) return true;
-  return false;
-}
-
-// ------------------------------------------------------------
-// Pool di punti (evita allocazioni nel hot path)
-// ------------------------------------------------------------
-const _pointPool = [];
-let _pointPoolIdx = 0;
-
-export function resetPointPool() {
-  _pointPoolIdx = 0;
-  if (_pointPool.length > MAX_POOL_SIZE) {
-    _pointPool.length = MAX_POOL_SIZE;
-  }
-}
-
-// ------------------------------------------------------------
-// Cache rect canvas
-// ------------------------------------------------------------
-let _strokeRect = null;
-
-export function invalidateStrokeRect() {
-  _strokeRect = null;
-}
-
-export function getCanvasRect(canvas) {
-  if (_strokeRect &&
-      _strokeRect._cacheCanvas === canvas &&
-      _strokeRect._cacheVpScale === viewport.scale &&
-      _strokeRect._cacheVpX === viewport.x &&
-      _strokeRect._cacheVpY === viewport.y) {
-    return _strokeRect;
-  }
-  const r = canvas.getBoundingClientRect();
-  const w = r.width > 0 ? r.width : 1;
-  const h = r.height > 0 ? r.height : 1;
-  _strokeRect = {
-    left: r.left, top: r.top,
-    width: r.width, height: r.height,
-    right: r.right, bottom: r.bottom,
-    x: r.x, y: r.y,
-    scaleX: PAGE_WIDTH / w,
-    scaleY: PAGE_HEIGHT / h,
-    _cacheCanvas: canvas,
-    _cacheVpScale: viewport.scale,
-    _cacheVpX: viewport.x,
-    _cacheVpY: viewport.y
-  };
-  return _strokeRect;
-}
-
-export function getCanvasCoords(e, canvas, fallbackPointerType = null) {
-  const rect = getCanvasRect(canvas);
-
-  let p;
-  if (_pointPoolIdx < _pointPool.length) {
-    p = _pointPool[_pointPoolIdx++];
-  } else {
-    p = {
-      x: 0, y: 0, pressure: 0.5, tiltX: 0, tiltY: 0, speed: 0,
-      pointerType: 'pen', timeStamp: 0, _pressureFallback: false
-    };
-    _pointPool.push(p);
-    _pointPoolIdx++;
-  }
-  p.x = (e.clientX - rect.left) * rect.scaleX;
-  p.y = (e.clientY - rect.top) * rect.scaleY;
-
-  const ptrType = e.pointerType || fallbackPointerType || '';
-  p._pressureFallback = false;
-
-  if (ptrType === 'pen') {
-    const sens = getPressureParams().sensitivity;
-    const rawP = Number.isFinite(e.pressure) ? e.pressure : 0;
-    const isFallback = rawP <= 0;
-    const norm = normalizePenPressure(rawP, {
-      platform: state.platform.family,
-      sensitivity: sens,
-      isDrawing: state.isDrawing,
-      lastValidPressure: state.isDrawing ? _lastValidPenPressure : 0
-    });
-    p._pressureFallback = isFallback;
-    if (state.isDrawing && !isFallback) {
-      _lastValidPenPressure = norm;
-    }
-    p.pressure = norm;
-  } else {
-    p.pressure = 0.5;
-  }
-
-  if (e.tiltX || e.tiltY) {
-    p.tiltX = e.tiltX || 0;
-    p.tiltY = e.tiltY || 0;
-  } else if (Number.isFinite(e.altitudeAngle) && e.altitudeAngle < Math.PI / 2) {
-    const t = extractEventTilt(e);
-    p.tiltX = t.tiltX;
-    p.tiltY = t.tiltY;
-  } else {
-    p.tiltX = 0;
-    p.tiltY = 0;
-  }
-  p.speed = 0;
-  p.pointerType = ptrType;
-  p.timeStamp = e.timeStamp || 0;
-  return p;
-}
-
-// ------------------------------------------------------------
 // Batching rAF con buffer swap preallocato
 // ------------------------------------------------------------
-let _bufferA = [];
-let _bufferB = [];
+const _bufferA = [];
+const _bufferB = [];
 let _activeBuffer = _bufferA;
 
 const _flushState = { rafId: null, pageData: null };

@@ -8,14 +8,14 @@
  * @see features/toolbar/toolbar-settings.js  — getEraserRadius
  */
 
-import { state, viewport } from '../../shared/core/state.js';
+import { state } from '../../shared/core/state.js';
 import { PAGE_WIDTH, sliderToBaseSize } from '../render/canvas-helpers.js';
 import { invalidateStrokeBitmap } from '../render/stroke-cache.js';
 import { getRawStrokeBBox, invalidateStrokeBBox, mergeDirtyBBox } from '../render/stroke-geometry.js';
 import { redrawPageCanvas } from '../render/render.js';
 import { markPageDirty } from '../../shared/persistence/session.js';
 import { getEraserRadius } from '../toolbar/toolbar-settings.js';
-import { getCanvasCoords, getCanvasRect, isPenEraser, resetPointPool } from './tool-shared.js';
+import { getCanvasCoords, getCanvasRect, isPenEraser, resetPointPool } from './pointer-utils.js';
 import { cloneInkParams } from './ink-calibration.js';
 
 // ============================================================
