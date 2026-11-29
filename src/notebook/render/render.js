@@ -33,7 +33,7 @@ import {
 } from './stroke-geometry.js';
 import { state, viewport } from '../../shared/core/state.js';
 import {
-  PAGE_WIDTH, PAGE_HEIGHT, hexToRgbA, parseHexRgb, getEffectiveColor, isPaperDark,
+  PAGE_WIDTH, PAGE_HEIGHT, hexToRgbA, getEffectiveColor, isPaperDark,
   roundRect, sliderToBaseSize, fastHypot
 } from '../../shared/core/utils.js';
 import {
@@ -45,6 +45,37 @@ import {
 } from '../tools/ink-calibration.js';
 import { computeLineAngleDegrees } from '../tools/line-snap.js';
 import { getDeviceProfile } from '../platform/profiles/index.js';
+import { clearOverlay, clearOverlayBBox } from './canvas-overlay.js';
+import {
+  computeStrokeSeed as _strokeSeed,
+  renderPencilDot as _renderPencilDot,
+  renderPencilGraphiteStroke as _renderPencilGraphiteStroke,
+  renderPencilPreviewStroke
+} from './pencil-grain.js';
+import {
+  TEXT_FONTS,
+  TEXT_LINE_HEIGHT_MULT,
+  TEXT_PAD_X,
+  TEXT_PAD_Y,
+  buildTextCanvasFont,
+  layoutTextBox,
+  drawTextBoxOnCanvas,
+  drawTextBoxSelectionOnOverlay
+} from './text-box-render.js';
+
+export {
+  clearOverlay,
+  clearOverlayBBox,
+  renderPencilPreviewStroke,
+  TEXT_FONTS,
+  TEXT_LINE_HEIGHT_MULT,
+  TEXT_PAD_X,
+  TEXT_PAD_Y,
+  buildTextCanvasFont,
+  layoutTextBox,
+  drawTextBoxOnCanvas,
+  drawTextBoxSelectionOnOverlay
+};
 
 const SCRIBBLE_ERASE_COLOR  = 'rgba(220, 38, 38, 0.6)';
 const SCRIBBLE_TARGET_COLOR = 'rgba(239, 68, 68, 0.75)';
@@ -209,12 +240,6 @@ function getPointNibFactor(pts, idx, tool, minSpanPx = 0) {
 // ============================================================
 // HIGHLIGHTER HELPERS (jitter perpendicolare + width)
 // ============================================================
-
-function _strokeSeed(stroke) {
-  const p0 = stroke.points && stroke.points[0];
-  if (!p0) return 0x5F3759DF;
-  return (((p0.x * 100) | 0) ^ ((p0.y * 100) | 0) ^ ((stroke.size * 97) | 0) ^ 0x5F3759DF) >>> 0;
-}
 
 function _jitterAt(seed, i) {
   let s = (seed + i * 2654435761) >>> 0;
@@ -422,316 +447,6 @@ function drawTaperedSegment(ctx, p0, p1, w0, w1) {
 }
 
 // ============================================================
-// GRAPHITE / PASTEL GRAIN ENGINE (Matita)
-// ============================================================
-
-const _graphiteTileCache = new Map();
-
-function _getGraphiteTileCanvas(hexColor) {
-  const key = (hexColor || '#000000').toLowerCase();
-  if (_graphiteTileCache.has(key)) return _graphiteTileCache.get(key);
-  if (typeof document === 'undefined') return null;
-
-  const size = 96;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const gctx = canvas.getContext('2d');
-  if (!gctx) return null;
-
-  const rgb = parseHexRgb(key) || { r: 15, g: 23, b: 42 };
-  const img = gctx.createImageData(size, size);
-  const data = img.data;
-
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      // Hash deterministico multi-frequenza (grana fine + trama carta + fibra leggera)
-      let h1 = (((x * 374761393) + (y * 668265263)) ^ 0x5bf03635) >>> 0;
-      h1 = ((h1 ^ (h1 >> 13)) * 1274126177) >>> 0;
-      const fine = ((h1 >>> 24) & 255) / 255;
-
-      const cx = x >> 1;
-      const cy = y >> 1;
-      let h2 = (((cx * 1597334677) + (cy * 3812015801)) ^ 0x9e3779b9) >>> 0;
-      h2 = ((h2 ^ (h2 >> 15)) * 2246822519) >>> 0;
-      const coarse = ((h2 >>> 24) & 255) / 255;
-
-      // Trama incrociata leggera della carta (evita buchi binari su tratti sottili)
-      const tooth = 0.5 + 0.25 * Math.sin(x * 0.65 + y * 0.35) + 0.25 * Math.cos(x * 0.38 - y * 0.72);
-      const grain = fine * 0.48 + coarse * 0.30 + tooth * 0.22;
-
-      // Valli porose morbide (alpha >= 0.26) + picchi di grafite granulosa (fino a 0.96)
-      // Mantiene continuità anche nei tratti sottili a matita verticale
-      const shaped = Math.pow(grain, 1.35);
-      const alpha = Math.round((0.26 + shaped * 0.70) * 255);
-
-      const idx = (y * size + x) * 4;
-      data[idx] = rgb.r;
-      data[idx + 1] = rgb.g;
-      data[idx + 2] = rgb.b;
-      data[idx + 3] = alpha;
-    }
-  }
-  gctx.putImageData(img, 0, 0);
-
-  if (_graphiteTileCache.size >= 24) {
-    const oldest = _graphiteTileCache.keys().next().value;
-    _graphiteTileCache.delete(oldest);
-  }
-  _graphiteTileCache.set(key, canvas);
-  return canvas;
-}
-
-function _graphitePatternFor(ctx, resolvedColor) {
-  const tile = _getGraphiteTileCanvas(resolvedColor);
-  if (!tile) return null;
-  try { return ctx.createPattern(tile, 'repeat'); } catch { return null; }
-}
-
-function _traceSinglePassRibbon(ctx, spine) {
-  const m = spine.length;
-  if (m === 0) return;
-  if (m === 1) {
-    const s = spine[0];
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, Math.max(s.w, 0.8) * 0.5, 0, Math.PI * 2);
-    return;
-  }
-
-  const leftX = new Float32Array(m);
-  const leftY = new Float32Array(m);
-  const rightX = new Float32Array(m);
-  const rightY = new Float32Array(m);
-
-  let lastNx = 0, lastNy = 1;
-  for (let i = 0; i < m; i++) {
-    const prev = spine[i > 0 ? i - 1 : 0];
-    const next = spine[i < m - 1 ? i + 1 : m - 1];
-    const tx = next.x - prev.x;
-    const ty = next.y - prev.y;
-    const tLen = fastHypot(tx, ty);
-    let nx = lastNx, ny = lastNy;
-    if (tLen > 0.01) {
-      nx = -ty / tLen;
-      ny = tx / tLen;
-      lastNx = nx;
-      lastNy = ny;
-    }
-    const hw = Math.max(spine[i].w, 0.8) * 0.5;
-    leftX[i] = spine[i].x + nx * hw;
-    leftY[i] = spine[i].y + ny * hw;
-    rightX[i] = spine[i].x - nx * hw;
-    rightY[i] = spine[i].y - ny * hw;
-  }
-
-  ctx.beginPath();
-  ctx.moveTo(leftX[0], leftY[0]);
-  for (let i = 1; i < m; i++) {
-    ctx.lineTo(leftX[i], leftY[i]);
-  }
-  const tail = spine[m - 1];
-  const tailPrev = spine[m - 2];
-  const endAng = Math.atan2(tail.y - tailPrev.y, tail.x - tailPrev.x);
-  ctx.arc(tail.x, tail.y, Math.max(tail.w, 0.8) * 0.5, endAng + Math.PI * 0.5, endAng - Math.PI * 0.5, true);
-  for (let i = m - 1; i >= 0; i--) {
-    ctx.lineTo(rightX[i], rightY[i]);
-  }
-  const head = spine[0];
-  const headNext = spine[1];
-  const startAng = Math.atan2(headNext.y - head.y, headNext.x - head.x);
-  ctx.arc(head.x, head.y, Math.max(head.w, 0.8) * 0.5, startAng - Math.PI * 0.5, startAng + Math.PI * 0.5, true);
-  ctx.closePath();
-}
-
-function _drawPencilFlakesFromSpine(ctx, spine, resolvedColor, opacity, baseSeed, stepStartIdx = 0) {
-  const m = spine.length;
-  if (m === 0) return;
-
-  // 3 bande alpha morbide per effetto polvere/grafite che si sfalda senza puntinature scure
-  const bandCoords = [[], [], []];
-  let accumDist = 0;
-  let lastAnchorIdx = 0;
-  let burstIdx = stepStartIdx;
-
-  for (let i = 0; i < m; i++) {
-    const s = spine[i];
-    if (i > 0) {
-      accumDist += fastHypot(s.x - spine[i - 1].x, s.y - spine[i - 1].y);
-      if (accumDist < 2.0 && i < m - 1) continue;
-    }
-
-    const anchor = spine[lastAnchorIdx];
-    const spanLen = Math.max(2.0, fastHypot(s.x - anchor.x, s.y - anchor.y));
-    const midX = i > 0 ? (anchor.x + s.x) * 0.5 : s.x;
-    const midY = i > 0 ? (anchor.y + s.y) * 0.5 : s.y;
-    lastAnchorIdx = i;
-    accumDist = 0;
-
-    const prev = spine[i > 0 ? i - 1 : 0];
-    const next = spine[i < m - 1 ? i + 1 : m - 1];
-    const tx = next.x - prev.x;
-    const ty = next.y - prev.y;
-    const tLen = fastHypot(tx, ty) || 1;
-    const ux = tx / tLen;
-    const uy = ty / tLen;
-    const nx = -uy;
-    const ny = ux;
-
-    const hw = Math.max(s.w, 1.0) * 0.5;
-    const p = s.p != null ? s.p : 0.5;
-    const t = s.t != null ? s.t : 0;
-
-    let rng = (baseSeed ^ ((burstIdx++) * 2654435761)) >>> 0;
-    const nextRand = () => {
-      rng = (rng * 1664525 + 1013904223) >>> 0;
-      return rng / 0xFFFFFFFF;
-    };
-
-    // Grani interni distribuiti lungo l'intero segmento (zero "grappoli" periodici)
-    const innerCount = Math.max(2, Math.round((spanLen / 2.2) * (1.2 + p * 1.8 + t * 2.2)));
-    for (let k = 0; k < innerCount; k++) {
-      const alongOff = (nextRand() - 0.5) * spanLen * 1.1;
-      const perpOff = (nextRand() - 0.5) * 1.9 * hw;
-      const gx = midX + ux * alongOff + nx * perpOff;
-      const gy = midY + uy * alongOff + ny * perpOff;
-      const gW = 0.55 + nextRand() * (0.65 + Math.min(0.85, hw * 0.14));
-      const gH = gW * (0.65 + nextRand() * 0.55);
-      const band = p > 0.65 ? (nextRand() > 0.45 ? 2 : 1) : (p > 0.30 ? (nextRand() > 0.5 ? 1 : 0) : 0);
-      bandCoords[band].push(gx - gW * 0.5, gy - gH * 0.5, gW, gH);
-    }
-
-    // Scaglie esterne ("effetto pastello/grafite che si sfalda sul foglio", accentuate dall'inclinazione)
-    const outerCount = Math.max(1, Math.round((spanLen / 2.4) * (0.6 + p * 0.9 + t * 3.4)));
-    for (let k = 0; k < outerCount; k++) {
-      const side = nextRand() > 0.5 ? 1 : -1;
-      const spread = 0.80 + nextRand() * (0.45 + t * 0.82);
-      const alongOff = (nextRand() - 0.5) * spanLen * 1.15;
-      const gx = midX + ux * alongOff + nx * (side * hw * spread);
-      const gy = midY + uy * alongOff + ny * (side * hw * spread);
-      const fW = 0.45 + nextRand() * (0.75 + t * 0.45);
-      const fH = fW * (0.65 + nextRand() * 0.6);
-      const band = nextRand() > 0.72 ? 1 : 0;
-      bandCoords[band].push(gx - fW * 0.5, gy - fH * 0.5, fW, fH);
-    }
-  }
-
-  const bandAlphas = [0.13, 0.26, 0.42];
-  ctx.fillStyle = resolvedColor;
-  for (let b = 0; b < 3; b++) {
-    const arr = bandCoords[b];
-    if (arr.length === 0) continue;
-    ctx.globalAlpha = opacity * bandAlphas[b];
-    ctx.beginPath();
-    for (let j = 0; j < arr.length; j += 4) {
-      ctx.rect(arr[j], arr[j + 1], arr[j + 2], arr[j + 3]);
-    }
-    ctx.fill();
-  }
-}
-
-function _renderPencilDot(ctx, pt, w, resolvedColor, opacity, seed) {
-  ctx.save();
-  ctx.globalCompositeOperation = 'source-over';
-  const pattern = _graphitePatternFor(ctx, resolvedColor);
-  const p = pt.pressure != null ? pt.pressure : 0.5;
-  const r = Math.max(w * 0.5, 0.75);
-  ctx.fillStyle = pattern || resolvedColor;
-  ctx.globalAlpha = opacity * (pattern ? (0.58 + p * 0.25) : 0.48);
-  ctx.beginPath();
-  ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
-  ctx.fill();
-
-  const tilt = getTiltNorm(pt);
-  _drawPencilFlakesFromSpine(ctx, [{ x: pt.x, y: pt.y, w, p, t: tilt }], resolvedColor, opacity, seed, 0);
-  ctx.restore();
-}
-
-function _buildPencilSpine(pts, widths, fromIdx, toIdx, smoothness) {
-  const spine = [];
-  for (let i = Math.max(1, fromIdx); i <= toIdx; i++) {
-    const p0 = pts[i >= 2 ? i - 2 : 0];
-    const p1 = pts[i - 1];
-    const p2 = pts[i];
-    const p3 = pts[i + 1 < pts.length ? i + 1 : pts.length - 1];
-    const w1 = widths[i - 1], w2 = widths[i];
-    const pr1 = p1.pressure != null ? p1.pressure : 0.5;
-    const pr2 = p2.pressure != null ? p2.pressure : 0.5;
-    const t1Norm = getTiltNorm(p1), t2Norm = getTiltNorm(p2);
-    const segLen = fastHypot(p2.x - p1.x, p2.y - p1.y);
-    const steps = computePlatformSegmentSteps(segLen, smoothness, state.platform.family);
-    if (spine.length === 0) {
-      spine.push({ x: p1.x, y: p1.y, w: w1, p: pr1, t: t1Norm });
-    }
-    if (steps === 1) {
-      spine.push({ x: p2.x, y: p2.y, w: w2, p: pr2, t: t2Norm });
-      continue;
-    }
-    prepareSegmentCurve(_segCurve, p0, p1, p2, p3, segLen, smoothness);
-    for (let s = 0; s < steps; s++) {
-      const f = (s + 1) / steps;
-      evalSegmentCurveInto(_ptB, p1, p2, _segCurve, f);
-      spine.push({
-        x: _ptB.x,
-        y: _ptB.y,
-        w: w1 + (w2 - w1) * f,
-        p: pr1 + (pr2 - pr1) * f,
-        t: t1Norm + (t2Norm - t1Norm) * f
-      });
-    }
-  }
-  return spine;
-}
-
-function _renderPencilGraphiteStroke(ctx, stroke, pts, widths, smoothness, resolvedColor, opacity) {
-  const spine = _buildPencilSpine(pts, widths, 1, pts.length - 1, smoothness);
-  if (spine.length === 0) return;
-
-  ctx.save();
-  ctx.globalCompositeOperation = 'source-over';
-  const pattern = _graphitePatternFor(ctx, resolvedColor);
-  let sumP = 0;
-  for (let i = 0; i < spine.length; i++) sumP += spine[i].p;
-  const avgP = sumP / spine.length;
-
-  // 1. Corpo poroso con pattern carta/grafite (single-pass per zero accumulo alpha sulle curve)
-  _traceSinglePassRibbon(ctx, spine);
-  ctx.fillStyle = pattern || resolvedColor;
-  ctx.globalAlpha = opacity * (pattern ? (0.48 + avgP * 0.28) : 0.42);
-  ctx.fill();
-
-  // 2. Scaglie di grafite / effetto pastello sui bordi e nel tratto
-  _drawPencilFlakesFromSpine(ctx, spine, resolvedColor, opacity, _strokeSeed(stroke), 0);
-  ctx.restore();
-}
-
-export function renderPencilPreviewStroke(ctx, pts, widths, resolvedColor, opacity = 1.0) {
-  if (!pts || pts.length === 0) return;
-  if (pts.length === 1) {
-    _renderPencilDot(ctx, pts[0], widths[0], resolvedColor, opacity, 0x5F3759DF);
-    return;
-  }
-  const spine = pts.map((pt, idx) => ({
-    x: pt.x,
-    y: pt.y,
-    w: widths[idx] != null ? widths[idx] : 3,
-    p: pt.pressure != null ? pt.pressure : 0.5,
-    t: getTiltNorm(pt)
-  }));
-  ctx.save();
-  ctx.globalCompositeOperation = 'source-over';
-  const pattern = _graphitePatternFor(ctx, resolvedColor);
-  let sumP = 0;
-  for (let i = 0; i < spine.length; i++) sumP += spine[i].p;
-  const avgP = sumP / spine.length;
-  _traceSinglePassRibbon(ctx, spine);
-  ctx.fillStyle = pattern || resolvedColor;
-  ctx.globalAlpha = opacity * (pattern ? (0.48 + avgP * 0.28) : 0.42);
-  ctx.fill();
-  _drawPencilFlakesFromSpine(ctx, spine, resolvedColor, opacity, 0x5F3759DF, 0);
-  ctx.restore();
-}
-
-// ============================================================
 // BBOX HELPERS (used by ink.js, dispatcher.js)
 // ============================================================
 
@@ -742,32 +457,6 @@ export function getStrokeBBoxCanvas(stroke, pad = 24) {
     minX: raw.minX - pad, maxX: raw.maxX + pad,
     minY: raw.minY - pad, maxY: raw.maxY + pad
   };
-}
-
-export function clearOverlayBBox(pageData, bbox) {
-  if (!pageData || !pageData.overlayCtx || !bbox) return;
-  const dpr = pageData.overlayDpr || pageData.dpr || 1;
-  const octx = pageData.overlayCtx;
-  const x = Math.max(0, Math.floor(bbox.minX * dpr));
-  const y = Math.max(0, Math.floor(bbox.minY * dpr));
-  const right = Math.ceil(bbox.maxX * dpr);
-  const bottom = Math.ceil(bbox.maxY * dpr);
-  const w = Math.max(0, right - x);
-  const h = Math.max(0, bottom - y);
-  if (w > 0 && h > 0) {
-    octx.save();
-    octx.setTransform(1, 0, 0, 1, 0, 0);
-    octx.clearRect(x, y, w, h);
-    octx.restore();
-  }
-  // Reset CSS preview (necessario per pencil/pen/marker: dopo il render
-  // finale il blit o il full redraw hanno già scritto su main, ma
-  // l'overlay può avere ancora opacity/mixBlendMode attivi durante
-  // lo stroke successivo).
-  if (pageData.overlayCanvas) {
-    pageData.overlayCanvas.style.opacity = '';
-    pageData.overlayCanvas.style.mixBlendMode = '';
-  }
 }
 
 /**
@@ -1990,27 +1679,6 @@ export function drawSelectionBadge(ctx, bbox, label) {
   ctx.restore();
 }
 
-/**
- * Pulisce TUTTO l'overlay (contenuto + CSS preview).
- * Chiamata da lazo.js (beginLasso, endLasso), scribble.js,
- * shapes.js, ink.js per reset completo prima di un nuovo disegno.
- */
-export function clearOverlay(pageData) {
-  if (!pageData || !pageData.overlayCtx) return;
-  const octx = pageData.overlayCtx;
-  octx.save();
-  octx.setTransform(1, 0, 0, 1, 0, 0);
-  octx.clearRect(0, 0, pageData.overlayCanvas.width, pageData.overlayCanvas.height);
-  octx.restore();
-  // Reset CSS preview (highlighter): durante lo stroke settiamo
-  // mixBlendMode + opacity sull'overlay, e va pulito quando
-  // l'overlay viene svuotato per evitare bleed visivo.
-  if (pageData.overlayCanvas) {
-    pageData.overlayCanvas.style.opacity = '';
-    pageData.overlayCanvas.style.mixBlendMode = '';
-  }
-}
-
 export function renderPendingShapeOnOverlay(pageData) {
   if (!pageData.overlayCtx) return;
   const octx = pageData.overlayCtx;
@@ -2152,178 +1820,4 @@ function _renderDashedStroke(ctx, stroke, styleInfo, isDark, opacity) {
   for (let i = 1; i < n; i++) ctx.lineTo(pts[i].x, pts[i].y);
   ctx.stroke();
   ctx.restore();
-}
-
-// ============================================================
-// TEXT BOXES (layout + rendering canvas + overlay selezione)
-// ============================================================
-
-export const TEXT_FONTS = {
-  sans: 'Inter, system-ui, -apple-system, sans-serif',
-  serif: 'Georgia, "Times New Roman", serif',
-  mono: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-  hand: '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive'
-};
-
-export const TEXT_LINE_HEIGHT_MULT = 1.35;
-export const TEXT_PAD_X = 6;
-export const TEXT_PAD_Y = 4;
-
-export function buildTextCanvasFont(tb) {
-  const family = TEXT_FONTS[tb?.fontFamily] || TEXT_FONTS.sans;
-  const size = Math.max(10, Math.min(72, tb?.fontSize || 18));
-  const italic = tb?.italic ? 'italic ' : '';
-  const bold = tb?.bold ? 'bold ' : '';
-  return `${italic}${bold}${size}px ${family}`;
-}
-
-export function layoutTextBox(ctx, tb) {
-  const text = typeof tb.text === 'string' ? tb.text : '';
-  const width = Math.max(80, tb.width || 240);
-  const fontSize = Math.max(10, Math.min(72, tb.fontSize || 18));
-  const fontFamily = tb.fontFamily || 'sans';
-  const bold = !!tb.bold;
-  const italic = !!tb.italic;
-
-  const key = `${text}|${width}|${fontFamily}|${fontSize}|${bold ? 1 : 0}|${italic ? 1 : 0}`;
-  if (tb._layoutCache && tb._layoutCache.key === key) {
-    return tb._layoutCache;
-  }
-
-  ctx.save();
-  ctx.font = buildTextCanvasFont(tb);
-
-  const maxTextW = Math.max(20, width - TEXT_PAD_X * 2);
-  const paragraphs = text.split(/\r?\n/);
-  const lines = [];
-
-  for (let p = 0; p < paragraphs.length; p++) {
-    const para = paragraphs[p];
-    if (para === '') {
-      lines.push('');
-      continue;
-    }
-
-    const words = para.split(' ');
-    let currentLine = '';
-
-    for (let w = 0; w < words.length; w++) {
-      const word = words[w];
-      const candidate = currentLine === '' ? word : `${currentLine} ${word}`;
-      if (ctx.measureText(candidate).width <= maxTextW) {
-        currentLine = candidate;
-      } else {
-        if (currentLine !== '') {
-          lines.push(currentLine);
-          currentLine = '';
-        }
-        // Parola più larga del box → spezza per carattere
-        if (ctx.measureText(word).width <= maxTextW) {
-          currentLine = word;
-        } else {
-          let chunk = '';
-          for (let c = 0; c < word.length; c++) {
-            const ch = word[c];
-            const nextChunk = chunk + ch;
-            if (chunk !== '' && ctx.measureText(nextChunk).width > maxTextW) {
-              lines.push(chunk);
-              chunk = ch;
-            } else {
-              chunk = nextChunk;
-            }
-          }
-          currentLine = chunk;
-        }
-      }
-    }
-    lines.push(currentLine);
-  }
-
-  ctx.restore();
-
-  if (lines.length === 0) lines.push('');
-  const lineHeight = fontSize * TEXT_LINE_HEIGHT_MULT;
-  const height = Math.ceil(Math.max(lineHeight + TEXT_PAD_Y * 2, lines.length * lineHeight + TEXT_PAD_Y * 2));
-  tb.height = height;
-
-  const result = { key, lines, lineHeight, height };
-  Object.defineProperty(tb, '_layoutCache', {
-    value: result,
-    enumerable: false,
-    configurable: true,
-    writable: true
-  });
-  return result;
-}
-
-export function drawTextBoxOnCanvas(ctx, tb, forceTargetDark = state.isDarkMode) {
-  if (!tb || !ctx) return;
-  const layout = layoutTextBox(ctx, tb);
-  const { lines, lineHeight } = layout;
-  const fontSize = Math.max(10, Math.min(72, tb.fontSize || 18));
-  const align = tb.align === 'center' || tb.align === 'right' ? tb.align : 'left';
-  const width = Math.max(80, tb.width || 240);
-
-  let drawX = tb.x + TEXT_PAD_X;
-  if (align === 'center') drawX = tb.x + width / 2;
-  else if (align === 'right') drawX = tb.x + width - TEXT_PAD_X;
-
-  const topOffset = (lineHeight - fontSize) * 0.5;
-
-  ctx.save();
-  ctx.font = buildTextCanvasFont(tb);
-  ctx.fillStyle = getEffectiveColor(tb.color || '#000000', forceTargetDark);
-  ctx.textBaseline = 'top';
-  ctx.textAlign = align;
-
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i] === '') continue;
-    ctx.fillText(lines[i], drawX, tb.y + TEXT_PAD_Y + topOffset + i * lineHeight);
-  }
-  ctx.restore();
-}
-
-export function drawTextBoxSelectionOnOverlay(pageData, tb, opts = {}) {
-  clearOverlay(pageData);
-  if (!pageData || !pageData.overlayCtx || !tb) return;
-
-  const octx = pageData.overlayCtx;
-  const dpr = pageData.overlayDpr || pageData.dpr || 1;
-  const scale = viewport.scale || 1;
-  const w = Math.max(80, tb.width || 240);
-  const layout = layoutTextBox(octx, tb);
-  const h = tb.height || layout.height;
-  const strokeCol = state.isDarkMode ? 'rgba(129, 140, 248, 0.78)' : 'rgba(79, 70, 229, 0.65)';
-  const fillCol = state.isDarkMode ? 'rgba(129, 140, 248, 0.045)' : 'rgba(79, 70, 229, 0.028)';
-  const handleAccent = state.isDarkMode ? '#818cf8' : '#4f46e5';
-
-  octx.save();
-  octx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-  if (opts.drawBox) {
-    drawTextBoxOnCanvas(octx, tb, isPaperDark(state.isDarkMode, state.paperColor));
-  }
-
-  octx.fillStyle = fillCol;
-  octx.strokeStyle = strokeCol;
-  octx.lineWidth = 1 / scale;
-  roundRect(octx, tb.x, tb.y, w, h, 4 / scale);
-  octx.fill();
-  octx.stroke();
-
-  // Maniglie laterali sottili (w / e) per ridimensionare larghezza
-  const handleW = 5 / scale;
-  const handleH = Math.min(h * 0.52, 18 / scale);
-  const midY = tb.y + h / 2;
-
-  [tb.x, tb.x + w].forEach(hx => {
-    octx.fillStyle = '#ffffff';
-    octx.strokeStyle = handleAccent;
-    octx.lineWidth = 1.25 / scale;
-    roundRect(octx, hx - handleW / 2, midY - handleH / 2, handleW, handleH, handleW / 2);
-    octx.fill();
-    octx.stroke();
-  });
-
-  octx.restore();
 }

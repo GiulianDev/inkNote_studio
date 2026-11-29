@@ -29,6 +29,7 @@
  * @see core/types.js
  */
 
+import './shared/components/ui-overlays.css';
 import { initDB } from './shared/services/db.js';
 import { initPlatform } from './shared/core/platform.js';
 import { initDeviceProfile } from './notebook/platform/profiles/index.js';
@@ -58,7 +59,8 @@ import {
 } from './notebook/toolbar/toolbar.js';
 import {
   initEditorHandlers, returnToLibrary, isEditorActive,
-  openNotebook, closeNotebookIfOpen, flushActiveEditorBeforeLeave
+  openNotebook, closeNotebookIfOpen, flushActiveEditorBeforeLeave,
+  getActiveOrOpeningNotebookId
 } from './notebook/editor/editor.js';
 import { bindEditorUI } from './notebook/editor/ui-bindings.js';
 import { mountLibraryPage } from './library/library-page.js';
@@ -157,15 +159,15 @@ window.addEventListener('load', async () => {
   });
   registerAuthLifecycleHandlers({
     onBeforeAccountSwitch: async () => {
-      const current = getCurrentNotebook();
-      if (current || isEditorActive()) {
+      const activeId = getActiveOrOpeningNotebookId();
+      if (activeId || isEditorActive()) {
         try {
           await flushActiveEditorBeforeLeave({ deselect: true });
         } catch (err) {
           console.warn('[main] flush before account switch failed:', err);
         }
-        if (current?.id) {
-          closeNotebookIfOpen(current.id);
+        if (activeId) {
+          closeNotebookIfOpen(activeId);
         }
         document.getElementById('libraryView')?.classList.remove('hidden');
       }
@@ -246,9 +248,9 @@ window.addEventListener('load', async () => {
   // 9. Coordinamento multi-tab (BroadcastChannel) e supporto PWA offline/installabile.
   initTabSync({
     'library:mutated': (payload) => {
-      const current = getCurrentNotebook();
-      if (current && Array.isArray(payload?.overwrittenIds) && payload.overwrittenIds.includes(current.id)) {
-        closeNotebookIfOpen(current.id);
+      const activeId = getActiveOrOpeningNotebookId();
+      if (activeId && Array.isArray(payload?.overwrittenIds) && payload.overwrittenIds.includes(activeId)) {
+        closeNotebookIfOpen(activeId);
         showToast('Quaderno sovrascritto da un’altra scheda.', 'ℹ️', 5000);
       }
       if (!isEditorActive()) {
@@ -257,9 +259,9 @@ window.addEventListener('load', async () => {
     },
     'notebook:deleted': (payload) => {
       const deletedIds = Array.isArray(payload?.notebookIds) ? payload.notebookIds : [];
-      const current = getCurrentNotebook();
-      if (current && deletedIds.includes(current.id)) {
-        closeNotebookIfOpen(current.id);
+      const activeId = getActiveOrOpeningNotebookId();
+      if (activeId && deletedIds.includes(activeId)) {
+        closeNotebookIfOpen(activeId);
         showToast('Quaderno eliminato da un’altra scheda.', '⚠️', 5000);
       }
       if (!isEditorActive()) {
@@ -275,10 +277,10 @@ window.addEventListener('load', async () => {
       }
     },
     'cloud:sync-completed': (payload) => {
-      const current = getCurrentNotebook();
-      if (current && payload?.openNotebookId && payload.openNotebookId === current.id) {
+      const activeId = getActiveOrOpeningNotebookId();
+      if (activeId && payload?.openNotebookId && payload.openNotebookId === activeId) {
         if (payload.deletedOpenNotebook) {
-          closeNotebookIfOpen(current.id);
+          closeNotebookIfOpen(activeId);
           showToast('Quaderno rimosso dalla sincronizzazione in un’altra scheda.', '⚠️', 5000);
         } else if (payload.updatedOpenNotebook) {
           showToast('Quaderno aggiornato dal cloud in un’altra scheda. Riaprilo dalla libreria.', 'ℹ️', 6000);

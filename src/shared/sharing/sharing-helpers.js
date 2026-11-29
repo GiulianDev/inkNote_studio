@@ -285,17 +285,19 @@ export function extractGoogleContactCandidates(connections) {
 }
 
 export function buildUniqueReceivedTitle(rawTitle, existingTitles) {
-  const base = String(rawTitle || '').trim() || 'Quaderno ricevuto';
+  const base = String(rawTitle || '').trim().slice(0, 160).trim() || 'Quaderno ricevuto';
   const taken = new Set(
     Array.from(existingTitles || []).map(t => String(t || '').trim().toLowerCase())
   );
   if (!taken.has(base.toLowerCase())) return base;
 
   let n = 2;
-  let candidate = `${base} (${n})`;
+  let suffix = ` (${n})`;
+  let candidate = `${base.slice(0, 160 - suffix.length).trimEnd()}${suffix}`;
   while (taken.has(candidate.toLowerCase())) {
     n++;
-    candidate = `${base} (${n})`;
+    suffix = ` (${n})`;
+    candidate = `${base.slice(0, 160 - suffix.length).trimEnd()}${suffix}`;
   }
   return candidate;
 }

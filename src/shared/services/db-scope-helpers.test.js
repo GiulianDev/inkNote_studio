@@ -48,11 +48,12 @@ test('normalizeOwnerUid, getRecordOwnerUid, belongsToOwner and filterRecordsByOw
   );
 });
 
-test('resolveStampedOwnerUid preserves existing ownerUid across writes and stamps active owner on creation', () => {
+test('resolveStampedOwnerUid preserves existing ownerUid, ignores incomingRecord.ownerUid, and uses explicitOwnerUid or activeOwnerUid on creation', () => {
   assert.equal(
     resolveStampedOwnerUid({
       existingRecord: { id: 'nb_1', ownerUid: 'uid_a' },
       incomingRecord: { id: 'nb_1', ownerUid: 'uid_b' },
+      explicitOwnerUid: 'uid_b',
       activeOwnerUid: 'uid_b'
     }),
     'uid_a'
@@ -76,13 +77,24 @@ test('resolveStampedOwnerUid preserves existing ownerUid across writes and stamp
     'uid_a'
   );
 
+  // Untrusted ownerUid on imported/incoming payloads must never override active/explicit owner
   assert.equal(
     resolveStampedOwnerUid({
       existingRecord: null,
-      incomingRecord: { id: 'nb_guest_explicit', ownerUid: null },
-      activeOwnerUid: 'uid_a'
+      incomingRecord: { id: 'nb_imported_sender', ownerUid: 'uid_sender' },
+      activeOwnerUid: 'uid_recipient'
     }),
-    null
+    'uid_recipient'
+  );
+
+  assert.equal(
+    resolveStampedOwnerUid({
+      existingRecord: null,
+      incomingRecord: { id: 'nb_imported_null', ownerUid: null },
+      explicitOwnerUid: 'uid_recipient',
+      activeOwnerUid: null
+    }),
+    'uid_recipient'
   );
 });
 

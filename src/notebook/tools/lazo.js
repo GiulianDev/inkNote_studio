@@ -11,20 +11,21 @@
  * @see features/history/history.js
  */
 
+import './selection-text.css';
 import { invalidateStrokeBitmap } from '../render/stroke-cache.js';
 import {
   setNonEnumerable,
   getRawStrokeBBox,
   invalidateStrokeBBox,
   invalidateStrokePacked,
-  translateStrokeInPlace,
   bboxesOverlap,
   computePolygonBBox,
   isPointInPolygon as _isPointInPolygonGeom,
   getSelectionBBoxFromItems
 } from '../render/stroke-geometry.js';
 import { state, viewport } from '../../shared/core/state.js';
-import { showToast, PAGE_WIDTH, PAGE_HEIGHT, sliderToBaseSize } from '../../shared/core/utils.js';
+import { showToast, PAGE_WIDTH, PAGE_HEIGHT } from '../../shared/core/utils.js';
+import { createLassoDragController } from './lasso-drag.js';
 import {
   redrawPageCanvas, redrawSelectionOverlay, clearOverlay,
   getSelectionBoundingBox, getVisualBoundingBox, getHandlePositions,
@@ -1171,249 +1172,26 @@ export function endLasso(pageData) {
 }
 
 // ============================================================
-// SELECTION DRAG (offscreen snapshot + single rAF coalescing)
+// SELECTION DRAG (delegato a lasso-drag.js)
 // ============================================================
 
-let _dragStartPoint = null;
-let _dragStartBBox = null;
-let _dragStartVisualBBox = null;
-let _dragAccX = 0;
-let _dragAccY = 0;
-let _dragRaf = null;
-let _dragPendingPoint = null;
-let _dragPage = null;
-
-let _dragSnapshotCanvas = null;
-let _dragCropX = 0;
-let _dragCropY = 0;
-let _dragCropW = 0;
-let _dragCropH = 0;
-
-function _freeDragSnapshot() {
-  if (_dragSnapshotCanvas) {
-    _dragSnapshotCanvas.width = 0;
-    _dragSnapshotCanvas.height = 0;
-    _dragSnapshotCanvas = null;
-  }
-  _dragCropX = 0;
-  _dragCropY = 0;
-  _dragCropW = 0;
-  _dragCropH = 0;
-}
+const _dragCtrl = createLassoDragController({
+  setSelectionMenuInteracting: _setSelectionMenuInteracting,
+  setCanvasCursor: _setCanvasCursor
+});
 
 export function resetSelectionDragState() {
-  if (_dragRaf !== null) {
-    cancelAnimationFrame(_dragRaf);
-    _dragRaf = null;
-  }
-  _dragPendingPoint = null;
-  _dragPage = null;
-  _dragStartPoint = null;
-  _dragStartBBox = null;
-  _dragStartVisualBBox = null;
-  _dragAccX = 0;
-  _dragAccY = 0;
-  _freeDragSnapshot();
-}
-
-function _computeClampedDragDelta(rawPoint) {
-  if (!_dragStartPoint || !_dragStartBBox) return { dx: 0, dy: 0 };
-  let desiredX = rawPoint.x - _dragStartPoint.x;
-  let desiredY = rawPoint.y - _dragStartPoint.y;
-
-  if (_dragStartBBox.maxX + desiredX > PAGE_WIDTH)  desiredX = PAGE_WIDTH  - _dragStartBBox.maxX;
-  if (_dragStartBBox.minX + desiredX < 0)           desiredX = -_dragStartBBox.minX;
-  if (_dragStartBBox.maxY + desiredY > PAGE_HEIGHT) desiredY = PAGE_HEIGHT - _dragStartBBox.maxY;
-  if (_dragStartBBox.minY + desiredY < 0)           desiredY = -_dragStartBBox.minY;
-  return { dx: desiredX, dy: desiredY };
-}
-
-function _buildDragSnapshot(pageData) {
-  _freeDragSnapshot();
-  if (!pageData || !pageData.overlayCanvas || !_dragStartBBox) return;
-
-  redrawSelectionOverlay(pageData, { skipBBox: true });
-
-  let maxStrokeSize = 4;
-  for (let i = 0; i < state.selectedStrokes.length; i++) {
-    const s = state.selectedStrokes[i];
-    if (s && s.size > maxStrokeSize) maxStrokeSize = s.size;
-  }
-  const pad = Math.max(48, Math.ceil(sliderToBaseSize(maxStrokeSize) * 4 + 16));
-  const minX = Math.max(0, Math.floor(_dragStartBBox.minX - pad));
-  const minY = Math.max(0, Math.floor(_dragStartBBox.minY - pad));
-  const maxX = Math.min(PAGE_WIDTH, Math.ceil(_dragStartBBox.maxX + pad));
-  const maxY = Math.min(PAGE_HEIGHT, Math.ceil(_dragStartBBox.maxY + pad));
-
-  const oDpr = pageData.overlayDpr || pageData.dpr || 1;
-  const oCanvas = pageData.overlayCanvas;
-  const sx = Math.max(0, Math.floor(minX * oDpr));
-  const sy = Math.max(0, Math.floor(minY * oDpr));
-  const sw = Math.min(oCanvas.width - sx, Math.ceil((maxX - minX) * oDpr));
-  const sh = Math.min(oCanvas.height - sy, Math.ceil((maxY - minY) * oDpr));
-
-  if (sw > 0 && sh > 0) {
-    const snap = document.createElement('canvas');
-    snap.width = sw;
-    snap.height = sh;
-    const sctx = snap.getContext('2d');
-    if (sctx) {
-      sctx.drawImage(oCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
-      _dragSnapshotCanvas = snap;
-      _dragCropX = sx / oDpr;
-      _dragCropY = sy / oDpr;
-      _dragCropW = sw / oDpr;
-      _dragCropH = sh / oDpr;
-    }
-  }
-
-  drawSelectionBBoxOnOverlay(pageData, _dragStartVisualBBox);
-}
-
-function _renderDragPreview(pageData, dx, dy) {
-  if (!pageData || !pageData.overlayCtx || !pageData.overlayCanvas) return;
-  const octx = pageData.overlayCtx;
-  const oCanvas = pageData.overlayCanvas;
-  const oDpr = pageData.overlayDpr || pageData.dpr || 1;
-
-  if (_dragSnapshotCanvas && _dragStartVisualBBox) {
-    octx.save();
-    octx.setTransform(1, 0, 0, 1, 0, 0);
-    octx.clearRect(0, 0, oCanvas.width, oCanvas.height);
-    octx.setTransform(oDpr, 0, 0, oDpr, 0, 0);
-    octx.drawImage(
-      _dragSnapshotCanvas,
-      _dragCropX + dx,
-      _dragCropY + dy,
-      _dragCropW,
-      _dragCropH
-    );
-    octx.restore();
-
-    const v = _dragStartVisualBBox;
-    drawSelectionBBoxOnOverlay(pageData, {
-      minX: v.minX + dx,
-      maxX: v.maxX + dx,
-      minY: v.minY + dy,
-      maxY: v.maxY + dy,
-      width: v.width,
-      height: v.height
-    });
-  } else {
-    redrawSelectionOverlay(pageData);
-  }
-}
-
-function _flushDragFrame() {
-  _dragRaf = null;
-  const pt = _dragPendingPoint;
-  const page = _dragPage;
-  if (!pt || !page || !state.isDraggingSelection) return;
-
-  const { dx, dy } = _computeClampedDragDelta(pt);
-  if (dx === _dragAccX && dy === _dragAccY) return;
-
-  state.selectionMoved = true;
-  if (!_dragSnapshotCanvas) {
-    const incX = dx - _dragAccX;
-    const incY = dy - _dragAccY;
-    for (let i = 0; i < state.selectedStrokes.length; i++) {
-      translateStrokeInPlace(state.selectedStrokes[i], incX, incY);
-    }
-    if (Array.isArray(state.selectedTextBoxes)) {
-      for (let i = 0; i < state.selectedTextBoxes.length; i++) {
-        const tb = state.selectedTextBoxes[i];
-        if (!tb) continue;
-        tb.x += incX;
-        tb.y += incY;
-      }
-    }
-  }
-  _dragAccX = dx;
-  _dragAccY = dy;
-  _renderDragPreview(page, dx, dy);
+  _dragCtrl.reset();
 }
 
 export function beginSelectionDrag(point, pageData) {
-  resetSelectionDragState();
-  state.isDraggingSelection = true;
-  _dragStartPoint = { x: point.x, y: point.y };
-  _dragStartBBox = getSelectionBoundingBox(false);
-  _dragStartVisualBBox = getVisualBoundingBox(_dragStartBBox);
-  _dragAccX = 0;
-  _dragAccY = 0;
-  _dragPage = pageData;
-  state.dragStartPoint = _dragStartPoint;
-  state.isDrawing = true;
-  state.selectionMoved = false;
-  _setSelectionMenuInteracting(true);
-  _setCanvasCursor(pageData, 'grabbing');
-  _buildDragSnapshot(pageData);
+  _dragCtrl.begin(point, pageData);
 }
 
 export function moveSelectionDrag(pageData, rawPoint) {
-  if (!_dragStartPoint || !_dragStartBBox) return;
-  _dragPage = pageData;
-  _dragPendingPoint = { x: rawPoint.x, y: rawPoint.y };
-  if (_dragRaf === null) {
-    _dragRaf = requestAnimationFrame(_flushDragFrame);
-  }
+  _dragCtrl.move(pageData, rawPoint);
 }
 
 export function endSelectionDrag(pageData, wasMoved) {
-  const targetPage = pageData || _dragPage || state.pages[state.activePageIndex];
-  const hadSnapshot = !!_dragSnapshotCanvas;
-
-  if (_dragRaf !== null) {
-    cancelAnimationFrame(_dragRaf);
-    _dragRaf = null;
-  }
-
-  let finalDx = _dragAccX;
-  let finalDy = _dragAccY;
-  if (_dragPendingPoint && _dragStartPoint && _dragStartBBox) {
-    const clamped = _computeClampedDragDelta(_dragPendingPoint);
-    finalDx = clamped.dx;
-    finalDy = clamped.dy;
-  }
-  _dragPendingPoint = null;
-
-  const commitDx = hadSnapshot ? finalDx : (finalDx - _dragAccX);
-  const commitDy = hadSnapshot ? finalDy : (finalDy - _dragAccY);
-
-  if (commitDx !== 0 || commitDy !== 0) {
-    for (let i = 0; i < state.selectedStrokes.length; i++) {
-      translateStrokeInPlace(state.selectedStrokes[i], commitDx, commitDy);
-    }
-    if (Array.isArray(state.selectedTextBoxes)) {
-      for (let i = 0; i < state.selectedTextBoxes.length; i++) {
-        const tb = state.selectedTextBoxes[i];
-        if (!tb) continue;
-        tb.x += commitDx;
-        tb.y += commitDy;
-      }
-    }
-    wasMoved = true;
-  } else if (finalDx !== 0 || finalDy !== 0) {
-    wasMoved = true;
-  }
-
-  state.isDraggingSelection = false;
-  state.isDrawing = false;
-  state.dragStartPoint = null;
-  state.selectionMoved = false;
-
-  resetSelectionDragState();
-
-  if (targetPage && targetPage.canvas) {
-    _setCanvasCursor(targetPage, 'crosshair');
-    redrawSelectionOverlay(targetPage);
-  }
-  _setSelectionMenuInteracting(false);
-
-  if (wasMoved) {
-    if (targetPage?.pageId) markPageDirty(targetPage.pageId);
-    pushHistory();
-    scheduleSave();
-  }
+  _dragCtrl.end(pageData, wasMoved);
 }

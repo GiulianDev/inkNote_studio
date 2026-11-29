@@ -8,7 +8,8 @@
     "build": "node scripts/sync-release.mjs --bump && vite build",
     "build:singlefile": "node scripts/sync-release.mjs --bump && vite build --mode singlefile",
     "build:singlefileoffline": "node scripts/sync-release.mjs --bump && vite build --mode singlefileoffline",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "lint": "eslint src scripts"
   },
   "devDependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

@@ -158,8 +158,16 @@ export function bindEditorUI() {
   // --- Header: back, titolo, compact, impostazioni ---
   document.getElementById('backToLibraryBtn')
     ?.addEventListener('click', returnToLibrary);
-  document.getElementById('docTitle')
-    ?.addEventListener('change', (e) => updateCurrentNotebookTitle(e.target.value));
+  const docTitleInput = document.getElementById('docTitle');
+  const commitDocTitle = () => {
+    if (!docTitleInput) return;
+    const resolved = updateCurrentNotebookTitle(docTitleInput.value);
+    if (resolved && docTitleInput.value !== resolved) {
+      docTitleInput.value = resolved;
+    }
+  };
+  docTitleInput?.addEventListener('change', commitDocTitle);
+  docTitleInput?.addEventListener('blur', commitDocTitle);
   document.getElementById('compactExitBtn')
     ?.addEventListener('click', toggleCompactMode);
   document.getElementById('openSettingsBtnHeader')

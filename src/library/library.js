@@ -2,25 +2,28 @@
 // LIBRERIA QUADERNI + CARTELLE + RICERCA + ORDINAMENTO + PREFERITI
 // ============================================================
 
-import { escapeHtml, showToast, showConfirmDialog, on, generatePageId } from '../shared/core/utils.js';
+import './library.css';
+import { escapeHtml, showToast, showConfirmDialog, on } from '../shared/core/utils.js';
 import { getEmptyStateIconSvg } from '../shared/core/ui-icons.js';
 import { getSettings, updateSettings, onSettingsChanged } from '../shared/core/app-settings.js';
 import {
-  loadAllNotebooksFromDB, saveNotebookToDB, deleteNotebookFromDB, loadNotebookWithPages,
+  loadAllNotebooksFromDB, deleteNotebookFromDB,
   updateNotebookMetadataInDB, loadAllFoldersFromDB, saveFolderToDB, deleteLibraryItemsFromDB
 } from '../shared/services/db.js';
 import { waitForPendingSaves } from '../shared/persistence/session.js';
 import { broadcastTabEvent } from '../shared/core/tab-sync.js';
 import { openSettingsModal } from '../shared/settings/settings-modal.js';
-import { exportNotebooks } from '../shared/backup/backup-export.js';
-import { importNotebooks } from '../shared/backup/backup-import.js';
 import { showProgressDialog } from '../shared/backup/backup-progress.js';
 import {
-  buildFolderTreeList, openFolderEditorModal, openNotebookEditorModal, openMoveItemsModal
+  openFolderEditorModal, openNotebookEditorModal, openMoveItemsModal
 } from './library-modals.js';
+import { createNewNotebookModalController } from './library-new-modal.js';
+import {
+  createLibrarySelectionActionsController,
+  formatSubtreeContentsLabel
+} from './library-selection-actions.js';
 import { createLibraryDndController } from './library-dnd.js';
 import { bindLibraryAuth, closeAllAuthDropdowns } from '../shared/auth/library-auth.js';
-import { openSharingModal } from '../shared/sharing/sharing-ui.js';
 import {
   getFolderPath,
   formatFolderPathLabel,
@@ -30,8 +33,6 @@ import {
   compareNotebooks,
   compareFolders,
   filterLibraryItems,
-  deepClone,
-  generateDuplicateTitle,
   collectNotebookIdsInSelection,
   collectSubtreeSummary,
   computeLibraryControlsVisibility,
@@ -46,7 +47,7 @@ import {
   initAppFullscreenSync,
   toggleAppFullscreen
 } from '../shared/core/fullscreen.js';
-import { registerModal, isAnyModalOpen } from '../shared/components/modal.js';
+import { isAnyModalOpen } from '../shared/components/modal.js';
 import { createFloatingMenu } from '../shared/components/floating-menu.js';
 import {
   getPWAInstallState,
@@ -55,12 +56,8 @@ import {
 } from '../shared/pwa/pwa.js';
 import { openReleaseModal, setReleaseNotebookCountProvider } from '../shared/release/release-modal.js';
 
-const COVER_COLOR_ACTIVE_CLASSES = ['ring-2', 'ring-indigo-500', 'ring-offset-2', 'scale-110'];
-
-let selectedCoverColor = '#4f46e5';
 let _selectionMode = false;
 let _isDuplicating = false;
-let _isCreatingNotebook = false;
 let _renderRequestToken = 0;
 const selectedNotebookIds = new Set();
 const selectedFolderIds = new Set();
@@ -70,7 +67,8 @@ let _searchQuery = '';
 let _cachedFolders = [];
 let _cachedNotebooks = [];
 let _dndController = null;
-let _newNotebookModalCtrl = null;
+let _newNotebookModalController = null;
+let _selectionActionsController = null;
 let _lastRenderedFolderId;
 let _syncLibraryScrollState = null;
 let _externalLoadingActive = false;
@@ -117,28 +115,37 @@ function _getInitialNewNotebookToolbarSettings() {
     : null;
 }
 
-function _focusAndSelectNewNotebookTitle() {
-  const titleInput = document.getElementById('modalNbTitle');
-  if (!titleInput) return;
-  try {
-    titleInput.focus();
-    titleInput.select();
-  } catch {}
+function _getNewNotebookModalController() {
+  if (!_newNotebookModalController) {
+    _newNotebookModalController = createNewNotebookModalController({
+      closeAllAuthDropdowns,
+      getCachedFolders: () => _cachedFolders,
+      setCachedFolders: (folders) => { _cachedFolders = folders; },
+      getCurrentFolderId: () => _currentFolderId,
+      setCurrentFolderId: (folderId) => { _currentFolderId = folderId; },
+      getInitialToolbarSettings: _getInitialNewNotebookToolbarSettings,
+      openNotebook: _openNotebook
+    });
+  }
+  return _newNotebookModalController;
 }
 
-function _ensureNewNotebookModalCtrl() {
-  if (_newNotebookModalCtrl) return _newNotebookModalCtrl;
-  const modal = document.getElementById('newNotebookModal');
-  if (!modal) return null;
-  _newNotebookModalCtrl = registerModal(modal, {
-    id: 'newNotebookModal',
-    initialFocus: '#modalNbTitle',
-    onOpen: () => {
-      _focusAndSelectNewNotebookTitle();
-      setTimeout(_focusAndSelectNewNotebookTitle, 20);
-    }
-  });
-  return _newNotebookModalCtrl;
+function _getSelectionActionsController() {
+  if (!_selectionActionsController) {
+    _selectionActionsController = createLibrarySelectionActionsController({
+      getSelectedNotebookIds: () => selectedNotebookIds,
+      getSelectedFolderIds: () => selectedFolderIds,
+      getCachedFolders: () => _cachedFolders,
+      getCachedNotebooks: () => _cachedNotebooks,
+      getIsDuplicating: () => _isDuplicating,
+      setIsDuplicating: (val) => { _isDuplicating = val; },
+      closeNotebookIfOpen: _closeNotebookIfOpen,
+      exitSelectionMode: _exitSelectionMode,
+      updateSelectionBar: _updateSelectionBar,
+      renderLibraryView: () => renderLibraryView()
+    });
+  }
+  return _selectionActionsController;
 }
 
 // ============================================================
@@ -907,13 +914,6 @@ async function _handleMoveFolder(folder) {
   }
 }
 
-function _formatSubtreeContentsLabel(subCount, nbCount) {
-  const parts = [];
-  if (subCount > 0) parts.push(`${subCount} sottoraccolt${subCount === 1 ? 'a' : 'e'}`);
-  if (nbCount > 0) parts.push(`${nbCount} quadern${nbCount === 1 ? 'o' : 'i'}`);
-  return parts.join(' e ');
-}
-
 async function _handleDeleteFolder(folder) {
   const subtree = collectSubtreeSummary({
     folderIds: [folder.id],
@@ -935,7 +935,7 @@ async function _handleDeleteFolder(folder) {
       danger: true
     });
   } else {
-    const contentLabel = _formatSubtreeContentsLabel(subCount, nbCount);
+    const contentLabel = formatSubtreeContentsLabel(subCount, nbCount);
     const res = await showConfirmDialog({
       title: `Eliminare la raccolta "${folder.name}"?`,
       message: `Contiene ${contentLabel}. Verranno eliminati definitivamente anche tutto il suo contenuto e le relative pagine.`,
@@ -1154,452 +1154,11 @@ async function _handleDndMergeNotebooks(sourceNbId, targetNbId) {
 }
 
 // ============================================================
-// AZIONI SELEZIONE (duplicate, export, delete) & IMPORT
-// ============================================================
-
-async function _handleDuplicateSelection() {
-  if (_isDuplicating || (selectedNotebookIds.size === 0 && selectedFolderIds.size === 0)) return;
-
-  _isDuplicating = true;
-  _updateSelectionBar();
-
-  const directNbIds = Array.from(selectedNotebookIds);
-  const directFldIds = Array.from(selectedFolderIds);
-  const progress = showProgressDialog('Duplicazione in corso...');
-  try {
-    progress.update({ done: 0, total: 0, label: 'Lettura elementi selezionati...' });
-    const [allNotebooks, allFolders] = await Promise.all([
-      loadAllNotebooksFromDB(),
-      loadAllFoldersFromDB()
-    ]);
-
-    const existingTitles = new Set(
-      allNotebooks.map(n => (n.title || '').trim().toLowerCase())
-    );
-    const originalFolders = allFolders.slice();
-    const folderMap = new Map(originalFolders.filter(f => f && f.id).map(f => [f.id, f]));
-    const selectedFolderSet = new Set(directFldIds);
-
-    const rootSelectedFolderIds = directFldIds.filter(fid => {
-      const f = folderMap.get(fid);
-      if (!f || !f.parentId) return true;
-      return !getFolderPath(f.parentId, folderMap).some(anc => selectedFolderSet.has(anc.id));
-    });
-
-    const oldToNewFolderId = new Map();
-    const baseTs = Date.now();
-    let seq = 0;
-
-    const cloneFolderRecursive = async (srcFolder, newParentId, isRootClone) => {
-      let nextName = srcFolder.name || 'Raccolta';
-      if (isRootClone) {
-        const siblingNames = new Set(
-          allFolders
-            .filter(f => (f.parentId || null) === (newParentId || null))
-            .map(f => (f.name || '').trim().toLowerCase())
-        );
-        nextName = generateDuplicateTitle(nextName, siblingNames);
-      }
-      const newFolder = {
-        id: `fld_${baseTs}_${seq++}_${Math.random().toString(36).slice(2, 6)}`,
-        name: nextName,
-        parentId: newParentId || null,
-        color: srcFolder.color || '#6366f1'
-      };
-      const saved = await saveFolderToDB(newFolder);
-      if (saved) allFolders.push(saved);
-      oldToNewFolderId.set(srcFolder.id, newFolder.id);
-
-      const children = originalFolders.filter(
-        f => (f.parentId || null) === srcFolder.id && !oldToNewFolderId.has(f.id)
-      );
-      for (const child of children) {
-        await cloneFolderRecursive(child, newFolder.id, false);
-      }
-    };
-
-    for (const rootFid of rootSelectedFolderIds) {
-      const srcFolder = folderMap.get(rootFid);
-      if (srcFolder) {
-        await cloneFolderRecursive(srcFolder, srcFolder.parentId || null, true);
-      }
-    }
-
-    const cloneNotebookIntoFolder = async (nbId, targetFolderId) => {
-      const src = await loadNotebookWithPages(nbId);
-      if (!src) return false;
-
-      const newTitle = generateDuplicateTitle(src.title, existingTitles);
-      existingTitles.add(newTitle.toLowerCase());
-
-      const now = new Date().toISOString();
-      const newPages = (src.pages || []).map(p => {
-        const cloned = deepClone(p || {});
-        delete cloned.pageIndex;
-        delete cloned.notebookId;
-        cloned.pageId = generatePageId();
-        if (!Array.isArray(cloned.strokes)) cloned.strokes = [];
-        if (!Array.isArray(cloned.textBoxes)) cloned.textBoxes = [];
-        return cloned;
-      });
-      if (newPages.length === 0) {
-        newPages.push({ pageId: generatePageId(), strokes: [], textBoxes: [] });
-      }
-      const newPageIds = newPages.map(p => p.pageId);
-
-      const { pages: _ignoredPages, pageOrder: _ignoredOrder, ...restSrc } = src;
-      const dupNb = {
-        ...deepClone(restSrc),
-        id: `nb_${baseTs}_${seq++}_${Math.random().toString(36).slice(2, 6)}`,
-        title: newTitle,
-        coverColor: src.coverColor || '#4f46e5',
-        pattern: src.pattern || 'ruled',
-        folderId: targetFolderId || null,
-        isFavorite: false,
-        createdAt: now,
-        updatedAt: now,
-        lastEditAt: now,
-        toolbarSettings: src.toolbarSettings ? deepClone(src.toolbarSettings) : null,
-        pageOrder: newPageIds.slice(),
-        pages: newPages,
-        lastPageIndex: typeof src.lastPageIndex === 'number'
-          ? Math.min(Math.max(0, src.lastPageIndex), newPages.length - 1)
-          : 0
-      };
-
-      await saveNotebookToDB(dupNb, newPageIds, { saveOrder: true });
-      return true;
-    };
-
-    let duplicatedNbs = 0;
-    const clonedSrcNbIds = new Set();
-
-    for (const nb of allNotebooks) {
-      if (nb.folderId && oldToNewFolderId.has(nb.folderId)) {
-        if (await cloneNotebookIntoFolder(nb.id, oldToNewFolderId.get(nb.folderId))) {
-          duplicatedNbs++;
-          clonedSrcNbIds.add(nb.id);
-        }
-      }
-    }
-
-    for (const nbId of directNbIds) {
-      if (clonedSrcNbIds.has(nbId)) continue;
-      const srcMeta = allNotebooks.find(n => n.id === nbId);
-      const targetFld = (srcMeta && oldToNewFolderId.has(srcMeta.folderId))
-        ? oldToNewFolderId.get(srcMeta.folderId)
-        : (srcMeta?.folderId || null);
-      if (await cloneNotebookIntoFolder(nbId, targetFld)) {
-        duplicatedNbs++;
-      }
-    }
-
-    const duplicatedFolders = oldToNewFolderId.size;
-    _exitSelectionMode();
-    broadcastTabEvent('library:mutated', { source: 'duplicate-selection' });
-    renderLibraryView();
-
-    if (duplicatedFolders > 0 && duplicatedNbs > 0) {
-      showToast(
-        `Duplicat${duplicatedFolders === 1 ? 'a' : 'e'} ${duplicatedFolders} raccolt${duplicatedFolders === 1 ? 'a' : 'e'} e ${duplicatedNbs} quadern${duplicatedNbs === 1 ? 'o' : 'i'}`,
-        '📄'
-      );
-    } else if (duplicatedFolders > 0) {
-      showToast(
-        duplicatedFolders === 1 ? 'Raccolta duplicata' : `${duplicatedFolders} raccolte duplicate`,
-        '🗂️'
-      );
-    } else if (duplicatedNbs > 0) {
-      showToast(
-        duplicatedNbs === 1 ? 'Quaderno duplicato' : `${duplicatedNbs} quaderni duplicati`,
-        '📄'
-      );
-    }
-  } catch (err) {
-    console.error('[duplicate-selection] failed:', err);
-    showToast('Duplicazione fallita', '❌');
-  } finally {
-    progress.close();
-    _isDuplicating = false;
-    _updateSelectionBar();
-  }
-}
-
-async function _handleSendSelection() {
-  const ids = collectNotebookIdsInSelection({
-    selectedNotebookIds,
-    selectedFolderIds,
-    folders: _cachedFolders,
-    notebooks: _cachedNotebooks
-  });
-  if (ids.length === 0) {
-    showToast('Seleziona almeno un quaderno da inviare', '⚠️');
-    return;
-  }
-  const nbMap = new Map(_cachedNotebooks.map(n => [n.id, n]));
-  const sendNotebooks = ids.map(id => nbMap.get(id)).filter(Boolean);
-  if (sendNotebooks.length === 0) return;
-  openSharingModal({ sendNotebooks });
-}
-
-async function _handleExportSelection() {
-  const nbCount = selectedNotebookIds.size;
-  const fldCount = selectedFolderIds.size;
-  if (nbCount === 0 && fldCount === 0) return;
-
-  const ids = collectNotebookIdsInSelection({
-    selectedNotebookIds,
-    selectedFolderIds,
-    folders: _cachedFolders,
-    notebooks: _cachedNotebooks
-  });
-
-  const progress = showProgressDialog('Esportazione in corso...');
-  try {
-    await exportNotebooks(
-      ids,
-      ({ done, total, notebookTitle }) => {
-        progress.update({ done, total, label: notebookTitle });
-      },
-      {
-        folders: _cachedFolders,
-        selectedFolderIds: new Set(selectedFolderIds)
-      }
-    );
-    progress.close();
-    _exitSelectionMode();
-    renderLibraryView();
-  } catch (err) {
-    console.error('[export] failed:', err);
-    progress.close();
-    showToast('Esportazione fallita', '❌');
-  }
-}
-
-async function _handleDeleteSelection() {
-  const nbIds = Array.from(selectedNotebookIds);
-  const fldIds = Array.from(selectedFolderIds);
-  if (nbIds.length === 0 && fldIds.length === 0) return;
-
-  const subtree = fldIds.length > 0
-    ? collectSubtreeSummary({ folderIds: fldIds, folders: _cachedFolders, notebooks: _cachedNotebooks })
-    : { subfolderCount: 0, nestedNotebooks: [] };
-
-  const subCount = subtree.subfolderCount;
-  const nestedNbCount = subtree.nestedNotebooks.length;
-  const hasFolderContents = fldIds.length > 0 && (subCount > 0 || nestedNbCount > 0);
-
-  let title;
-  if (nbIds.length > 0 && fldIds.length === 0) {
-    title = `Eliminare ${nbIds.length} quadern${nbIds.length === 1 ? 'o' : 'i'}?`;
-  } else if (fldIds.length > 0 && nbIds.length === 0) {
-    title = `Eliminare ${fldIds.length} raccolt${fldIds.length === 1 ? 'a' : 'e'}?`;
-  } else {
-    title = `Eliminare ${nbIds.length} quadern${nbIds.length === 1 ? 'o' : 'i'} e ${fldIds.length} raccolt${fldIds.length === 1 ? 'a' : 'e'}?`;
-  }
-
-  let confirmed = false;
-  let deleteContents = true;
-
-  if (!hasFolderContents) {
-    const message = fldIds.length === 0
-      ? 'Verranno eliminate definitivamente anche tutte le relative pagine.'
-      : (nbIds.length > 0
-          ? 'Le raccolte sono vuote; i quaderni selezionati e le loro pagine verranno eliminati definitivamente.'
-          : 'Le raccolte selezionate sono vuote.');
-    confirmed = await showConfirmDialog({
-      title,
-      message,
-      confirmText: 'Elimina',
-      danger: true
-    });
-  } else {
-    const contentLabel = _formatSubtreeContentsLabel(subCount, nestedNbCount);
-    const res = await showConfirmDialog({
-      title,
-      message: `Le raccolte contengono ${contentLabel}. Verranno eliminati definitivamente tutto il contenuto e le relative pagine.`,
-      confirmText: 'Elimina tutto',
-      danger: true,
-      checkbox: {
-        label: 'Mantieni i contenuti delle raccolte (sposta quaderni e sottoraccolte nella raccolta superiore)',
-        checked: false,
-        checkedMessage: 'Verranno eliminate solo le raccolte selezionate (e gli eventuali quaderni selezionati direttamente), spostando gli altri contenuti nella raccolta superiore.',
-        checkedConfirmText: 'Elimina raccolte'
-      }
-    });
-    confirmed = !!res?.confirmed;
-    deleteContents = !res?.checked;
-  }
-
-  if (!confirmed) return;
-
-  const progress = showProgressDialog('Eliminazione in corso...');
-  try {
-    progress.update({ done: 0, total: 0, label: 'Chiusura salvataggi e rimozione dati...' });
-    for (const nbId of nbIds) {
-      _closeNotebookIfOpen(nbId);
-    }
-    if (deleteContents && subtree.nestedNotebooks.length > 0) {
-      for (const nb of subtree.nestedNotebooks) {
-        if (nb?.id) _closeNotebookIfOpen(nb.id);
-      }
-    }
-    await waitForPendingSaves();
-
-    const { deletedFolderIds, deletedNotebookIds } = await deleteLibraryItemsFromDB({
-      folderIds: fldIds,
-      notebookIds: nbIds,
-      deleteFolderContents: deleteContents
-    });
-    const deletedCount = deletedFolderIds.length + deletedNotebookIds.length;
-    _exitSelectionMode();
-    broadcastTabEvent('notebook:deleted', {
-      notebookIds: deletedNotebookIds,
-      folderIds: deletedFolderIds
-    });
-    renderLibraryView();
-    showToast(
-      deletedCount === 1 ? 'Elemento eliminato' : `${deletedCount} elementi eliminati`,
-      '🗑️'
-    );
-  } catch (err) {
-    console.error('[delete-selection] failed:', err);
-    showToast('Eliminazione fallita', '❌');
-  } finally {
-    progress.close();
-  }
-}
-
-async function _handleImportFile(file) {
-  if (!file) return;
-
-  const progress = showProgressDialog('Importazione in corso...');
-  try {
-    const result = await importNotebooks(file, ({ done, total, notebookTitle }) => {
-      progress.update({ done, total, label: notebookTitle });
-    });
-    progress.close();
-    if (result && (result.notebooks?.length > 0 || result.createdFoldersCount > 0 || result.length > 0)) {
-      renderLibraryView();
-    }
-  } catch (err) {
-    console.error('[import] failed:', err);
-    progress.close();
-    showToast(`Importazione fallita: ${err.message || 'file non valido'}`, '❌');
-  }
-}
-
-// ============================================================
 // MODALE NUOVO QUADERNO
 // ============================================================
 
-function _setActiveCoverColorBtn(activeBtn) {
-  document.querySelectorAll('#coverColorOptions button').forEach(b => {
-    b.classList.remove(...COVER_COLOR_ACTIVE_CLASSES);
-  });
-  activeBtn?.classList.add(...COVER_COLOR_ACTIVE_CLASSES);
-}
-
-function _populateModalFolderSelect(folders, targetFolderId) {
-  const sel = document.getElementById('modalNbFolder');
-  if (!sel) return;
-  const tree = buildFolderTreeList(folders);
-  sel.innerHTML = `<option value="">Libreria (principale)</option>`;
-  for (const f of tree) {
-    const opt = document.createElement('option');
-    opt.value = f.id;
-    const prefix = f.depth > 0 ? `${'— '.repeat(Math.min(f.depth, 5))}` : '';
-    opt.textContent = `${prefix}${f.name}`;
-    sel.appendChild(opt);
-  }
-  sel.value = (targetFolderId && tree.some(f => f.id === targetFolderId)) ? targetFolderId : '';
-}
-
-async function _openNewNotebookModal() {
-  closeAllAuthDropdowns();
-  const ctrl = _ensureNewNotebookModalCtrl();
-  const modal = document.getElementById('newNotebookModal');
-  if (!modal || !ctrl) return;
-
-  const titleInput = document.getElementById('modalNbTitle');
-  if (titleInput) {
-    titleInput.value = 'Nuovo Quaderno';
-  }
-
-  selectedCoverColor = '#4f46e5';
-  _setActiveCoverColorBtn(document.querySelector('#coverColorOptions button'));
-  _populateModalFolderSelect(_cachedFolders, _currentFolderId);
-
-  ctrl.open();
-  _focusAndSelectNewNotebookTitle();
-  const body = modal.querySelector('.overflow-y-auto');
-  if (body) body.scrollTop = 0;
-
-  try {
-    const latestFolders = await loadAllFoldersFromDB();
-    _cachedFolders = latestFolders || [];
-    _populateModalFolderSelect(_cachedFolders, _currentFolderId);
-  } catch {}
-}
-
 export function closeNewNotebookModal() {
-  const ctrl = _ensureNewNotebookModalCtrl();
-  ctrl?.close('programmatic');
-}
-
-function _selectCoverColor(btn) {
-  _setActiveCoverColorBtn(btn);
-  selectedCoverColor = btn.dataset.color;
-}
-
-async function _confirmCreateNotebook() {
-  if (_isCreatingNotebook) return;
-  _isCreatingNotebook = true;
-  const confirmBtn = document.getElementById('confirmCreateNbBtn');
-  if (confirmBtn) {
-    confirmBtn.disabled = true;
-    confirmBtn.innerHTML = '<span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin" aria-hidden="true"></span><span>Creazione...</span></span>';
-  }
-
-  try {
-    const title = document.getElementById('modalNbTitle')?.value.trim() || 'Nuovo Quaderno';
-    const pattern = document.getElementById('modalNbPattern')?.value || 'ruled';
-    const folderId = document.getElementById('modalNbFolder')?.value || null;
-    const firstPageId = generatePageId();
-    const rand = Math.random().toString(36).slice(2, 7);
-    const now = new Date().toISOString();
-    const newNb = {
-      id: `nb_${Date.now()}_${rand}`,
-      title,
-      coverColor: selectedCoverColor,
-      pattern,
-      folderId,
-      isFavorite: false,
-      createdAt: now,
-      updatedAt: now,
-      lastEditAt: now,
-      toolbarSettings: _getInitialNewNotebookToolbarSettings(),
-      pageOrder: [firstPageId],
-      pages: [{ pageId: firstPageId, strokes: [], textBoxes: [] }],
-      lastPageIndex: 0
-    };
-    await saveNotebookToDB(newNb, [firstPageId], { saveOrder: true });
-    if (folderId !== _currentFolderId) {
-      _currentFolderId = folderId;
-    }
-    broadcastTabEvent('library:mutated', { source: 'create-notebook', notebookId: newNb.id });
-    closeNewNotebookModal();
-    _openNotebook(newNb.id);
-  } catch (err) {
-    console.error('[library] create notebook failed:', err);
-    showToast('Creazione quaderno fallita: verifica lo spazio disponibile', '❌', 5000);
-  } finally {
-    _isCreatingNotebook = false;
-    if (confirmBtn) {
-      confirmBtn.disabled = false;
-      confirmBtn.textContent = 'Crea Quaderno';
-    }
-  }
+  _getNewNotebookModalController().close();
 }
 
 async function _deleteNotebook(_e, id) {
@@ -1636,7 +1195,10 @@ async function _deleteNotebook(_e, id) {
 export function bindLibraryUI() {
   bindLibraryAuth();
 
-  document.getElementById('newNotebookBtn')?.addEventListener('click', _openNewNotebookModal);
+  const newModalCtrl = _getNewNotebookModalController();
+  const selectionActionsCtrl = _getSelectionActionsController();
+
+  document.getElementById('newNotebookBtn')?.addEventListener('click', () => newModalCtrl.open());
   document.getElementById('newFolderBtn')?.addEventListener('click', _handleCreateFolder);
   document.getElementById('librarySelectBtn')?.addEventListener('click', () => {
     if (_selectionMode) {
@@ -1654,7 +1216,7 @@ export function bindLibraryUI() {
       next ? '⛶' : '↩️'
     );
   });
-  document.getElementById('confirmCreateNbBtn')?.addEventListener('click', _confirmCreateNotebook);
+  document.getElementById('confirmCreateNbBtn')?.addEventListener('click', () => newModalCtrl.confirmCreate());
   document.getElementById('cancelNewNbBtn')?.addEventListener('click', closeNewNotebookModal);
 
   setReleaseNotebookCountProvider(() => _cachedNotebooks.length);
@@ -1723,10 +1285,10 @@ export function bindLibraryUI() {
   });
   document.getElementById('selectionSelectAllBtn')?.addEventListener('click', _selectAll);
   document.getElementById('selectionMoveBtn')?.addEventListener('click', _handleMoveSelection);
-  document.getElementById('selectionDuplicateBtn')?.addEventListener('click', _handleDuplicateSelection);
-  document.getElementById('selectionSendBtn')?.addEventListener('click', _handleSendSelection);
-  document.getElementById('selectionExportBtn')?.addEventListener('click', _handleExportSelection);
-  document.getElementById('selectionDeleteBtn')?.addEventListener('click', _handleDeleteSelection);
+  document.getElementById('selectionDuplicateBtn')?.addEventListener('click', () => selectionActionsCtrl.duplicateSelection());
+  document.getElementById('selectionSendBtn')?.addEventListener('click', () => selectionActionsCtrl.sendSelection());
+  document.getElementById('selectionExportBtn')?.addEventListener('click', () => selectionActionsCtrl.exportSelection());
+  document.getElementById('selectionDeleteBtn')?.addEventListener('click', () => selectionActionsCtrl.deleteSelection());
 
   const searchInput = document.getElementById('librarySearchInput');
   const searchClearBtn = document.getElementById('librarySearchClearBtn');
@@ -1972,7 +1534,7 @@ export function bindLibraryUI() {
     updateScrollState();
   }
 
-  _ensureNewNotebookModalCtrl();
+  newModalCtrl.ensureModalCtrl();
 
   document.addEventListener('click', (e) => {
     if (!_selectionMode) return;
@@ -1987,13 +1549,13 @@ export function bindLibraryUI() {
     importBtn.addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', (e) => {
       const file = e.target.files?.[0];
-      if (file) _handleImportFile(file);
+      if (file) selectionActionsCtrl.importFile(file);
       fileInput.value = '';
     });
   }
 
   document.querySelectorAll('#coverColorOptions button').forEach(btn => {
-    btn.addEventListener('click', () => _selectCoverColor(btn));
+    btn.addEventListener('click', () => newModalCtrl.selectCoverColor(btn));
   });
 
   document.addEventListener('keydown', (e) => {

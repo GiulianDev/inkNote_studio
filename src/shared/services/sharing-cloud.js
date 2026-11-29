@@ -776,7 +776,7 @@ export async function importIncomingTransfer(transfer, onProgress) {
     throw new Error('Contenuto del quaderno vuoto o corrotto');
   }
 
-  const existingNbs = await loadAllNotebooksFromDB();
+  const existingNbs = await loadAllNotebooksFromDB({ ownerUid: user.uid });
   const existingTitles = new Set(existingNbs.map(n => (n.title || '').trim().toLowerCase()));
   const baseTs = Date.now();
   const importedNotebooks = [];
@@ -801,6 +801,7 @@ export async function importIncomingTransfer(transfer, onProgress) {
     const importedNb = {
       ...src,
       id: `nb_${baseTs}_${i}_${Math.random().toString(36).slice(2, 8)}`,
+      ownerUid: user.uid,
       title: uniqueTitle,
       folderId: null,
       isFavorite: false,
@@ -814,6 +815,7 @@ export async function importIncomingTransfer(transfer, onProgress) {
     delete importedNb.folderPath;
 
     await saveNotebookToDB(importedNb, pageOrder, {
+      ownerUid: user.uid,
       preserveLastEditAt: true,
       replaceAllPages: false,
       saveOrder: true

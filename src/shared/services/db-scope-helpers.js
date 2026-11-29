@@ -26,12 +26,16 @@ export function filterRecordsByOwner(records, ownerUid) {
   return records.filter((item) => item && getRecordOwnerUid(item) === targetUid);
 }
 
-export function resolveStampedOwnerUid({ existingRecord = null, incomingRecord = null, activeOwnerUid = null } = {}) {
+export function resolveStampedOwnerUid({
+  existingRecord = null,
+  explicitOwnerUid = undefined,
+  activeOwnerUid = null
+} = {}) {
   if (existingRecord) {
     return getRecordOwnerUid(existingRecord);
   }
-  if (incomingRecord && Object.prototype.hasOwnProperty.call(incomingRecord, 'ownerUid')) {
-    return normalizeOwnerUid(incomingRecord.ownerUid);
+  if (explicitOwnerUid !== undefined) {
+    return normalizeOwnerUid(explicitOwnerUid);
   }
   return normalizeOwnerUid(activeOwnerUid);
 }

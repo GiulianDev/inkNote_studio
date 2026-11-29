@@ -9,6 +9,11 @@ import {
 } from '../../shared/services/db.js';
 import { setCurrentNotebook, getCurrentNotebook } from '../../shared/persistence/session.js';
 import { scheduleSave, forceSave, cancelPendingSave, flushAutoSave } from '../../shared/persistence/autosave.js';
+import {
+  DEFAULT_NOTEBOOK_TITLE,
+  normalizeNotebookTitle
+} from '../../shared/persistence/notebook-title.js';
+import { createOpenGuard } from './open-guard.js';
 import { packStrokes, unpackStrokes } from '../../shared/persistence/serialization.js';
 import { showProgressDialog } from '../../shared/backup/backup-progress.js';
 import {
@@ -42,8 +47,7 @@ import {
   popEditorBackStateIfActive
 } from '../../shared/core/back-navigation.js';
 
-let _openToken = 0;
-let _isOpeningNotebook = false;
+const _openGuard = createOpenGuard();
 let _returningPromise = null;
 let _activeOpenDialog = null;
 let _openDialogTimer = null;
@@ -102,23 +106,75 @@ export function initEditorHandlers() {
   installViewportResizeObserver();
 }
 
+function _resetEditorWorkspace({ keepNotebook = false } = {}) {
+  closeAllEditorMenus();
+  cancelPendingPageTimers();
+  abortCurrentDrawing();
+  clearSelection();
+  pagePool.reset();
+  clearStrokeCache();
+  const container = document.getElementById('canvasContainer');
+  if (container) container.innerHTML = '';
+  state.pages = [];
+  state.pendingShape = null;
+  state.currentStroke = null;
+  state.currentPointerId = null;
+  state.currentPageForPointer = null;
+  state.isDrawing = false;
+  resetTextToolState();
+  if (!keepNotebook) {
+    setCurrentNotebook(null);
+  }
+  setDockDrawingHidden(false, { immediate: true });
+  resetToolbarSettings();
+  resetHistory();
+}
+
+export function getActiveOrOpeningNotebookId() {
+  return _openGuard.getActiveOrOpeningId(getCurrentNotebook()?.id ?? null);
+}
+
 export function isEditorActive() {
-  if (getCurrentNotebook() !== null || _isOpeningNotebook) return true;
+  if (getCurrentNotebook() !== null || _openGuard.getState().isOpening) return true;
   const lib = document.getElementById('libraryView');
   return !!(lib && lib.classList.contains('hidden'));
 }
 
 export async function openNotebook(id) {
-  const myToken = ++_openToken;
-  _isOpeningNotebook = true;
+  const myToken = _openGuard.beginOpen(id);
+
+  if (_returningPromise) {
+    try {
+      await _returningPromise;
+    } catch {
+      // ignore return cleanup failure
+    }
+    if (!_openGuard.isCurrent(myToken)) return;
+  }
+
+  const prevNb = getCurrentNotebook();
+  if (prevNb && prevNb.id !== id) {
+    try {
+      await flushActiveEditorBeforeLeave({ deselect: true });
+    } catch (err) {
+      console.warn('[editor] flush previous notebook before switch failed:', err);
+    }
+    if (!_openGuard.isCurrent(myToken)) return;
+    _resetEditorWorkspace();
+  } else if (prevNb && prevNb.id === id) {
+    cancelPendingSave();
+    _resetEditorWorkspace();
+  } else {
+    cancelPendingSave();
+  }
+
   pushEditorBackState(id);
   _closeOpenDialog();
-  cancelPendingSave();
 
   // Mostra il dialog solo se l'apertura supera 120ms (o subito se c'è un upgrade formato)
   _openDialogTimer = setTimeout(() => {
     _openDialogTimer = null;
-    if (myToken !== _openToken) return;
+    if (!_openGuard.isCurrent(myToken)) return;
     const dlg = _ensureOpenDialog('Apertura quaderno...');
     dlg.update({ done: 0, total: 0, label: 'Lettura quaderno dal database...' });
   }, OPEN_DIALOG_DELAY_MS);
@@ -127,8 +183,8 @@ export async function openNotebook(id) {
   try {
     nb = await loadNotebookWithPages(id);
   } catch (err) {
-    if (myToken === _openToken) {
-      _isOpeningNotebook = false;
+    if (_openGuard.isCurrent(myToken)) {
+      _openGuard.finishOpen(myToken);
       _closeOpenDialog();
       if (!getCurrentNotebook()) popEditorBackStateIfActive();
     }
@@ -137,12 +193,12 @@ export async function openNotebook(id) {
     return;
   }
 
-  if (myToken !== _openToken) {
+  if (!_openGuard.isCurrent(myToken)) {
     _closeOpenDialog();
     return;
   }
   if (!nb) {
-    _isOpeningNotebook = false;
+    _openGuard.finishOpen(myToken);
     _closeOpenDialog();
     if (!getCurrentNotebook()) popEditorBackStateIfActive();
     return;
@@ -165,11 +221,11 @@ export async function openNotebook(id) {
       const totalPages = nb.pages.length || 1;
       dlg.update({ done: 0, total: totalPages, label: 'Conversione pagine in corso...' });
       await _yieldToUI();
-      if (myToken !== _openToken) return;
+      if (!_openGuard.isCurrent(myToken)) return;
 
       const pagesToPersist = [];
       for (let i = 0; i < nb.pages.length; i++) {
-        if (myToken !== _openToken) return;
+        if (!_openGuard.isCurrent(myToken)) return;
         const pageData = nb.pages[i];
         if (legacyIdSet.has(pageData.pageId)) {
           const unpacked = unpackStrokes(pageData.strokes || []);
@@ -181,7 +237,7 @@ export async function openNotebook(id) {
         if ((i & 3) === 3) await _yieldToUI();
       }
 
-      if (myToken !== _openToken) return;
+      if (!_openGuard.isCurrent(myToken)) return;
 
       nb.pattern = nb.pattern || 'ruled';
       nb.lastEditAt = nb.lastEditAt || nb.updatedAt || nb.createdAt || new Date().toISOString();
@@ -190,7 +246,7 @@ export async function openNotebook(id) {
 
       dlg.update({ done: totalPages, total: totalPages, label: 'Salvataggio nel nuovo formato...' });
       await _yieldToUI();
-      if (myToken !== _openToken) return;
+      if (!_openGuard.isCurrent(myToken)) return;
 
       try {
         await saveNotebookToDB(nb, pagesToPersist, {
@@ -203,15 +259,17 @@ export async function openNotebook(id) {
         console.warn('[editor] Salvataggio upgrade fallito:', saveErr);
       }
 
-      if (myToken !== _openToken) return;
+      if (!_openGuard.isCurrent(myToken)) return;
     }
 
     delete nb._needsFormatUpgrade;
     delete nb._orderReconstructed;
     delete nb._legacyPageIds;
 
+    nb.title = normalizeNotebookTitle(nb.title, DEFAULT_NOTEBOOK_TITLE);
     setCurrentNotebook(nb);
-    document.getElementById('docTitle').value = nb.title;
+    const docTitleEl = document.getElementById('docTitle');
+    if (docTitleEl) docTitleEl.value = nb.title;
     state.bgPattern = nb.pattern || 'ruled';
     applyToolbarControlsToUI();
 
@@ -232,7 +290,7 @@ export async function openNotebook(id) {
       const total = nb.pages.length;
       const frag = document.createDocumentFragment();
       for (let i = 0; i < total; i++) {
-        if (myToken !== _openToken) return;
+        if (!_openGuard.isCurrent(myToken)) return;
         const pageData = nb.pages[i];
         const preUnpacked = unpackedByPageId.get(pageData.pageId);
         const initialStrokes = preUnpacked || pageData.strokes || [];
@@ -251,13 +309,13 @@ export async function openNotebook(id) {
           await _yieldToUI();
         }
       }
-      if (myToken !== _openToken) return;
+      if (!_openGuard.isCurrent(myToken)) return;
       container.appendChild(frag);
     } else {
       createNewPageDOM(0, [], null, []);
     }
 
-    if (myToken !== _openToken) return;
+    if (!_openGuard.isCurrent(myToken)) return;
 
     const targetIndex = Math.min(
       typeof nb.lastPageIndex === 'number' ? nb.lastPageIndex : 0,
@@ -280,7 +338,7 @@ export async function openNotebook(id) {
 
     await new Promise(resolve => {
       requestAnimationFrame(() => {
-        if (myToken !== _openToken) {
+        if (!_openGuard.isCurrent(myToken)) {
           resolve();
           return;
         }
@@ -306,7 +364,7 @@ export async function openNotebook(id) {
       });
     });
 
-    if (myToken !== _openToken) return;
+    if (!_openGuard.isCurrent(myToken)) return;
 
     refreshPageCounter();
     resetHistory();
@@ -315,8 +373,8 @@ export async function openNotebook(id) {
       showToast(`Quaderno "${nb.title}" aggiornato al nuovo formato`, '✨');
     }
   } finally {
-    if (myToken === _openToken) {
-      _isOpeningNotebook = false;
+    if (_openGuard.isCurrent(myToken)) {
+      _openGuard.finishOpen(myToken);
       _closeOpenDialog();
     }
   }
@@ -326,12 +384,15 @@ export async function returnToLibrary({ fromPopstate = false } = {}) {
   if (_returningPromise) return _returningPromise;
 
   _returningPromise = (async () => {
-    _openToken++;
-    _isOpeningNotebook = false;
+    _openGuard.cancelAll();
     _closeOpenDialog();
     closeAllEditorMenus();
     cancelPendingPageTimers();
 
+    const docTitleEl = document.getElementById('docTitle');
+    if (docTitleEl && getCurrentNotebook()) {
+      updateCurrentNotebookTitle(docTitleEl.value);
+    }
     if (state.pendingShape) finalizePendingShape();
     if (state.editingTextBoxId || state.selectedTextBoxId) {
       commitActiveTextBox({ deselect: true });
@@ -339,23 +400,11 @@ export async function returnToLibrary({ fromPopstate = false } = {}) {
     abortCurrentDrawing();
     try {
       await forceSave();
-    } catch (err) {
+    } catch {
       // errore già loggato in autosave; procediamo comunque
     }
 
-    clearSelection();
-    pagePool.reset();
-    clearStrokeCache();
-    const container = document.getElementById('canvasContainer');
-    if (container) container.innerHTML = '';
-    state.pages = [];
-    state.pendingShape = null;
-    resetTextToolState();
-
-    setCurrentNotebook(null);
-    setDockDrawingHidden(false, { immediate: true });
-    resetToolbarSettings();
-    resetHistory();
+    _resetEditorWorkspace();
 
     window.dispatchEvent(new CustomEvent('inknote:notebook-closed'));
     document.getElementById('libraryView').classList.remove('hidden');
@@ -371,8 +420,13 @@ export async function returnToLibrary({ fromPopstate = false } = {}) {
 }
 
 export function flushActiveEditorBeforeLeave({ deselect = false } = {}) {
-  if (!getCurrentNotebook()) {
+  const nb = getCurrentNotebook();
+  if (!nb) {
     return flushAutoSave();
+  }
+  const docTitleEl = document.getElementById('docTitle');
+  if (docTitleEl) {
+    updateCurrentNotebookTitle(docTitleEl.value);
   }
   if (state.pendingShape) {
     finalizePendingShape();
@@ -386,36 +440,38 @@ export function flushActiveEditorBeforeLeave({ deselect = false } = {}) {
 
 export function updateCurrentNotebookTitle(newTitle) {
   const nb = getCurrentNotebook();
-  if (!nb) return;
-  nb.title = newTitle;
-  scheduleSave({ markDirty: false });
+  const docTitleEl = document.getElementById('docTitle');
+  const resolved = normalizeNotebookTitle(newTitle, nb?.title || DEFAULT_NOTEBOOK_TITLE);
+  if (docTitleEl && docTitleEl.value !== resolved) {
+    docTitleEl.value = resolved;
+  }
+  if (!nb) return resolved;
+  if (nb.title !== resolved) {
+    nb.title = resolved;
+    scheduleSave({ markDirty: false });
+  }
+  return resolved;
 }
 
 export function closeNotebookIfOpen(id) {
   const nb = getCurrentNotebook();
-  if (nb && nb.id === id) {
-    _openToken++;
-    _isOpeningNotebook = false;
-    _closeOpenDialog();
+  const res = _openGuard.cancelIfTarget(id, nb?.id ?? null);
+  if (!res.cancelled) return false;
+
+  _closeOpenDialog();
+  cancelPendingSave();
+  if (res.isCurrentTarget) {
+    _resetEditorWorkspace();
+  } else {
     closeAllEditorMenus();
     cancelPendingPageTimers();
     abortCurrentDrawing();
-    cancelPendingSave();
-    clearSelection();
-    pagePool.reset();
-    clearStrokeCache();
-    const container = document.getElementById('canvasContainer');
-    if (container) container.innerHTML = '';
-    state.pages = [];
-    state.pendingShape = null;
-    resetTextToolState();
-    setDockDrawingHidden(false, { immediate: true });
-    resetToolbarSettings();
-    resetHistory();
-    setCurrentNotebook(null);
-    popEditorBackStateIfActive();
-    window.dispatchEvent(new CustomEvent('inknote:notebook-closed'));
   }
+  if (!getCurrentNotebook()) {
+    popEditorBackStateIfActive();
+  }
+  window.dispatchEvent(new CustomEvent('inknote:notebook-closed'));
+  return true;
 }
 
 function applyToolbarControlsToUI() {

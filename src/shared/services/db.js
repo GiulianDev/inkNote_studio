@@ -470,9 +470,7 @@ export function saveNotebookToDB(notebook, dirtyPageIds = [], opts = {}) {
 
     let savedOwnerUid = opts.ownerUid !== undefined
       ? normalizeOwnerUid(opts.ownerUid)
-      : (Object.prototype.hasOwnProperty.call(notebook, 'ownerUid')
-          ? normalizeOwnerUid(notebook.ownerUid)
-          : _activeOwnerUid);
+      : _activeOwnerUid;
 
     const tx = db.transaction(['notebooks', 'pageOrders', 'pages'], 'readwrite');
     try {
@@ -482,8 +480,8 @@ export function saveNotebookToDB(notebook, dirtyPageIds = [], opts = {}) {
         const existingNb = existingNbReq.result || null;
         const resolvedOwner = resolveStampedOwnerUid({
           existingRecord: existingNb,
-          incomingRecord: notebook,
-          activeOwnerUid: opts.ownerUid !== undefined ? opts.ownerUid : _activeOwnerUid
+          explicitOwnerUid: opts.ownerUid,
+          activeOwnerUid: _activeOwnerUid
         });
         savedOwnerUid = resolvedOwner;
         meta.ownerUid = resolvedOwner;
@@ -821,8 +819,8 @@ export function saveFolderToDB(folder, opts = {}) {
       const existing = existingReq.result || null;
       const stampedOwnerUid = resolveStampedOwnerUid({
         existingRecord: existing,
-        incomingRecord: folder,
-        activeOwnerUid: opts?.ownerUid !== undefined ? opts.ownerUid : _activeOwnerUid
+        explicitOwnerUid: opts?.ownerUid,
+        activeOwnerUid: _activeOwnerUid
       });
       record.ownerUid = stampedOwnerUid;
       savedRecord = record;
