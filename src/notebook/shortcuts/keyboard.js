@@ -21,7 +21,7 @@ import {
   clearSelection, hasLassoSelection, hasLassoClipboard,
   deleteSelection, copySelection, cutSelection, pasteSelection, duplicateSelection,
   isSelectionStylePopoverOpen, hideSelectionStylePopover
-} from '../tools/lazo.js';
+} from '../tools/selection/lazo.js';
 import {
   commitActiveTextBox, clearTextBoxSelection, deleteSelectedTextBox
 } from '../tools/text.js';

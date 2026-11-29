@@ -15,7 +15,7 @@ import {
   db,
   ensureBugReportAuth,
   isFirestoreReady
-} from '../services/firebase.js';
+} from '../auth/firebase.js';
 import {
   BUG_COOLDOWN_MS,
   BUG_DESC_MAX_LENGTH,

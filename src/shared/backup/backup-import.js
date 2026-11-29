@@ -10,8 +10,8 @@ import {
   saveNotebookToDB,
   loadAllFoldersFromDB,
   saveFolderToDB
-} from '../services/db.js';
-import { resolveCollisionSafeId } from '../services/db-scope-helpers.js';
+} from '../persistence/db.js';
+import { resolveCollisionSafeId } from '../persistence/db-scope-helpers.js';
 import { escapeHtml } from '../core/helpers.js';
 import { showToast } from '../ui-components/toast.js';
 import { openModalOverlay } from '../ui-components/modal.js';

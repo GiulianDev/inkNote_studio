@@ -30,7 +30,7 @@
  */
 
 import './shared/ui-components/ui-overlays.css';
-import { initDB } from './shared/services/db.js';
+import { initDB } from './shared/persistence/db.js';
 import { initPlatform } from './shared/core/platform.js';
 import { initDeviceProfile } from './notebook/platform/profiles/index.js';
 import { initSettings, onSettingsChanged, getSettings, updateSettings } from './shared/core/app-settings.js';
@@ -43,12 +43,12 @@ import {
   centerViewport, scheduleResolutionRefresh
 } from './notebook/editor/pages.js';
 import { redrawPageCanvas } from './notebook/render/render.js';
-import { redrawSelectionOverlay } from './notebook/tools/lasso-overlay.js';
+import { redrawSelectionOverlay } from './notebook/tools/selection/lasso-overlay.js';
 import {
   hasLassoSelection,
   hideSelectionStylePopover,
   isSelectionStylePopoverOpen
-} from './notebook/tools/lazo.js';
+} from './notebook/tools/selection/lazo.js';
 import { normalizeTextBoxes } from './notebook/tools/text.js';
 import { setupViewportGestures } from './notebook/viewport/gestures.js';
 import { setupKeyboardShortcuts } from './notebook/shortcuts/keyboard.js';
@@ -88,7 +88,7 @@ import {
 } from './shared/auth/library-auth.js';
 import { isUserMenuOpen } from './shared/ui-components/user-menu.js';
 import { terminateWorker } from './shared/persistence/serialization-cloud.js';
-import { handleRedirectResult, waitForInitialAuth } from './shared/services/firebase.js';
+import { handleRedirectResult, waitForInitialAuth } from './shared/auth/firebase.js';
 import { on } from './shared/core/events.js';
 import { showToast } from './shared/ui-components/toast.js';
 import { initBackNavigation } from './shared/core/back-navigation.js';

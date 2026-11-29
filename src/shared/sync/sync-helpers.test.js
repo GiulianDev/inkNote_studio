@@ -295,7 +295,7 @@ test('withCrossTabSyncLock returns callback result cleanly and rejects when anot
 
   // Regression guard: ensure sync-cloud.js does not invoke withCrossTabSyncLock(...)()
   const syncCloudSrc = fs.readFileSync(
-    path.resolve(process.cwd(), 'src/shared/services/sync-cloud.js'),
+    path.resolve(process.cwd(), 'src/shared/sync/sync-cloud.js'),
     'utf8'
   );
   assert.equal(/withCrossTabSyncLock\([\s\S]*?\)\s*\(\s*\)/.test(syncCloudSrc), false);

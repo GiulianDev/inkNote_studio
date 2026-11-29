@@ -11,7 +11,7 @@
 
 import { state, authState } from '../../shared/core/state.js';
 import { showToast } from '../../shared/ui-components/toast.js';
-import { signInWithGoogle } from '../../shared/services/firebase.js';
+import { signInWithGoogle } from '../../shared/auth/firebase.js';
 import {
   setMainMenu, setTool, selectColor, updateStrokeWidth, updateSmoothing,
   toggleCompactMode, initCompactFullscreenSync,
@@ -42,10 +42,10 @@ import {
   isSelectionStylePopoverOpen,
   hasLassoSelection,
   updateSelectionMenuPosition
-} from '../tools/lazo.js';
+} from '../tools/selection/lazo.js';
 import { registerExternalMenuCloser, subscribeViewportChanges } from '../../shared/ui-components/floating-menu.js';
 import { clampBoxToViewportRect, getVisualViewportRect } from '../../shared/ui-components/floating-menu-position.js';
-import { finalizePendingShape } from '../tools/shapes.js';
+import { finalizePendingShape } from '../tools/shapes/shapes.js';
 import { commitActiveTextBox, editTextBoxById, updateTextSelectionMenuPosition } from '../tools/text.js';
 import { getCurrentNotebook } from '../../shared/persistence/session.js';
 import { forceSave } from '../../shared/persistence/autosave.js';

@@ -7,8 +7,8 @@
  */
 
 import { distSqPointToSegment } from './arrow-recognition.js';
-import { trimStationaryTail } from './ink-calibration.js';
-import { cleanIosShapePoints } from '../platform/profiles/ios.js';
+import { trimStationaryTail } from '../ink-calibration.js';
+import { cleanIosShapePoints } from '../../platform/profiles/ios.js';
 
 /**
  * Campiona punti collineari lungo i lati di un poligono chiuso con piccoli

@@ -8,22 +8,22 @@
  * @see features/history/history.js
  */
 
-import { state } from '../../shared/core/state.js';
-import { SHAPE_CAPABLE_TOOLS } from '../../shared/core/canvas-helpers.js';
-import { showToast } from '../../shared/ui-components/toast.js';
-import { renderFullStroke, redrawPageCanvas } from '../render/render.js';
-import { clearOverlay } from '../render/canvas-overlay.js';
+import { state } from '../../../shared/core/state.js';
+import { SHAPE_CAPABLE_TOOLS } from '../../render/canvas-helpers.js';
+import { showToast } from '../../../shared/ui-components/toast.js';
+import { renderFullStroke, redrawPageCanvas } from '../../render/render.js';
+import { clearOverlay } from '../../render/canvas-overlay.js';
 import { renderPendingShapeOnOverlay } from './shape-preview.js';
-import { invalidateStrokeBitmap } from '../render/stroke-cache.js';
-import { invalidateStrokeBBox } from '../render/stroke-geometry.js';
+import { invalidateStrokeBitmap } from '../../render/stroke-cache.js';
+import { invalidateStrokeBBox } from '../../render/stroke-geometry.js';
 
 function _invalidateStrokeCaches(stroke) {
   if (!stroke) return;
   invalidateStrokeBBox(stroke);
   invalidateStrokeBitmap(stroke);
 }
-import { pushHistory } from '../history/history.js';
-import { scheduleSave } from '../../shared/persistence/autosave.js';
+import { pushHistory } from '../../history/history.js';
+import { scheduleSave } from '../../../shared/persistence/autosave.js';
 import {
   findArrowTipTarget,
   findImplicationArrowTarget,
@@ -46,8 +46,8 @@ import {
   evaluateUltraStraightLineCandidate,
   buildStraightLinePoints
 } from './line-snap.js';
-import { trimStationaryTail, cloneInkParams } from './ink-calibration.js';
-import { getDeviceProfile } from '../platform/profiles/index.js';
+import { trimStationaryTail, cloneInkParams } from '../ink-calibration.js';
+import { getDeviceProfile } from '../../platform/profiles/index.js';
 
 export { scaleShapePointsFromCenter, applyAngleSnap };
 

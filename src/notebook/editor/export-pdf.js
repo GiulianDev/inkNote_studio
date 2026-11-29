@@ -20,7 +20,7 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { state } from '../../shared/core/state.js';
 import { getSettings } from '../../shared/core/app-settings.js';
 import { getCurrentNotebook } from '../../shared/persistence/session.js';
-import { finalizePendingShape } from '../tools/shapes.js';
+import { finalizePendingShape } from '../tools/shapes/shapes.js';
 import { commitActiveTextBox } from '../tools/text.js';
 import { closeAllEditorMenus } from '../toolbar/toolbar.js';
 import { redrawPageCanvas } from '../render/render.js';
@@ -35,7 +35,7 @@ import {
   parseHexRgb,
   isPaperDark,
   getEffectiveColor
-} from '../../shared/core/canvas-helpers.js';
+} from '../render/canvas-helpers.js';
 import {
   escapeHtml,
   sanitizeDownloadFilename,

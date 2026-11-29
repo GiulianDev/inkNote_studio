@@ -27,8 +27,8 @@ import {
   OperationType,
   handleFirestoreError,
   isFirestoreReady
-} from './firebase.js';
-import { ensureUserProfile } from './sharing-cloud.js';
+} from '../auth/firebase.js';
+import { ensureUserProfile } from '../sharing/sharing-cloud.js';
 import {
   loadAllFoldersFromDB,
   loadAllNotebooksFromDB,
@@ -37,7 +37,7 @@ import {
   saveNotebookToDB,
   deleteNotebookFromDB,
   deleteLibraryItemsFromDB
-} from './db.js';
+} from '../persistence/db.js';
 import { getCurrentNotebook } from '../persistence/session.js';
 import { forceSave } from '../persistence/autosave.js';
 import {

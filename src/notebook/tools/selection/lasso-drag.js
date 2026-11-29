@@ -5,18 +5,18 @@
  * e coalescing su single requestAnimationFrame con clamping ai bordi pagina.
  */
 
-import { translateStrokeInPlace } from '../render/stroke-geometry.js';
-import { state } from '../../shared/core/state.js';
-import { PAGE_WIDTH, PAGE_HEIGHT, sliderToBaseSize } from '../../shared/core/canvas-helpers.js';
+import { translateStrokeInPlace } from '../../render/stroke-geometry.js';
+import { state } from '../../../shared/core/state.js';
+import { PAGE_WIDTH, PAGE_HEIGHT, sliderToBaseSize } from '../../render/canvas-helpers.js';
 import {
   redrawSelectionOverlay,
   getSelectionBoundingBox,
   getVisualBoundingBox,
   drawSelectionBBoxOnOverlay
 } from './lasso-overlay.js';
-import { pushHistory } from '../history/history.js';
-import { scheduleSave } from '../../shared/persistence/autosave.js';
-import { markPageDirty } from '../../shared/persistence/session.js';
+import { pushHistory } from '../../history/history.js';
+import { scheduleSave } from '../../../shared/persistence/autosave.js';
+import { markPageDirty } from '../../../shared/persistence/session.js';
 
 export function computeClampedDragDelta(rawPoint, startPoint, startBBox, pageWidth = PAGE_WIDTH, pageHeight = PAGE_HEIGHT) {
   if (!startPoint || !startBBox) return { dx: 0, dy: 0 };

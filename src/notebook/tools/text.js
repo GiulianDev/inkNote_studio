@@ -14,7 +14,7 @@
  */
 
 import { state, viewport } from '../../shared/core/state.js';
-import { PAGE_WIDTH, PAGE_HEIGHT, getEffectiveColor, isPaperDark } from '../../shared/core/canvas-helpers.js';
+import { PAGE_WIDTH, PAGE_HEIGHT, getEffectiveColor, isPaperDark } from '../render/canvas-helpers.js';
 import { showToast } from '../../shared/ui-components/toast.js';
 import { redrawPageCanvas } from '../render/render.js';
 import { clearOverlay } from '../render/canvas-overlay.js';

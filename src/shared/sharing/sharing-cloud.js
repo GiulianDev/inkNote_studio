@@ -33,12 +33,12 @@ import {
   clearCachedContactsAccessToken,
   getActiveFirebaseProjectId,
   isGoogleLinkedUser
-} from './firebase.js';
+} from '../auth/firebase.js';
 import {
   loadNotebookWithPages,
   loadAllNotebooksFromDB,
   saveNotebookToDB
-} from './db.js';
+} from '../persistence/db.js';
 import { serializeBackup, deserializeBackup } from '../backup/backup-format.js';
 import { generatePageId } from '../core/helpers.js';
 import {
@@ -60,7 +60,7 @@ import {
   extractGoogleContactCandidates,
   buildUniqueReceivedTitle,
   classifyPeopleApiError
-} from '../sharing/sharing-helpers.js';
+} from './sharing-helpers.js';
 
 function _requireReady() {
   if (!isFirestoreReady() || !auth?.currentUser || auth.currentUser.isAnonymous) {

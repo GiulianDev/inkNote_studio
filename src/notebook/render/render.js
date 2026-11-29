@@ -36,7 +36,7 @@ import { state } from '../../shared/core/state.js';
 import {
   PAGE_WIDTH, PAGE_HEIGHT, hexToRgbA, getEffectiveColor, isPaperDark,
   sliderToBaseSize
-} from '../../shared/core/canvas-helpers.js';
+} from './canvas-helpers.js';
 import { fastHypot } from '../../shared/core/helpers.js';
 import {
   getPressureParams,

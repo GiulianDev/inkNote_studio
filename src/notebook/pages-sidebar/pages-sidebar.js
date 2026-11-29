@@ -26,7 +26,7 @@ import sidebarHtml from './pages-sidebar.html?raw';
 import { state } from '../../shared/core/state.js';
 import {
   PAGE_WIDTH, PAGE_HEIGHT, getEffectiveColor, isPaperDark, sliderToBaseSize
-} from '../../shared/core/canvas-helpers.js';
+} from '../render/canvas-helpers.js';
 import { on } from '../../shared/core/events.js';
 import { showToast } from '../../shared/ui-components/toast.js';
 import { showConfirmDialog } from '../../shared/ui-components/confirm-dialog.js';

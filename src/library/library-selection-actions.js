@@ -15,7 +15,7 @@ import {
   loadAllFoldersFromDB,
   saveFolderToDB,
   deleteLibraryItemsFromDB
-} from '../shared/services/db.js';
+} from '../shared/persistence/db.js';
 import { waitForPendingSaves } from '../shared/persistence/session.js';
 import { broadcastTabEvent } from '../shared/core/tab-sync.js';
 import { exportBackupWithProgress } from '../shared/backup/fileManager.js';

@@ -46,7 +46,7 @@ import { redrawPageCanvas } from '../render/render.js';
 import {
   clearSelection, hasLassoSelection, hasLassoClipboard,
   copySelection, cutSelection, pasteSelection, duplicateSelection, deleteSelection
-} from '../tools/lazo.js';
+} from '../tools/selection/lazo.js';
 import {
   getActiveTextStyle, getActiveTextBox, applyTextStylePatch,
   editSelectedTextBox, deleteSelectedTextBox, clearTextBoxSelection,

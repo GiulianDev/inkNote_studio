@@ -11,11 +11,11 @@ import { state, viewport } from '../../shared/core/state.js';
 import {
   PAGE_WIDTH, PAGE_HEIGHT, SHAPE_CAPABLE_TOOLS,
   isPaperDark, sliderToBaseSize
-} from '../../shared/core/canvas-helpers.js';
+} from '../render/canvas-helpers.js';
 import { fastHypot } from '../../shared/core/helpers.js';
 import { getDeviceProfile } from '../platform/profiles/index.js';
 import { checkForScribble, drawScribbleSegment } from './scribble.js';
-import { trySnapLineDuringDraw, trySnapGeometricShapeDuringDraw } from './shapes.js';
+import { trySnapLineDuringDraw, trySnapGeometricShapeDuringDraw } from './shapes/shapes.js';
 import {
   getPressureParams,
   normalizePenPressure,

@@ -5,7 +5,7 @@
  */
 
 import { state, viewport } from '../../shared/core/state.js';
-import { PULL_THRESHOLD } from '../../shared/core/canvas-helpers.js';
+import { PULL_THRESHOLD } from '../render/canvas-helpers.js';
 import { showToast } from '../../shared/ui-components/toast.js';
 import { getPullIndicatorIconSvg } from '../../shared/ui-components/ui-icons.js';
 import { getScrollSensitivity } from '../../shared/core/app-settings.js';
@@ -14,7 +14,7 @@ import { addNewPage, scheduleResolutionRefresh } from '../editor/pages.js';
 import {
   canStartTextDragOnTouch, handleTextTapAtClientPoint
 } from '../tools/text.js';
-import { canStartLassoDragOnTouch } from '../tools/lazo.js';
+import { canStartLassoDragOnTouch } from '../tools/selection/lazo.js';
 import {
   applyTransform, applyPinchTransform,
   clampViewport, invalidateClampCache

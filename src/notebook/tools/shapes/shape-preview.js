@@ -5,13 +5,13 @@
  * e badge lunghezza/angolo, oppure forme geometriche con dimensioni W×H).
  */
 
-import { state } from '../../shared/core/state.js';
+import { state } from '../../../shared/core/state.js';
 import {
   getEffectiveColor, isPaperDark, roundRect, sliderToBaseSize
-} from '../../shared/core/canvas-helpers.js';
-import { fastHypot } from '../../shared/core/helpers.js';
+} from '../../render/canvas-helpers.js';
+import { fastHypot } from '../../../shared/core/helpers.js';
 import { computeLineAngleDegrees } from './line-snap.js';
-import { renderFullStroke, computeStrokeWidth, _buildLineDash } from '../render/render.js';
+import { renderFullStroke, computeStrokeWidth, _buildLineDash } from '../../render/render.js';
 
 export function drawPendingShape(ctx, forceTargetDark) {
   const ps = state.pendingShape;

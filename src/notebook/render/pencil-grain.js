@@ -11,7 +11,7 @@ import {
   evalSegmentCurveInto
 } from './stroke-geometry.js';
 import { state } from '../../shared/core/state.js';
-import { parseHexRgb } from '../../shared/core/canvas-helpers.js';
+import { parseHexRgb } from './canvas-helpers.js';
 import { fastHypot } from '../../shared/core/helpers.js';
 import { computeTiltNorm } from '../tools/ink-calibration.js';
 

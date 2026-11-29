@@ -10,20 +10,20 @@
  */
 
 import { state, viewport } from '../../shared/core/state.js';
-import { PAGE_WIDTH, PAGE_HEIGHT } from '../../shared/core/canvas-helpers.js';
+import { PAGE_WIDTH, PAGE_HEIGHT } from '../render/canvas-helpers.js';
 import { on } from '../../shared/core/events.js';
 import { generatePageId } from '../../shared/core/helpers.js';
 import { showToast } from '../../shared/ui-components/toast.js';
 import { showConfirmDialog } from '../../shared/ui-components/confirm-dialog.js';
 import { redrawPageCanvas } from '../render/render.js';
-import { redrawSelectionOverlay } from '../tools/lasso-overlay.js';
+import { redrawSelectionOverlay } from '../tools/selection/lasso-overlay.js';
 import { attachPointerListeners } from '../tools/dispatcher.js';
 import { pushHistory, syncHistoryToPage, dropPageHistory } from '../history/history.js';
 import { scheduleSave } from '../../shared/persistence/autosave.js';
 import {
   markPageDirty, markPageDeleted, markOrderDirty
 } from '../../shared/persistence/session.js';
-import { clearSelection, hasLassoSelection } from '../tools/lazo.js';
+import { clearSelection, hasLassoSelection } from '../tools/selection/lazo.js';
 import {
   commitActiveTextBox, resetTextToolState, normalizeTextBoxes
 } from '../tools/text.js';

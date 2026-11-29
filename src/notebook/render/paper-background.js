@@ -6,7 +6,7 @@
  */
 
 import { state } from '../../shared/core/state.js';
-import { PAGE_WIDTH, PAGE_HEIGHT } from '../../shared/core/canvas-helpers.js';
+import { PAGE_WIDTH, PAGE_HEIGHT } from './canvas-helpers.js';
 
 const BACKGROUND_DPR = 2;
 

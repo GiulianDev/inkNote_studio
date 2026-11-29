@@ -7,7 +7,7 @@
  * - Binding dell'input file backup
  */
 
-import { loadNotebookWithPages, loadAllFoldersFromDB } from '../services/db.js';
+import { loadNotebookWithPages, loadAllFoldersFromDB } from '../persistence/db.js';
 import { serializeBackup } from './backup-format.js';
 import { importNotebooks } from './backup-import.js';
 import { showProgressDialog } from '../ui-components/progress-dialog.js';

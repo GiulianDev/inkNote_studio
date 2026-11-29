@@ -12,7 +12,7 @@ import { getSettings, updateSettings, onSettingsChanged } from '../shared/core/a
 import {
   loadAllNotebooksFromDB, deleteNotebookFromDB,
   updateNotebookMetadataInDB, loadAllFoldersFromDB, saveFolderToDB, deleteLibraryItemsFromDB
-} from '../shared/services/db.js';
+} from '../shared/persistence/db.js';
 import { waitForPendingSaves } from '../shared/persistence/session.js';
 import { broadcastTabEvent } from '../shared/core/tab-sync.js';
 import { openSettingsModal } from '../shared/settings/settings-modal.js';

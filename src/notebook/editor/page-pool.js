@@ -8,11 +8,11 @@
  */
 
 import { state, viewport } from '../../shared/core/state.js';
-import { PAGE_WIDTH, PAGE_HEIGHT } from '../../shared/core/canvas-helpers.js';
+import { PAGE_WIDTH, PAGE_HEIGHT } from '../render/canvas-helpers.js';
 import { getDeviceProfile } from '../platform/profiles/index.js';
 import { redrawPageCanvas } from '../render/render.js';
-import { redrawSelectionOverlay } from '../tools/lasso-overlay.js';
-import { hasLassoSelection } from '../tools/lazo.js';
+import { redrawSelectionOverlay } from '../tools/selection/lasso-overlay.js';
+import { hasLassoSelection } from '../tools/selection/lazo.js';
 
 const POOL_SIZE = 5;
 const POOL_RADIUS = 2;

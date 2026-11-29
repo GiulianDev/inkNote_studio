@@ -11,7 +11,7 @@
 
 import { state } from '../../shared/core/state.js';
 import { on } from '../../shared/core/events.js';
-import { getEffectiveColor } from '../../shared/core/canvas-helpers.js';
+import { getEffectiveColor } from '../render/canvas-helpers.js';
 import { onSettingsChanged } from '../../shared/core/app-settings.js';
 import { computeStrokeWidth } from '../render/render.js';
 import { renderPencilPreviewStroke } from '../render/pencil-grain.js';

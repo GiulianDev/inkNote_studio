@@ -30,7 +30,7 @@ import {
   hasOAuthScope,
   resolveEffectiveFirestoreDatabaseId,
   selectActiveFirebaseConfig
-} from '../sharing/sharing-helpers.js';
+} from './firebase-config-helpers.js';
 
 const rawEnvFirebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,

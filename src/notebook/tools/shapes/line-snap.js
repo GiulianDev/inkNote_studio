@@ -8,8 +8,8 @@
  */
 
 import { perpendicularRmsDeviationSampled } from './arrow-recognition.js';
-import { trimStationaryTail } from './ink-calibration.js';
-import { getDeviceProfile } from '../platform/profiles/index.js';
+import { trimStationaryTail } from '../ink-calibration.js';
+import { getDeviceProfile } from '../../platform/profiles/index.js';
 
 export const LINE_ANGLE_ENGAGE_DEG  = 4;
 export const LINE_ANGLE_RELEASE_DEG = 8;

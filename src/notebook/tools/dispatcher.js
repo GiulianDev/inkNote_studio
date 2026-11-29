@@ -26,7 +26,7 @@ import { clearPredictions } from '../render/prediction.js';
 import { flushHistory, pushHistory, syncHistoryToPage } from '../history/history.js';
 import { scheduleSave } from '../../shared/persistence/autosave.js';
 import { refreshPageCounter, setDockDrawingHidden } from '../toolbar/toolbar.js';
-import { finalizePendingShape } from './shapes.js';
+import { finalizePendingShape } from './shapes/shapes.js';
 import { resetScribbleState } from './scribble.js';
 import {
   clearSelection, applyResizeSelection, endResizeSelection,
@@ -35,10 +35,10 @@ import {
   resetSelectionDragState, updateCursorForSelection,
   hasLassoSelection, canStartLassoDragOnTouch,
   isSelectionStylePopoverOpen, hideSelectionStylePopover
-} from './lazo.js';
+} from './selection/lazo.js';
 import { redrawPageCanvas, getStrokeBBoxCanvas } from '../render/render.js';
 import { clearOverlay, clearOverlayBBox } from '../render/canvas-overlay.js';
-import { redrawSelectionOverlay } from './lasso-overlay.js';
+import { redrawSelectionOverlay } from './selection/lasso-overlay.js';
 import { beginInkStroke, moveInkStroke, endInkStroke } from './ink.js';
 import {
   beginTextPointer, moveTextPointer, endTextPointer,

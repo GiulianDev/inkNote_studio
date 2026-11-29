@@ -11,7 +11,7 @@ import { emit } from '../core/events.js';
 import { showToast } from '../ui-components/toast.js';
 import { showConfirmDialog } from '../ui-components/confirm-dialog.js';
 import { authState } from '../core/state.js';
-import { loadAllNotebooksFromDB } from '../services/db.js';
+import { loadAllNotebooksFromDB } from '../persistence/db.js';
 import {
   isFirestoreReady,
   isGoogleLinkedUser,
@@ -19,7 +19,7 @@ import {
   consumePendingContactsAccessToken,
   getActiveFirebaseProjectId,
   getActiveFirebaseDatabaseId
-} from '../services/firebase.js';
+} from '../auth/firebase.js';
 import {
   ensureUserProfile,
   updateUserHandle,
@@ -34,14 +34,16 @@ import {
   importIncomingTransfer,
   declineIncomingTransfer,
   deleteTransferWithChunks
-} from '../services/sharing-cloud.js';
+} from './sharing-cloud.js';
 import {
   parseInviteHandleFromUrl,
   MAX_OUTGOING_TRANSFERS,
-  checkOutgoingTransferQuota,
+  checkOutgoingTransferQuota
+} from './sharing-helpers.js';
+import {
   formatAuthErrorMessage,
   formatFirestoreErrorMessage
-} from './sharing-helpers.js';
+} from '../auth/firebase-config-helpers.js';
 import { closeAllFloatingMenus } from '../ui-components/floating-menu.js';
 import { openModalOverlay } from '../ui-components/modal.js';
 import {

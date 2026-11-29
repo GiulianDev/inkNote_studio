@@ -14,7 +14,7 @@ import { cleanIosLinePoints, cleanIosShapePoints, cleanIosReleasePoints } from '
 import {
   evaluateLineHoldCandidate,
   evaluateUltraStraightLineCandidate
-} from '../../tools/line-snap.js';
+} from '../../tools/shapes/line-snap.js';
 import { computePlatformSegmentSteps } from '../../render/stroke-geometry.js';
 
 function makeLine(x0, y0, x1, y1, count = 24, wobbleAmp = 0) {

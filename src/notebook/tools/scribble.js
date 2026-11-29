@@ -3,7 +3,7 @@
 // ============================================================
 
 import { state } from '../../shared/core/state.js';
-import { sliderToBaseSize } from '../../shared/core/canvas-helpers.js';
+import { sliderToBaseSize } from '../render/canvas-helpers.js';
 import { fastHypot } from '../../shared/core/helpers.js';
 import { showToast } from '../../shared/ui-components/toast.js';
 import { redrawPageCanvas } from '../render/render.js';

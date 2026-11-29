@@ -1,5 +1,12 @@
 # InkNote Studio — Changelog
 
+## v0.2.16 — 2026-11-29
+- **Riorganizzazione completa per blocchi funzionali (`shared/services/` sciolta, `notebook/render/canvas-helpers.js`, `notebook/tools/`, `src/assets/`)**:
+  - Sciolta `src/shared/services/` distribuendo `db.js` e `db-scope-helpers.js` in `shared/persistence/`, `sync-cloud.js` in `shared/sync/`, `sharing-cloud.js` in `shared/sharing/` e `firebase.js` in `shared/auth/`.
+  - Estratti gli helper generici di configurazione Firebase/OAuth e formattazione errori Auth/Firestore in `shared/auth/firebase-config-helpers.js` (con suite `firebase-config-helpers.test.js`) riducendo l'accoppiamento verso `sharing-helpers.js`.
+  - Spostato `canvas-helpers.js` da `shared/core/` in `notebook/render/canvas-helpers.js` (utilizzato esclusivamente dai moduli dell'editor quaderno).
+  - Organizzata `notebook/tools/` nelle due sottocartelle `tools/shapes/` (forme, linee, frecce e simboli matematici/greci) e `tools/selection/` (lazo, drag, overlay, stile selezione) e rimossa la cartella residua inutilizzata `src/assets/`.
+
 ## v0.2.15 — 2026-11-29
 - **Fix errori ESLint (`render.js`, `pencil-grain.js`, `toolbar.js`, `color-popover.js`, `lazo.js`, `main.js`, `*.test.js`)**:
   - Esportato `renderPencilIncrementalSegment()` in `pencil-grain.js` e collegato in `render.js` risolvendo i 4 `ReferenceError` nel path incrementale della matita.

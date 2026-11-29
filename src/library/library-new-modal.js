@@ -6,7 +6,7 @@
 
 import { generatePageId } from '../shared/core/helpers.js';
 import { showToast } from '../shared/ui-components/toast.js';
-import { saveNotebookToDB, loadAllFoldersFromDB } from '../shared/services/db.js';
+import { saveNotebookToDB, loadAllFoldersFromDB } from '../shared/persistence/db.js';
 import { broadcastTabEvent } from '../shared/core/tab-sync.js';
 import { registerModal } from '../shared/ui-components/modal.js';
 import { buildFolderTreeList } from './library-modals.js';

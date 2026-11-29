@@ -5,12 +5,12 @@
  * dell'overlay selezione (percorso lazo, cornici, maniglie, badge e preview).
  */
 
-import { state, viewport } from '../../shared/core/state.js';
-import { isPaperDark, roundRect } from '../../shared/core/canvas-helpers.js';
-import { getSelectionBBoxFromItems } from '../render/stroke-geometry.js';
-import { clearOverlay } from '../render/canvas-overlay.js';
-import { drawTextBoxOnCanvas } from '../render/text-box-render.js';
-import { drawStrokeWithCache } from '../render/render.js';
+import { state, viewport } from '../../../shared/core/state.js';
+import { isPaperDark, roundRect } from '../../render/canvas-helpers.js';
+import { getSelectionBBoxFromItems } from '../../render/stroke-geometry.js';
+import { clearOverlay } from '../../render/canvas-overlay.js';
+import { drawTextBoxOnCanvas } from '../../render/text-box-render.js';
+import { drawStrokeWithCache } from '../../render/render.js';
 
 export function getSelectionBoundingBox(includePad = true) {
   const pad = includePad ? 12 / viewport.scale : 0;

@@ -7,7 +7,7 @@
 
 import { clearOverlay } from './canvas-overlay.js';
 import { state, viewport } from '../../shared/core/state.js';
-import { getEffectiveColor, isPaperDark, roundRect } from '../../shared/core/canvas-helpers.js';
+import { getEffectiveColor, isPaperDark, roundRect } from './canvas-helpers.js';
 
 export const TEXT_FONTS = {
   sans: 'Inter, system-ui, -apple-system, sans-serif',

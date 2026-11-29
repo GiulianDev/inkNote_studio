@@ -4,11 +4,11 @@
 
 import { state, viewport } from '../../shared/core/state.js';
 import { emit } from '../../shared/core/events.js';
-import { PAGE_WIDTH } from '../../shared/core/canvas-helpers.js';
+import { PAGE_WIDTH } from '../render/canvas-helpers.js';
 import { showToast } from '../../shared/ui-components/toast.js';
 import {
   loadNotebookWithPages, saveNotebookToDB, CURRENT_NOTEBOOK_FORMAT
-} from '../../shared/services/db.js';
+} from '../../shared/persistence/db.js';
 import { setCurrentNotebook, getCurrentNotebook } from '../../shared/persistence/session.js';
 import { scheduleSave, forceSave, cancelPendingSave, flushAutoSave } from '../../shared/persistence/autosave.js';
 import {
@@ -34,8 +34,8 @@ import { resetHistory, flushHistory } from '../history/history.js';
 import {
   setViewportChangeHandler, applyTransform, clampViewport, invalidateClampCache
 } from '../viewport/transform.js';
-import { clearSelection, hasLassoSelection, updateSelectionMenuPosition } from '../tools/lazo.js';
-import { finalizePendingShape } from '../tools/shapes.js';
+import { clearSelection, hasLassoSelection, updateSelectionMenuPosition } from '../tools/selection/lazo.js';
+import { finalizePendingShape } from '../tools/shapes/shapes.js';
 import {
   commitActiveTextBox, resetTextToolState, updateTextSelectionMenuPosition
 } from '../tools/text.js';

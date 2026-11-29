@@ -6,7 +6,7 @@
  * punteggiato, tratto-punto) sugli stroke selezionati dal tool lazo.
  */
 
-import { computeAnchoredPosition } from '../../shared/ui-components/floating-menu-position.js';
+import { computeAnchoredPosition } from '../../../shared/ui-components/floating-menu-position.js';
 
 export const SELECTION_STYLE_CAPABLE_TOOLS = ['pen', 'pencil', 'marker'];
 export const SELECTION_STROKE_STYLES = ['solid', 'dashed', 'dashed-large', 'dotted', 'dash-dot'];

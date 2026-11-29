@@ -6,7 +6,7 @@
 
 import { showStatusBadge, showToast } from '../ui-components/toast.js';
 import { state } from '../core/state.js';
-import { isQuotaExceededError } from '../services/db.js';
+import { isQuotaExceededError } from './db.js';
 import {
   getCurrentNotebook, saveCurrentNotebook,
   markPageDirty, markPageDeleted, markOrderDirty

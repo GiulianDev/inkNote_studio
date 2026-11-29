@@ -7,13 +7,13 @@ import { emit } from '../core/events.js';
 import { showToast } from '../ui-components/toast.js';
 import { showConfirmDialog } from '../ui-components/confirm-dialog.js';
 import { authState } from '../core/state.js';
-import { signInWithGoogle, signOutGoogle, onAuthChange } from '../services/firebase.js';
+import { signInWithGoogle, signOutGoogle, onAuthChange } from './firebase.js';
 import {
   setActiveLibraryOwnerUid,
   getGuestLibrarySummary,
   assignGuestLibraryItemsToOwner
-} from '../services/db.js';
-import { normalizeOwnerUid, shouldPromptGuestClaim } from '../services/db-scope-helpers.js';
+} from '../persistence/db.js';
+import { normalizeOwnerUid, shouldPromptGuestClaim } from '../persistence/db-scope-helpers.js';
 import {
   getDismissedGuestClaimSignature,
   setDismissedGuestClaimSignature

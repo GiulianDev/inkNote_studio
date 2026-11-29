@@ -18,14 +18,14 @@ import {
   getActiveFirebaseProjectId,
   getActiveFirebaseDatabaseId,
   signInWithGoogle
-} from '../services/firebase.js';
+} from '../auth/firebase.js';
 import {
   getManualSyncOverview,
   runManualCloudSync,
   peekCloudSyncInventory,
   isCloudSyncRunning
-} from '../services/sync-cloud.js';
-import { formatFirestoreErrorMessage, formatAuthErrorMessage } from '../sharing/sharing-helpers.js';
+} from './sync-cloud.js';
+import { formatFirestoreErrorMessage, formatAuthErrorMessage } from '../auth/firebase-config-helpers.js';
 import {
   formatBytesCompact,
   formatSyncTimestampIt,
