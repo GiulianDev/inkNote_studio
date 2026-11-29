@@ -111,4 +111,21 @@ describe('toolbar-settings: activeTool & last-saved persistence', () => {
     assert.equal(fresh.patternColor, null);
     assert.equal(fresh.compactMode, false);
   });
+
+  it('persists and normalizes lineAngleOrigin (x default vs y topographic)', () => {
+    const s = initToolbarSettings(null);
+    assert.equal(s.lineAngleOrigin, 'x');
+    assert.equal(state.lineAngleOrigin, 'x');
+
+    updateToolbarSettings({ lineAngleOrigin: 'y' });
+    assert.equal(state.lineAngleOrigin, 'y');
+    assert.equal(getToolbarSettingsForSave().lineAngleOrigin, 'y');
+
+    const fresh = getInitialNewNotebookToolbarSettings();
+    assert.equal(fresh.lineAngleOrigin, 'y');
+
+    const normalizedInvalid = initToolbarSettings({ lineAngleOrigin: 'z' });
+    assert.equal(normalizedInvalid.lineAngleOrigin, 'x');
+    assert.equal(state.lineAngleOrigin, 'x');
+  });
 });

@@ -32,6 +32,7 @@ export const DEFAULT_TOOLBAR_SETTINGS = {
   lassoSelectInk: true,
   lassoSelectText: true,
   snapLines: true,
+  lineAngleOrigin: 'x',
   snapShapes: true,
   snapCircles: true,
   snapRectangles: true,
@@ -124,6 +125,7 @@ function _syncRuntime() {
   state.lassoSelectInk  = _current.lassoSelectInk !== false;
   state.lassoSelectText = _current.lassoSelectText !== false;
   state.snapLines        = !!_current.snapLines;
+  state.lineAngleOrigin  = _current.lineAngleOrigin === 'y' ? 'y' : 'x';
   state.snapCircles      = !!_current.snapCircles;
   state.snapRectangles   = !!_current.snapRectangles;
   state.snapTriangles    = !!_current.snapTriangles;
@@ -201,6 +203,7 @@ function _normalize(raw) {
     }
   }
   merged.snapLines = merged.snapLines !== false;
+  merged.lineAngleOrigin = merged.lineAngleOrigin === 'y' ? 'y' : 'x';
 
   // Migrazione soft: snapShapes → toggle per categoria
   const hasPerShape = raw && (
@@ -317,6 +320,7 @@ export function getToolbarSettingsForSave() {
     lassoSelectInk:   _current.lassoSelectInk,
     lassoSelectText:  _current.lassoSelectText,
     snapLines:        _current.snapLines,
+    lineAngleOrigin:  _current.lineAngleOrigin,
     snapShapes:       _current.snapShapes,
     snapCircles:      _current.snapCircles,
     snapRectangles:   _current.snapRectangles,

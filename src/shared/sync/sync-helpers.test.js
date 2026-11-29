@@ -34,6 +34,7 @@ test('sanitizeToolbarSettingsForCloud strips undefined and preserves paperColor/
     activeTool: 'pen',
     paperColor: '#ABC',
     patternColor: null,
+    lineAngleOrigin: 'y',
     tools: {
       pen: { color: '#112233', width: 5, opacity: undefined, style: 'dashed' }
     },
@@ -46,6 +47,7 @@ test('sanitizeToolbarSettingsForCloud strips undefined and preserves paperColor/
   assert.equal(cleaned.activeTool, 'pen');
   assert.equal(cleaned.paperColor, '#aabbcc');
   assert.equal(cleaned.patternColor, null);
+  assert.equal(cleaned.lineAngleOrigin, 'y');
   assert.equal(cleaned.tools.pen.color, '#112233');
   assert.equal(cleaned.tools.pen.opacity, 1.0);
   assert.equal(cleaned.tools.pen.style, 'dashed');
@@ -54,6 +56,8 @@ test('sanitizeToolbarSettingsForCloud strips undefined and preserves paperColor/
   assert.equal(cleaned.text.color, '#000000');
   assert.equal(cleaned.compactMode, false);
   assert.equal('extraUnknownProp' in cleaned, false);
+
+  assert.equal(sanitizeToolbarSettingsForCloud({ lineAngleOrigin: 'invalid' }).lineAngleOrigin, 'x');
 
   const json = JSON.stringify(cleaned);
   assert.equal(json.includes('undefined'), false);

@@ -229,6 +229,7 @@
  * @property {number} eraserSize        1..5
  * @property {'stroke'|'point'} eraserMode
  * @property {boolean} snapLines        riconoscimento linee dritte
+ * @property {'x'|'y'} [lineAngleOrigin] origine 0° angolo linee ('x' = asse X, 'y' = asse Y topografico)
  * @property {boolean} snapShapes       riconoscimento forme geometriche (globale/compat)
  * @property {boolean} [snapCircles]    riconoscimento cerchi
  * @property {boolean} [snapRectangles] riconoscimento rettangoli

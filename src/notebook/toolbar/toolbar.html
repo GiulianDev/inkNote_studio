@@ -468,6 +468,27 @@
       <span>Lettere greche</span>
     </label>
   </div>
+
+  <div class="ui-dock-row">
+    <div class="ui-dock-group" id="lineAngleOriginGroup" role="group" aria-label="Origine zero angolo linee"
+         title="Imposta dove si trova lo 0° (senso orario) quando crei una linea dritta">
+      <span class="ui-dock-label">Zero angolo</span>
+      <button type="button" id="lineAngleOriginXBtn"
+        class="ui-dock-btn text-dock-btn line-angle-origin-btn active"
+        data-angle-origin="x"
+        aria-pressed="true"
+        title="Trigonometrico: 0° lungo l'asse X (→ destra), in senso orario">
+        <span>Asse X (0° →)</span>
+      </button>
+      <button type="button" id="lineAngleOriginYBtn"
+        class="ui-dock-btn text-dock-btn line-angle-origin-btn"
+        data-angle-origin="y"
+        aria-pressed="false"
+        title="Topografico: 0° lungo l'asse Y (↑ Nord), in senso orario">
+        <span>Asse Y (0° ↑)</span>
+      </button>
+    </div>
+  </div>
 </ink-tool-dock>
 
 <!-- DOCK GOMMA -->

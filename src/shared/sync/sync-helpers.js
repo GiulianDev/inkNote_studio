@@ -153,6 +153,7 @@ export function sanitizeToolbarSettingsForCloud(raw) {
     lassoSelectInk: src.lassoSelectInk !== false,
     lassoSelectText: src.lassoSelectText !== false,
     snapLines: src.snapLines !== false,
+    lineAngleOrigin: src.lineAngleOrigin === 'y' ? 'y' : 'x',
     snapShapes: !!(
       snapCircles ||
       snapRectangles ||

@@ -1,5 +1,8 @@
 # InkNote Studio — Changelog
 
+## v0.2.12 — 2026-11-29
+- **Origine angolo linea dritta (Asse X / Asse Y topografico) (`line-snap.js`, `render.js`, `toolbar.html`, `toolbar.js`, `toolbar-settings.js`, `state.js`, `types.js`, `sync-helpers.js`)**: aggiunto nel dock **Forme** il selettore **Zero angolo** (`Asse X (0° →)` trigonometrico orario vs `Asse Y (0° ↑)` topografico azimutale orario con 0° verso l'alto/Nord), estratto il calcolo puro `computeLineAngleDegrees()` normalizzato in `0°–359°`, salvata la preferenza `lineAngleOrigin` nelle impostazioni toolbar del quaderno (con fallback `localStorage` e sanitizzazione Cloud Sync) e aggiunti unit test dedicati.
+
 ## v0.2.9 — 2026-11-28
 - **Isolamento Libreria per Account & Migrazione Quaderni Guest (`db.js`, `db-scope-helpers.js`, `library-auth.js`, `sync-helpers.js`, `backup-import.js`, `sync-cloud.js`, `sharing-ui.js`, `main.js`)**: associati quaderni e raccolte locali al profilo Google autenticato (`ownerUid`) mantenendo i quaderni creati senza accesso (`ownerUid === null`) visibili da disconnessi; aggiunta richiesta interattiva al login per associare al proprio account eventuali elementi guest presenti sul dispositivo, isolamento delle tombstone per UID e protezione da collisioni ID multi-account in IndexedDB.
 - **Loader operazioni asincrone & avvio pulito (`library-page.html`, `library.js`, `library-auth.js`, `sync-ui.js`, `main.js`)**: aggiunto stato di caricamento iniziale della libreria in attesa della verifica account/IndexedDB (senza lampeggiare stati vuoti o libreria di altri profili) e indicatori di caricamento dedicati su login, logout, associazione quaderni, creazione, duplicazione, spostamento ed eliminazione.

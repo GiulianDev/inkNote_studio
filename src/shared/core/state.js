@@ -124,6 +124,8 @@ export const state = {
   lassoSelectText: true,
   /** @type {boolean} riconoscimento linee dritte (auto-shape) */
   snapLines: true,
+  /** @type {'x'|'y'} origine 0° per linee dritte ('x' = destra, 'y' = alto/topografico) */
+  lineAngleOrigin: 'x',
   /** @type {boolean} riconoscimento cerchi */
   snapCircles: true,
   /** @type {boolean} riconoscimento rettangoli */

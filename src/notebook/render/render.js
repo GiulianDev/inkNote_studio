@@ -43,6 +43,7 @@ import {
   computeTiltNorm,
   LEGACY_PRESSURE_PARAMS
 } from '../tools/ink-calibration.js';
+import { computeLineAngleDegrees } from '../tools/line-snap.js';
 import { getDeviceProfile } from '../platform/profiles/index.js';
 
 const SCRIBBLE_ERASE_COLOR  = 'rgba(220, 38, 38, 0.6)';
@@ -1849,8 +1850,7 @@ export function drawPendingShape(ctx, forceTargetDark) {
   const midX = (startPt.x + endPt.x) / 2;
   const midY = (startPt.y + endPt.y) / 2;
   const len = fastHypot(endPt.x - startPt.x, endPt.y - startPt.y);
-  const angle = Math.atan2(endPt.y - startPt.y, endPt.x - startPt.x);
-  const angleDeg = Math.round((angle * 180 / Math.PI + 360) % 360);
+  const angleDeg = computeLineAngleDegrees(startPt, endPt, state.lineAngleOrigin);
   const label = `${Math.round(len)}px · ${angleDeg}°`;
   ctx.font = '600 13px Inter, sans-serif';
   const textW = ctx.measureText(label).width;

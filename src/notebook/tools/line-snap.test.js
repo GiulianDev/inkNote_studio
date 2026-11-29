@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 
 import {
   applyAngleSnap,
+  computeLineAngleDegrees,
+  normalizeLineAngleOrigin,
   evaluateLineHoldCandidate,
   evaluateUltraStraightLineCandidate
 } from './line-snap.js';
@@ -96,5 +98,41 @@ describe('line-snap: hold-to-snap vs strict release auto-snap & H/V hysteresis',
     }
     const res = evaluateLineHoldCandidate(lineWithHold);
     assert.ok(res, 'long iPad hold jitter cluster must not break line hold-to-snap');
+  });
+});
+
+describe('line-snap: straight-line angle origin (X axis vs Y topographic azimuth)', () => {
+  it('normalizes invalid origins to x and preserves y', () => {
+    assert.equal(normalizeLineAngleOrigin('x'), 'x');
+    assert.equal(normalizeLineAngleOrigin('y'), 'y');
+    assert.equal(normalizeLineAngleOrigin('invalid'), 'x');
+    assert.equal(normalizeLineAngleOrigin(undefined), 'x');
+  });
+
+  it('computes clockwise degrees from +X axis when origin is x', () => {
+    const o = { x: 100, y: 100 };
+    assert.equal(computeLineAngleDegrees(o, { x: 200, y: 100 }, 'x'), 0);
+    assert.equal(computeLineAngleDegrees(o, { x: 200, y: 200 }, 'x'), 45);
+    assert.equal(computeLineAngleDegrees(o, { x: 100, y: 200 }, 'x'), 90);
+    assert.equal(computeLineAngleDegrees(o, { x: 0, y: 100 }, 'x'), 180);
+    assert.equal(computeLineAngleDegrees(o, { x: 100, y: 0 }, 'x'), 270);
+    assert.equal(computeLineAngleDegrees(o, { x: 200, y: 0 }, 'x'), 315);
+    // Tiny negative angle near 0° must wrap cleanly to 0° instead of 360°
+    assert.equal(computeLineAngleDegrees(o, { x: 300, y: 99.8 }, 'x'), 0);
+  });
+
+  it('computes clockwise topographic azimuth from North (-Y) when origin is y', () => {
+    const o = { x: 100, y: 100 };
+    assert.equal(computeLineAngleDegrees(o, { x: 100, y: 0 }, 'y'), 0);
+    assert.equal(computeLineAngleDegrees(o, { x: 200, y: 0 }, 'y'), 45);
+    assert.equal(computeLineAngleDegrees(o, { x: 200, y: 100 }, 'y'), 90);
+    assert.equal(computeLineAngleDegrees(o, { x: 200, y: 200 }, 'y'), 135);
+    assert.equal(computeLineAngleDegrees(o, { x: 100, y: 200 }, 'y'), 180);
+    assert.equal(computeLineAngleDegrees(o, { x: 0, y: 200 }, 'y'), 225);
+    assert.equal(computeLineAngleDegrees(o, { x: 0, y: 100 }, 'y'), 270);
+    assert.equal(computeLineAngleDegrees(o, { x: 0, y: 0 }, 'y'), 315);
+    // Tiny tilt just left of North (-Y) wraps cleanly to 0° instead of 360°
+    assert.equal(computeLineAngleDegrees(o, { x: 99.8, y: 0 }, 'y'), 0);
+    assert.equal(computeLineAngleDegrees(o, o, 'y'), 0);
   });
 });

@@ -13,6 +13,7 @@ import { getDeviceProfile } from '../platform/profiles/index.js';
 
 export const LINE_ANGLE_ENGAGE_DEG  = 4;
 export const LINE_ANGLE_RELEASE_DEG = 8;
+export const VALID_LINE_ANGLE_ORIGINS = ['x', 'y'];
 
 const HOLD_MAX_RMS_BASE        = 2.5;
 const HOLD_MAX_RMS_FACTOR      = 0.024;
@@ -20,6 +21,43 @@ const HOLD_MAX_COS_CONSISTENCY = 0.72;
 const SIGN_HYSTERESIS          = 2.5;
 
 const AUTO_AXIS_SNAP_DEG       = 2.5;
+
+/**
+ * Normalizza l'origine 0° dell'angolo delle linee dritte:
+ *   - 'x' (default, trigonometrico orario): 0° lungo +X (destra), 90° giù, 180° sinistra, 270° su
+ *   - 'y' (topografico/azimutale orario):  0° lungo -Y (alto/Nord), 90° destra, 180° giù, 270° sinistra
+ *
+ * @param {string} origin
+ * @returns {'x'|'y'}
+ */
+export function normalizeLineAngleOrigin(origin) {
+  return origin === 'y' ? 'y' : 'x';
+}
+
+/**
+ * Calcola l'angolo intero [0..359] in gradi in senso orario rispetto
+ * all'asse scelto ('x' = destra, 'y' = alto/Nord).
+ *
+ * @param {{x:number, y:number}} startPt
+ * @param {{x:number, y:number}} endPt
+ * @param {'x'|'y'} [angleOrigin='x']
+ * @returns {number}
+ */
+export function computeLineAngleDegrees(startPt, endPt, angleOrigin = 'x') {
+  if (!startPt || !endPt) return 0;
+  const dx = endPt.x - startPt.x;
+  const dy = endPt.y - startPt.y;
+  if (!Number.isFinite(dx) || !Number.isFinite(dy) || (dx === 0 && dy === 0)) {
+    return 0;
+  }
+  const origin = normalizeLineAngleOrigin(angleOrigin);
+  const rad = origin === 'y'
+    ? Math.atan2(dx, -dy)
+    : Math.atan2(dy, dx);
+  const rounded = Math.round(rad * 180 / Math.PI);
+  const normalized = ((rounded % 360) + 360) % 360;
+  return normalized === 0 ? 0 : normalized;
+}
 
 /**
  * Snap angolare orizzontale / verticale con isteresi (aggancia entro 4°, rilascia oltre 8°).

@@ -185,6 +185,9 @@ export function mountToolbar() {
     if (changed.includes('lassoMode') || changed.includes('lassoSelectInk') || changed.includes('lassoSelectText')) {
       applyLassoControlsToUI();
     }
+    if (changed.includes('snapLines') || changed.includes('lineAngleOrigin')) {
+      applySnapTogglesToUI();
+    }
   });
 
   window.addEventListener('inknote:text-selection-changed', () => {
@@ -892,6 +895,19 @@ export function toggleSnapShapes() {
   );
 }
 
+export function setLineAngleOrigin(origin) {
+  const next = origin === 'y' ? 'y' : 'x';
+  if (getToolbarSettings().lineAngleOrigin === next) return;
+  updateToolbarSettings({ lineAngleOrigin: next });
+  applySnapTogglesToUI();
+  showToast(
+    next === 'y'
+      ? 'Angolo linee: 0° su asse Y (topografico)'
+      : 'Angolo linee: 0° su asse X',
+    'ruler'
+  );
+}
+
 export function applySnapTogglesToUI() {
   const s = getToolbarSettings();
   const linesEl = document.getElementById('snapLinesToggle');
@@ -908,6 +924,13 @@ export function applySnapTogglesToUI() {
   if (arrowsEl)    arrowsEl.checked    = s.snapArrows !== false;
   if (mathEl)      mathEl.checked      = s.snapMathSymbols !== false;
   if (greekEl)     greekEl.checked     = s.snapGreekLetters !== false;
+
+  const angleOrigin = s.lineAngleOrigin === 'y' ? 'y' : 'x';
+  document.querySelectorAll('.line-angle-origin-btn').forEach(btn => {
+    const isActive = btn.dataset.angleOrigin === angleOrigin;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+  });
 }
 
 // ============================================================
@@ -1176,6 +1199,12 @@ function _setupDockButtons() {
     ?.addEventListener('change', toggleSnapMathSymbols);
   document.getElementById('snapGreekLettersToggle')
     ?.addEventListener('change', toggleSnapGreekLetters);
+  document.querySelectorAll('.line-angle-origin-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setLineAngleOrigin(btn.dataset.angleOrigin);
+    });
+  });
 
   document.getElementById('opacityBtn')
     ?.addEventListener('click', (e) => {
