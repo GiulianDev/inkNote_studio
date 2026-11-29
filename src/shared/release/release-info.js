@@ -2,30 +2,48 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.2.15",
-  "builtAt": "2026-11-29T16:20:45.323Z",
+  "version": "0.2.16",
+  "builtAt": "2026-11-29T20:25:37.782Z",
   "date": "2026-11-29",
   "currentNotes": [
-    "**Fix errori ESLint (`render.js`, `pencil-grain.js`, `toolbar.js`, `color-popover.js`, `lazo.js`, `main.js`, `*.test.js`)**:",
-    "Esportato `renderPencilIncrementalSegment()` in `pencil-grain.js` e collegato in `render.js` risolvendo i 4 `ReferenceError` nel path incrementale della matita.",
-    "Aggiunto supporto al controllo colore in `clearPendingRecent(matchingColor)` (`color-popover.js`) e sostituito l'accesso alle variabili rimosse in `toolbar.js`.",
-    "Ripristinato l'import mancante `sliderToBaseSize` in `lazo.js` (`_getSelectionDirtyRect`) e rimossi gli import duplicati in `main.js`, `sharing-helpers.test.js` e `sync-helpers.test.js`.",
-    "**Scorporo `sharing-ui.js` (`sharing-modal-renderers.js`, `sharing-notifications.js`, `sharing-modal-renderers.test.js`)**:",
-    "Estratti i renderer HTML puri della modale condivisione in `sharing-modal-renderers.js` (con suite di unit test dedicati).",
-    "Estratte notifiche browser, preferenza locale, sincronizzazione badge e copia link invito in `sharing-notifications.js`, lasciando in `sharing-ui.js` l'orchestrazione sessione/eventi.",
-    "**Scorporo funzionale `render.js` (`paper-background.js`, `ink-ribbon.js`, `shape-preview.js`, `lasso-overlay.js`, `scribble.js`)**:",
-    "Spostata la grafica di scribble-to-erase (`drawScribbleSegment`, `drawScribbleStroke`) in `tools/scribble.js`, l'anteprima hold-to-snap (`drawPendingShape`, `renderPendingShapeOnOverlay`) in `tools/shape-preview.js` e geometria/overlay della selezione lazo in `tools/lasso-overlay.js` (con unit test dedicati `lasso-overlay.test.js`).",
-    "Estratti cache/pattern del foglio in `render/paper-background.js` e motore nastri/poligoni rastremati e scratch buffer in `render/ink-ribbon.js`, aggiornando tutti i moduli chiamanti agli import diretti ed eliminando i re-export ponte da `render.js`.",
-    "**Gestione centralizzata Backup/Import-Export (`shared/backup/fileManager.js`, `backup-helpers.js`, `fileManager.test.js`)**:",
-    "Centralizzata l'orchestrazione `.inknote` import/export e la validazione file in `src/shared/backup/fileManager.js` (con helper puri in `backup-helpers.js` e suite `fileManager.test.js`).",
-    "Spostati gli helper generici di download e sanitizzazione nomi file (`triggerFileDownload`, `sanitizeDownloadFilename`) in `shared/core/helpers.js` mantenendo `export-pdf.js` autonomo rispetto a `shared/backup/`.",
-    "**Riorganizzazione `src/shared/` per blocchi funzionali (`ui-components`, `persistence`, `backup`, `core`)**:",
-    "Rinominata `shared/components/` in `shared/ui-components/` raccogliendovi tutte le componenti grafiche condivise (`toast.js`, `confirm-dialog.js`, `progress-dialog.js`, `ui-icons.js`, modali, `user-menu` e `floating-menu`).",
-    "Spostati `serialization-cloud*` in `shared/persistence/` e suddiviso il monolite `shared/core/utils.js` in moduli mirati (`events.js`, `canvas-helpers.js`, `helpers.js`)."
+    "**Eliminazione cicli in `src/notebook/` e pulizia completa warning ESLint**:",
+    "Estratti i moduli puri `notebook/render/stroke-renderer.js`, `notebook/tools/text-helpers.js` e `notebook/tools/pointer-utils.js` (con suite di unit test `text-helpers.test.js` e `pointer-utils.test.js`), rimuovendo il ciclo di rendering `render.js ↔ stroke-cache.js`.",
+    "Disaccoppiati `editor/pages.js` e `tools/dispatcher.js` da `toolbar/toolbar.js` tramite eventi (`editor:page-count-changed`, `editor:dock-drawing-hidden`), e introdotti gli adapter espliciti `registerHistoryTextAdapters` in `history/history.js` (cablati da `main.js`) insieme a `hasLassoSelectionItems()` in `lasso-overlay.js` per sciogliere il ciclo tra `history/`, `page-pool.js`, `text.js` e `lazo.js`.",
+    "Azzerati tutti i 44 warning ESLint residui tra `src/notebook/` e `src/shared/` mantenendo 263 unit test verdi.",
+    "**Unificazione `shared/persistence/` (`backup/` & `sync/`) e disaccoppiamento completo di `src/shared/`**:",
+    "Spostato `backup-format.js` al livello base di `shared/persistence/` (condiviso tra `persistence/backup/` e `sharing/`), raccolti i moduli `.inknote` in `shared/persistence/backup/` e il motore/UI di sincronizzazione cloud in `shared/persistence/sync/`.",
+    "Disaccoppiati `db.js` e `autosave.js` rispettivamente da `sync-helpers.js` (tombstone gestite tramite eventi `db:item-saved` / `db:items-deleted`) e da `ui-components/toast.js` (notifiche UI tramite evento `autosave:status`).",
+    "Estratti `shared/auth/user-profile.js` e `user-profile-helpers.js` (`ensureUserProfile`, `getMyProfile`, `updateUserHandle`) rimuovendo la dipendenza di `sync-cloud.js` da `sharing/`, e spostati i helper guest-claim in `db-scope-helpers.js`.",
+    "Spostata `library-auth.js` in `src/library/library-auth.js` con injection degli handler UI sync/sharing da `main.js`, rendendo `shared/auth/` e `shared/persistence/` del tutto unidirezionali.",
+    "**Riorganizzazione completa per blocchi funzionali (`shared/services/` sciolta, `notebook/render/canvas-helpers.js`, `notebook/tools/`, `src/assets/`)**:",
+    "Sciolta `src/shared/services/` distribuendo `db.js` e `db-scope-helpers.js` in `shared/persistence/`, `sync-cloud.js` in `shared/sync/`, `sharing-cloud.js` in `shared/sharing/` e `firebase.js` in `shared/auth/`.",
+    "Estratti gli helper generici di configurazione Firebase/OAuth e formattazione errori Auth/Firestore in `shared/auth/firebase-config-helpers.js` (con suite `firebase-config-helpers.test.js`) riducendo l'accoppiamento verso `sharing-helpers.js`.",
+    "Spostato `canvas-helpers.js` da `shared/core/` in `notebook/render/canvas-helpers.js` (utilizzato esclusivamente dai moduli dell'editor quaderno).",
+    "Organizzata `notebook/tools/` nelle due sottocartelle `tools/shapes/` (forme, linee, frecce e simboli matematici/greci) e `tools/selection/` (lazo, drag, overlay, stile selezione) e rimossa la cartella residua inutilizzata `src/assets/`."
   ],
-  "notesSourceVersion": "0.2.15",
+  "notesSourceVersion": "0.2.16",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.2.16",
+      "date": "2026-11-29",
+      "items": [
+        "**Eliminazione cicli in `src/notebook/` e pulizia completa warning ESLint**:",
+        "Estratti i moduli puri `notebook/render/stroke-renderer.js`, `notebook/tools/text-helpers.js` e `notebook/tools/pointer-utils.js` (con suite di unit test `text-helpers.test.js` e `pointer-utils.test.js`), rimuovendo il ciclo di rendering `render.js ↔ stroke-cache.js`.",
+        "Disaccoppiati `editor/pages.js` e `tools/dispatcher.js` da `toolbar/toolbar.js` tramite eventi (`editor:page-count-changed`, `editor:dock-drawing-hidden`), e introdotti gli adapter espliciti `registerHistoryTextAdapters` in `history/history.js` (cablati da `main.js`) insieme a `hasLassoSelectionItems()` in `lasso-overlay.js` per sciogliere il ciclo tra `history/`, `page-pool.js`, `text.js` e `lazo.js`.",
+        "Azzerati tutti i 44 warning ESLint residui tra `src/notebook/` e `src/shared/` mantenendo 263 unit test verdi.",
+        "**Unificazione `shared/persistence/` (`backup/` & `sync/`) e disaccoppiamento completo di `src/shared/`**:",
+        "Spostato `backup-format.js` al livello base di `shared/persistence/` (condiviso tra `persistence/backup/` e `sharing/`), raccolti i moduli `.inknote` in `shared/persistence/backup/` e il motore/UI di sincronizzazione cloud in `shared/persistence/sync/`.",
+        "Disaccoppiati `db.js` e `autosave.js` rispettivamente da `sync-helpers.js` (tombstone gestite tramite eventi `db:item-saved` / `db:items-deleted`) e da `ui-components/toast.js` (notifiche UI tramite evento `autosave:status`).",
+        "Estratti `shared/auth/user-profile.js` e `user-profile-helpers.js` (`ensureUserProfile`, `getMyProfile`, `updateUserHandle`) rimuovendo la dipendenza di `sync-cloud.js` da `sharing/`, e spostati i helper guest-claim in `db-scope-helpers.js`.",
+        "Spostata `library-auth.js` in `src/library/library-auth.js` con injection degli handler UI sync/sharing da `main.js`, rendendo `shared/auth/` e `shared/persistence/` del tutto unidirezionali.",
+        "**Riorganizzazione completa per blocchi funzionali (`shared/services/` sciolta, `notebook/render/canvas-helpers.js`, `notebook/tools/`, `src/assets/`)**:",
+        "Sciolta `src/shared/services/` distribuendo `db.js` e `db-scope-helpers.js` in `shared/persistence/`, `sync-cloud.js` in `shared/sync/`, `sharing-cloud.js` in `shared/sharing/` e `firebase.js` in `shared/auth/`.",
+        "Estratti gli helper generici di configurazione Firebase/OAuth e formattazione errori Auth/Firestore in `shared/auth/firebase-config-helpers.js` (con suite `firebase-config-helpers.test.js`) riducendo l'accoppiamento verso `sharing-helpers.js`.",
+        "Spostato `canvas-helpers.js` da `shared/core/` in `notebook/render/canvas-helpers.js` (utilizzato esclusivamente dai moduli dell'editor quaderno).",
+        "Organizzata `notebook/tools/` nelle due sottocartelle `tools/shapes/` (forme, linee, frecce e simboli matematici/greci) e `tools/selection/` (lazo, drag, overlay, stile selezione) e rimossa la cartella residua inutilizzata `src/assets/`."
+      ]
+    },
     {
       "version": "0.2.15",
       "date": "2026-11-29",
