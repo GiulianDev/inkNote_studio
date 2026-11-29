@@ -2,19 +2,36 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.2.12",
-  "builtAt": "2026-11-29T14:36:30.209Z",
+  "version": "0.2.13",
+  "builtAt": "2026-11-29T14:59:35.175Z",
   "date": "2026-11-29",
   "currentNotes": [
-    "**Origine angolo linea dritta (Asse X / Asse Y topografico) (`line-snap.js`, `render.js`, `toolbar.html`, `toolbar.js`, `toolbar-settings.js`, `state.js`, `types.js`, `sync-helpers.js`)**: aggiunto nel dock **Forme** il selettore **Zero angolo** (`Asse X (0° →)` trigonometrico orario vs `Asse Y (0° ↑)` topografico azimutale orario con 0° verso l'alto/Nord), estratto il calcolo puro `computeLineAngleDegrees()` normalizzato in `0°–359°`, salvata la preferenza `lineAngleOrigin` nelle impostazioni toolbar del quaderno (con fallback `localStorage` e sanitizzazione Cloud Sync) e aggiunti unit test dedicati."
+    "**Manutenibilità, Lint & Modularizzazione (`package.json`, `log.md`, `release-info.js`, `style.css`, `render.js`, `toolbar.js`, `lazo.js`, `library.js`, `sharing-ui.js`)**:",
+    "Aggiunto lo script `\"lint\": \"eslint src scripts\"` in `package.json` per abilitare `npm run lint` con `eslint.config.js`.",
+    "Riallineato l'ordine cronologico di `log.md` (spostando la voce `v0.2.11` tra `v0.2.12` e `v0.2.9`) e rigenerato `release-info.js` con corrispondenza esatta `hasExactChangelog: true`.",
+    "Modularizzati i file più estesi separando stili (`ui-overlays.css`, `library.css`, `selection-text.css`), motore matita e rendering caselle di testo (`pencil-grain.js`, `text-box-render.js`, `canvas-overlay.js`), popover colore (`color-popover.js`), drag lazo (`lasso-drag.js`), azioni/modale libreria (`library-selection-actions.js`, `library-new-modal.js`) e renderer modale condivisione (`sharing-modal-renderers.js`).",
+    "**Fix Priorità Alta — Titolo quaderno Firestore-safe, race `openNotebook(id)` & ownership P2P (`editor.js`, `open-guard.js`, `notebook-title.js`, `ui-bindings.js`, `toolbar.html`, `main.js`, `sharing-cloud.js`, `db-scope-helpers.js`, `db.js`)**:",
+    "Normalizzato il titolo in `updateCurrentNotebookTitle()` (con helper puro `normalizeNotebookTitle()`, `maxlength=\"160\"` su `#docTitle`, commit/ripristino su `change`, `blur` e uscita editor) per impedire salvataggi con stringa vuota rifiutati dalle regole Firestore.",
+    "Estratta la macchina a stati `createOpenGuard()` (`open-guard.js`) per tracciare l'ID in apertura e invalidare `_openToken` su `closeNotebookIfOpen(id)` anche prima che `loadNotebookWithPages(id)` completi, con flush dell'eventuale quaderno precedente aperto prima dello switch.",
+    "Blindato `resolveStampedOwnerUid()` ignorando eventuali `ownerUid` su payload importati (`incomingRecord.ownerUid`) e forzato `ownerUid: user.uid` in `importIncomingTransfer()` su lettura e salvataggio DB.",
+    "**Default e selezione automatica titolo \"Nuovo Quaderno\" (`library-page.html`, `library.js`)**: ripristinato sempre il titolo predefinito `\"Nuovo Quaderno\"` all'apertura della modale `#newNotebookModal` (evitando di riproporre il nome dell'ultimo quaderno creato) con focus e selezione automatica del testo pronto per la sostituzione immediata.",
+    "**Azioni quaderni allineate alle raccolte (Rinomina, Colore, Sposta & layout cover) (`library-cards.js`, `library-modals.js`, `library.js`, `library-helpers.js`, `style.css`)**: uniformati i comandi sui quaderni (sia in vista griglia sia in vista lista) posizionando la maniglia di trascinamento all'estrema sinistra seguita da **Preferiti** e spostando a destra il gruppo **Modifica**, **Sposta** ed **Elimina** come sulle raccolte; aggiunta la modale `openNotebookEditorModal` per rinominare il quaderno e cambiarne il colore di copertina e collegato il tasto **Sposta** singolo a `openMoveItemsModal`."
   ],
-  "notesSourceVersion": "0.2.12",
+  "notesSourceVersion": "0.2.13",
   "hasExactChangelog": true,
   "releases": [
     {
       "version": "0.2.13",
       "date": "2026-11-29",
       "items": [
+        "**Manutenibilità, Lint & Modularizzazione (`package.json`, `log.md`, `release-info.js`, `style.css`, `render.js`, `toolbar.js`, `lazo.js`, `library.js`, `sharing-ui.js`)**:",
+        "Aggiunto lo script `\"lint\": \"eslint src scripts\"` in `package.json` per abilitare `npm run lint` con `eslint.config.js`.",
+        "Riallineato l'ordine cronologico di `log.md` (spostando la voce `v0.2.11` tra `v0.2.12` e `v0.2.9`) e rigenerato `release-info.js` con corrispondenza esatta `hasExactChangelog: true`.",
+        "Modularizzati i file più estesi separando stili (`ui-overlays.css`, `library.css`, `selection-text.css`), motore matita e rendering caselle di testo (`pencil-grain.js`, `text-box-render.js`, `canvas-overlay.js`), popover colore (`color-popover.js`), drag lazo (`lasso-drag.js`), azioni/modale libreria (`library-selection-actions.js`, `library-new-modal.js`) e renderer modale condivisione (`sharing-modal-renderers.js`).",
+        "**Fix Priorità Alta — Titolo quaderno Firestore-safe, race `openNotebook(id)` & ownership P2P (`editor.js`, `open-guard.js`, `notebook-title.js`, `ui-bindings.js`, `toolbar.html`, `main.js`, `sharing-cloud.js`, `db-scope-helpers.js`, `db.js`)**:",
+        "Normalizzato il titolo in `updateCurrentNotebookTitle()` (con helper puro `normalizeNotebookTitle()`, `maxlength=\"160\"` su `#docTitle`, commit/ripristino su `change`, `blur` e uscita editor) per impedire salvataggi con stringa vuota rifiutati dalle regole Firestore.",
+        "Estratta la macchina a stati `createOpenGuard()` (`open-guard.js`) per tracciare l'ID in apertura e invalidare `_openToken` su `closeNotebookIfOpen(id)` anche prima che `loadNotebookWithPages(id)` completi, con flush dell'eventuale quaderno precedente aperto prima dello switch.",
+        "Blindato `resolveStampedOwnerUid()` ignorando eventuali `ownerUid` su payload importati (`incomingRecord.ownerUid`) e forzato `ownerUid: user.uid` in `importIncomingTransfer()` su lettura e salvataggio DB.",
         "**Default e selezione automatica titolo \"Nuovo Quaderno\" (`library-page.html`, `library.js`)**: ripristinato sempre il titolo predefinito `\"Nuovo Quaderno\"` all'apertura della modale `#newNotebookModal` (evitando di riproporre il nome dell'ultimo quaderno creato) con focus e selezione automatica del testo pronto per la sostituzione immediata.",
         "**Azioni quaderni allineate alle raccolte (Rinomina, Colore, Sposta & layout cover) (`library-cards.js`, `library-modals.js`, `library.js`, `library-helpers.js`, `style.css`)**: uniformati i comandi sui quaderni (sia in vista griglia sia in vista lista) posizionando la maniglia di trascinamento all'estrema sinistra seguita da **Preferiti** e spostando a destra il gruppo **Modifica**, **Sposta** ed **Elimina** come sulle raccolte; aggiunta la modale `openNotebookEditorModal` per rinominare il quaderno e cambiarne il colore di copertina e collegato il tasto **Sposta** singolo a `openMoveItemsModal`."
       ]
@@ -24,6 +41,16 @@ export const RELEASE_INFO = Object.freeze({
       "date": "2026-11-29",
       "items": [
         "**Origine angolo linea dritta (Asse X / Asse Y topografico) (`line-snap.js`, `render.js`, `toolbar.html`, `toolbar.js`, `toolbar-settings.js`, `state.js`, `types.js`, `sync-helpers.js`)**: aggiunto nel dock **Forme** il selettore **Zero angolo** (`Asse X (0° →)` trigonometrico orario vs `Asse Y (0° ↑)` topografico azimutale orario con 0° verso l'alto/Nord), estratto il calcolo puro `computeLineAngleDegrees()` normalizzato in `0°–359°`, salvata la preferenza `lineAngleOrigin` nelle impostazioni toolbar del quaderno (con fallback `localStorage` e sanitizzazione Cloud Sync) e aggiunti unit test dedicati."
+      ]
+    },
+    {
+      "version": "0.2.11",
+      "date": "2026-11-28",
+      "items": [
+        "**Pulsante \"Installa come App\" nelle Impostazioni (`pwa.js`, `settings-modal.html`, `settings-modal.js`)**: aggiunta una card dedicata nel pannello Impostazioni con rilevamento automatico dello stato (prompt nativo su Chromium/Edge/Android, guida rapida iOS/iPadOS Safari, stato già installato in modalità app o istruzioni browser).",
+        "**Modale Impostazioni a tab e segmented control (`settings-modal.html`, `settings-modal.js`, `pressure-preview.js`, `style.css`)**: aggiunto pulsante di chiusura `×`, suddivisione in tre tab (`Aspetto`, `Input & Penna`, `Inchiostro`) e sostituzione dei `<select>` con segmented control visivi (`Tema`, `Tema Stampa / PDF`, `Mano Dominante`, `Dimensione Dock`, `Sidebar Pagine`), mantenendo sincronizzata l'anteprima curva pressione al cambio tab.",
+        "**Copertine editoriali e metadati puliti (`app-settings.js`, `library-cards.js`, `library-helpers.js`, `style.css`)**: attivati di default titoli e metadati sotto copertina con `tabular-nums`, eliminate le capsule scure sovrapposte alle copertine, migliorato dorso e bordo fogli con accenno discreto del pattern fogli (`ruled`, `grid`, `dots`, `blank`) e footer sfumato opzionale.",
+        "**Header Libreria pulito & layout mobile compatto (`library-page.html`, `library.js`, `style.css`)**: rimossi badge versione statico e sottotitolo ridondante dall'intestazione principale (info release accessibili da logo/titolo); compattata l'intestazione su smartphone (`< 640px`) in una singola riga con menu contestuale `<ink-menu id=\"libraryMobileMenu\">` per azioni secondarie (*Nuova Raccolta*, *Seleziona*, *Importa*, *Schermo intero*, *Installa come app*)."
       ]
     },
     {
@@ -43,16 +70,6 @@ export const RELEASE_INFO = Object.freeze({
         "**Fix Sync Cloud & Chunk Transition (`sync-cloud.js`, `sync-helpers.js`, `sync-ui.js`)**: rimossa l'invocazione doppia residua su `withCrossTabSyncLock` in `runManualCloudSync` (che causava `TypeError: ... is not a function`), corretto `prevChunkCount` nel passaggio di una pagina da documento singolo a chunked e normalizzato il formato errore Auth in `_formatSyncError`.",
         "**Stato copia cloud su nuovo dispositivo (`sync-cloud.js`, `sync-ui.js`, `sync-helpers.js`)**: introdotto controllo leggero dei soli metadati (`peekCloudSyncInventory`) quando il dispositivo corrente non ha ancora sincronizzato (`Mai su questo dispositivo`), mostrando chiaramente se esistono già quaderni e raccolte salvati nel cloud pronti per il download.",
         "**Configurazione Firebase unificata & sanitizzazione env (`sharing-helpers.js`, `firebase.js`, `.gitignore`)**: aggiunta sanitizzazione automatica di virgolette/punti e virgola accidentali sulle variabili `VITE_FIREBASE_*` e priorità unificata a `VITE_FIREBASE_*` in tutti gli ambienti (preview AI Studio, sviluppo locale PC e build/deploy esterni, con fallback automatico su `firebase-applet-config.json` e su database `(default)` se `VITE_FIREBASE_DATABASE_ID` punta a un vecchio DB AI Studio); aggiunta `dev-dist` a `.gitignore`."
-      ]
-    },
-    {
-      "version": "0.2.11",
-      "date": "2026-11-28",
-      "items": [
-        "**Pulsante \"Installa come App\" nelle Impostazioni (`pwa.js`, `settings-modal.html`, `settings-modal.js`)**: aggiunta una card dedicata nel pannello Impostazioni con rilevamento automatico dello stato (prompt nativo su Chromium/Edge/Android, guida rapida iOS/iPadOS Safari, stato già installato in modalità app o istruzioni browser).",
-        "**Modale Impostazioni a tab e segmented control (`settings-modal.html`, `settings-modal.js`, `pressure-preview.js`, `style.css`)**: aggiunto pulsante di chiusura `×`, suddivisione in tre tab (`Aspetto`, `Input & Penna`, `Inchiostro`) e sostituzione dei `<select>` con segmented control visivi (`Tema`, `Tema Stampa / PDF`, `Mano Dominante`, `Dimensione Dock`, `Sidebar Pagine`), mantenendo sincronizzata l'anteprima curva pressione al cambio tab.",
-        "**Copertine editoriali e metadati puliti (`app-settings.js`, `library-cards.js`, `library-helpers.js`, `style.css`)**: attivati di default titoli e metadati sotto copertina con `tabular-nums`, eliminate le capsule scure sovrapposte alle copertine, migliorato dorso e bordo fogli con accenno discreto del pattern fogli (`ruled`, `grid`, `dots`, `blank`) e footer sfumato opzionale.",
-        "**Header Libreria pulito & layout mobile compatto (`library-page.html`, `library.js`, `style.css`)**: rimossi badge versione statico e sottotitolo ridondante dall'intestazione principale (info release accessibili da logo/titolo); compattata l'intestazione su smartphone (`< 640px`) in una singola riga con menu contestuale `<ink-menu id=\"libraryMobileMenu\">` per azioni secondarie (*Nuova Raccolta*, *Seleziona*, *Importa*, *Schermo intero*, *Installa come app*)."
       ]
     },
     {
