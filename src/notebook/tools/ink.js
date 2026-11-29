@@ -6,11 +6,12 @@
 
 import { state, viewport } from '../../shared/core/state.js';
 import { getDeviceProfile } from '../platform/profiles/index.js';
-import { SHAPE_CAPABLE_TOOLS, showToast, isPaperDark, emit } from '../../shared/core/utils.js';
-import {
-  clearOverlay, renderPendingShapeOnOverlay,
-  drawDotOnly, renderFullStroke
-} from '../render/render.js';
+import { SHAPE_CAPABLE_TOOLS, isPaperDark } from '../../shared/core/canvas-helpers.js';
+import { emit } from '../../shared/core/events.js';
+import { showToast } from '../../shared/ui-components/toast.js';
+import { drawDotOnly, renderFullStroke } from '../render/render.js';
+import { clearOverlay } from '../render/canvas-overlay.js';
+import { renderPendingShapeOnOverlay } from './shape-preview.js';
 import { clearPredictions } from '../render/prediction.js';
 import {
   finalizePendingShape, applyAngleSnap,

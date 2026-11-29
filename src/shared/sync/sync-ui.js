@@ -9,7 +9,9 @@
  *     così pulsanti di chiusura/azione e conflitti restano sempre raggiungibili anche da smartphone.
  */
 
-import { escapeHtml, showToast, emit, on } from '../core/utils.js';
+import { escapeHtml } from '../core/helpers.js';
+import { emit, on } from '../core/events.js';
+import { showToast } from '../ui-components/toast.js';
 import { authState } from '../core/state.js';
 import {
   isFirestoreReady,
@@ -30,9 +32,9 @@ import {
   loadUserSyncState,
   parseSyncTimestampMs
 } from './sync-helpers.js';
-import { openModalOverlay } from '../components/modal.js';
-import { closeAllFloatingMenus } from '../components/floating-menu.js';
-import { syncUserMenuCloudStatus } from '../components/user-menu.js';
+import { openModalOverlay } from '../ui-components/modal.js';
+import { closeAllFloatingMenus } from '../ui-components/floating-menu.js';
+import { syncUserMenuCloudStatus } from '../ui-components/user-menu.js';
 
 let _activeState = null;
 let _notebookHandlers = {

@@ -10,7 +10,7 @@
 // ============================================================
 
 import { state, authState } from '../../shared/core/state.js';
-import { showToast } from '../../shared/core/utils.js';
+import { showToast } from '../../shared/ui-components/toast.js';
 import { signInWithGoogle } from '../../shared/services/firebase.js';
 import {
   setMainMenu, setTool, selectColor, updateStrokeWidth, updateSmoothing,
@@ -43,14 +43,13 @@ import {
   hasLassoSelection,
   updateSelectionMenuPosition
 } from '../tools/lazo.js';
-import { registerExternalMenuCloser, subscribeViewportChanges } from '../../shared/components/floating-menu.js';
-import { clampBoxToViewportRect, getVisualViewportRect } from '../../shared/components/floating-menu-position.js';
+import { registerExternalMenuCloser, subscribeViewportChanges } from '../../shared/ui-components/floating-menu.js';
+import { clampBoxToViewportRect, getVisualViewportRect } from '../../shared/ui-components/floating-menu-position.js';
 import { finalizePendingShape } from '../tools/shapes.js';
 import { commitActiveTextBox, editTextBoxById, updateTextSelectionMenuPosition } from '../tools/text.js';
 import { getCurrentNotebook } from '../../shared/persistence/session.js';
 import { forceSave } from '../../shared/persistence/autosave.js';
-import { exportNotebooks } from '../../shared/backup/backup-export.js';
-import { showProgressDialog } from '../../shared/backup/backup-progress.js';
+import { exportCurrentNotebookFlow } from '../../shared/backup/fileManager.js';
 import { openSharingModal, handleGoogleAuthError } from '../../shared/sharing/sharing-ui.js';
 
 async function _flushCurrentNotebookForAction() {
@@ -71,37 +70,6 @@ function _openEditorSettings() {
     commitActiveTextBox({ deselect: true });
   }
   openSettingsModal();
-}
-
-async function _handleExportCurrentNotebook() {
-  closeAllEditorMenus();
-  let nb;
-  try {
-    nb = await _flushCurrentNotebookForAction();
-  } catch (err) {
-    console.error('[editor-export] save before export failed:', err);
-    showToast('Salvataggio non riuscito prima dell\'esportazione', '❌');
-    return;
-  }
-  if (!nb) {
-    showToast('Nessun quaderno aperto', '⚠️');
-    return;
-  }
-
-  const progress = showProgressDialog('Esportazione quaderno...');
-  try {
-    await exportNotebooks(
-      [nb.id],
-      ({ done, total, notebookTitle }) => {
-        progress.update({ done, total, label: notebookTitle });
-      }
-    );
-    progress.close();
-  } catch (err) {
-    console.error('[editor-export] failed:', err);
-    progress.close();
-    showToast('Esportazione fallita', '❌');
-  }
 }
 
 async function _handleSendCurrentNotebook() {
@@ -177,7 +145,10 @@ export function bindEditorUI() {
   document.getElementById('exportPdfFromMenu')
     ?.addEventListener('click', () => { closeToolbarMenu(); exportToPDF(); });
   document.getElementById('exportNotebookFromMenu')
-    ?.addEventListener('click', _handleExportCurrentNotebook);
+    ?.addEventListener('click', () => exportCurrentNotebookFlow({
+      closeMenus: closeAllEditorMenus,
+      flushNotebook: _flushCurrentNotebookForAction
+    }));
   document.getElementById('sendNotebookFromMenu')
     ?.addEventListener('click', _handleSendCurrentNotebook);
 

@@ -9,11 +9,11 @@
  * mantenendo intatte le Impostazioni sottostanti alla chiusura.
  */
 
-import { registerModal, isModalOpen } from '../../shared/components/modal.js';
-import { closeAllFloatingMenus } from '../../shared/components/floating-menu.js';
+import { registerModal, isModalOpen } from '../../shared/ui-components/modal.js';
+import { closeAllFloatingMenus } from '../../shared/ui-components/floating-menu.js';
 import { detectPlatformInfo } from '../../shared/core/platform.js';
 import { state } from '../../shared/core/state.js';
-import { escapeHtml } from '../../shared/core/utils.js';
+import { escapeHtml } from '../../shared/core/helpers.js';
 import {
   getAppGuideSections,
   getModifierKeyLabel,

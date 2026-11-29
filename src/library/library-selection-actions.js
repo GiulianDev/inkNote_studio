@@ -5,7 +5,9 @@
  * e importazione backup.
  */
 
-import { showToast, showConfirmDialog, generatePageId } from '../shared/core/utils.js';
+import { generatePageId } from '../shared/core/helpers.js';
+import { showToast } from '../shared/ui-components/toast.js';
+import { showConfirmDialog } from '../shared/ui-components/confirm-dialog.js';
 import {
   loadAllNotebooksFromDB,
   saveNotebookToDB,
@@ -16,9 +18,8 @@ import {
 } from '../shared/services/db.js';
 import { waitForPendingSaves } from '../shared/persistence/session.js';
 import { broadcastTabEvent } from '../shared/core/tab-sync.js';
-import { exportNotebooks } from '../shared/backup/backup-export.js';
-import { importNotebooks } from '../shared/backup/backup-import.js';
-import { showProgressDialog } from '../shared/backup/backup-progress.js';
+import { exportBackupWithProgress } from '../shared/backup/fileManager.js';
+import { showProgressDialog } from '../shared/ui-components/progress-dialog.js';
 import { openSharingModal } from '../shared/sharing/sharing-ui.js';
 import {
   getFolderPath,
@@ -248,25 +249,14 @@ export function createLibrarySelectionActionsController({
       notebooks: getCachedNotebooks()
     });
 
-    const progress = showProgressDialog('Esportazione in corso...');
-    try {
-      await exportNotebooks(
-        ids,
-        ({ done, total, notebookTitle }) => {
-          progress.update({ done, total, label: notebookTitle });
-        },
-        {
-          folders: cachedFolders,
-          selectedFolderIds: new Set(selectedFolderIds)
-        }
-      );
-      progress.close();
+    const exported = await exportBackupWithProgress({
+      notebookIds: ids,
+      folders: cachedFolders,
+      selectedFolderIds: new Set(selectedFolderIds)
+    });
+    if (exported) {
       exitSelectionMode();
       renderLibraryView();
-    } catch (err) {
-      console.error('[export] failed:', err);
-      progress.close();
-      showToast('Esportazione fallita', '❌');
     }
   };
 
@@ -364,30 +354,10 @@ export function createLibrarySelectionActionsController({
     }
   };
 
-  const importFile = async (file) => {
-    if (!file) return;
-
-    const progress = showProgressDialog('Importazione in corso...');
-    try {
-      const result = await importNotebooks(file, ({ done, total, notebookTitle }) => {
-        progress.update({ done, total, label: notebookTitle });
-      });
-      progress.close();
-      if (result && (result.notebooks?.length > 0 || result.createdFoldersCount > 0 || result.length > 0)) {
-        renderLibraryView();
-      }
-    } catch (err) {
-      console.error('[import] failed:', err);
-      progress.close();
-      showToast(`Importazione fallita: ${err.message || 'file non valido'}`, '❌');
-    }
-  };
-
   return {
     duplicateSelection,
     sendSelection,
     exportSelection,
-    deleteSelection,
-    importFile
+    deleteSelection
   };
 }

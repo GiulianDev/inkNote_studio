@@ -2,7 +2,7 @@
 // LIBRERIA — RENDERING CARD (Quaderni & Raccolte, Griglia & Lista)
 // ============================================================
 
-import { escapeHtml } from '../shared/core/utils.js';
+import { escapeHtml } from '../shared/core/helpers.js';
 import { formatFolderCountLabel, formatFolderPathLabel, formatNotebookCardMeta } from './library-helpers.js';
 
 const LP_PRESS_MS = 680;

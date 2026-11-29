@@ -40,7 +40,7 @@ import {
   saveNotebookToDB
 } from './db.js';
 import { serializeBackup, deserializeBackup } from '../backup/backup-format.js';
-import { generatePageId } from '../core/utils.js';
+import { generatePageId } from '../core/helpers.js';
 import {
   TRANSFER_TTL_MS,
   normalizeEmail,

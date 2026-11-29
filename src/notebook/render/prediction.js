@@ -6,7 +6,7 @@
 // ============================================================
 
 import { state } from '../../shared/core/state.js';
-import { PAGE_WIDTH, PAGE_HEIGHT, sliderToBaseSize, getEffectiveColor, isPaperDark } from '../../shared/core/utils.js';
+import { PAGE_WIDTH, PAGE_HEIGHT, sliderToBaseSize, getEffectiveColor, isPaperDark } from '../../shared/core/canvas-helpers.js';
 import { getDeviceProfile } from '../platform/profiles/index.js';
 import { getPressureParams, computePredictionWidth } from '../tools/ink-calibration.js';
 

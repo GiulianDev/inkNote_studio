@@ -29,7 +29,7 @@
  * @see core/types.js
  */
 
-import './shared/components/ui-overlays.css';
+import './shared/ui-components/ui-overlays.css';
 import { initDB } from './shared/services/db.js';
 import { initPlatform } from './shared/core/platform.js';
 import { initDeviceProfile } from './notebook/platform/profiles/index.js';
@@ -42,7 +42,8 @@ import { state } from './shared/core/state.js';
 import {
   centerViewport, scheduleResolutionRefresh
 } from './notebook/editor/pages.js';
-import { redrawPageCanvas, redrawSelectionOverlay } from './notebook/render/render.js';
+import { redrawPageCanvas } from './notebook/render/render.js';
+import { redrawSelectionOverlay } from './notebook/tools/lasso-overlay.js';
 import {
   hasLassoSelection,
   hideSelectionStylePopover,
@@ -85,13 +86,14 @@ import {
   registerAuthLifecycleHandlers,
   waitForInitialAuthTransition
 } from './shared/auth/library-auth.js';
-import { isUserMenuOpen } from './shared/components/user-menu.js';
-import { terminateWorker } from './shared/backup/serialization-cloud.js';
+import { isUserMenuOpen } from './shared/ui-components/user-menu.js';
+import { terminateWorker } from './shared/persistence/serialization-cloud.js';
 import { handleRedirectResult, waitForInitialAuth } from './shared/services/firebase.js';
-import { showToast, on } from './shared/core/utils.js';
+import { on } from './shared/core/events.js';
+import { showToast } from './shared/ui-components/toast.js';
 import { initBackNavigation } from './shared/core/back-navigation.js';
 import { setupSystemMenuSuppression } from './shared/core/system-menu-guard.js';
-import { closeTopModal } from './shared/components/modal.js';
+import { closeTopModal } from './shared/ui-components/modal.js';
 import { initTabSync } from './shared/core/tab-sync.js';
 import { initPWA } from './shared/pwa/pwa.js';
 

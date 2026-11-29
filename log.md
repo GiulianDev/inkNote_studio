@@ -8,6 +8,15 @@
 - **Scorporo `sharing-ui.js` (`sharing-modal-renderers.js`, `sharing-notifications.js`, `sharing-modal-renderers.test.js`)**:
   - Estratti i renderer HTML puri della modale condivisione in `sharing-modal-renderers.js` (con suite di unit test dedicati).
   - Estratte notifiche browser, preferenza locale, sincronizzazione badge e copia link invito in `sharing-notifications.js`, lasciando in `sharing-ui.js` l'orchestrazione sessione/eventi.
+- **Scorporo funzionale `render.js` (`paper-background.js`, `ink-ribbon.js`, `shape-preview.js`, `lasso-overlay.js`, `scribble.js`)**:
+  - Spostata la grafica di scribble-to-erase (`drawScribbleSegment`, `drawScribbleStroke`) in `tools/scribble.js`, l'anteprima hold-to-snap (`drawPendingShape`, `renderPendingShapeOnOverlay`) in `tools/shape-preview.js` e geometria/overlay della selezione lazo in `tools/lasso-overlay.js` (con unit test dedicati `lasso-overlay.test.js`).
+  - Estratti cache/pattern del foglio in `render/paper-background.js` e motore nastri/poligoni rastremati e scratch buffer in `render/ink-ribbon.js`, aggiornando tutti i moduli chiamanti agli import diretti ed eliminando i re-export ponte da `render.js`.
+- **Gestione centralizzata Backup/Import-Export (`shared/backup/fileManager.js`, `backup-helpers.js`, `fileManager.test.js`)**:
+  - Centralizzata l'orchestrazione `.inknote` import/export e la validazione file in `src/shared/backup/fileManager.js` (con helper puri in `backup-helpers.js` e suite `fileManager.test.js`).
+  - Spostati gli helper generici di download e sanitizzazione nomi file (`triggerFileDownload`, `sanitizeDownloadFilename`) in `shared/core/helpers.js` mantenendo `export-pdf.js` autonomo rispetto a `shared/backup/`.
+- **Riorganizzazione `src/shared/` per blocchi funzionali (`ui-components`, `persistence`, `backup`, `core`)**:
+  - Rinominata `shared/components/` in `shared/ui-components/` raccogliendovi tutte le componenti grafiche condivise (`toast.js`, `confirm-dialog.js`, `progress-dialog.js`, `ui-icons.js`, modali, `user-menu` e `floating-menu`).
+  - Spostati `serialization-cloud*` in `shared/persistence/` e suddiviso il monolite `shared/core/utils.js` in moduli mirati (`events.js`, `canvas-helpers.js`, `helpers.js`).
 
 ## v0.2.14 — 2026-11-29
 - **Configurazione ESLint (`eslint.config.js`)**: aggiunte regole flat ESLint per i moduli JavaScript in `src/` e `scripts/` (`no-undef`, `no-duplicate-imports`, `no-dupe-keys`, `no-unreachable`, `no-unused-vars`, `no-var`, `prefer-const`, `eqeqeq`) con separazione dei globali Browser, Node (`scripts/`, `*.test.js`) e fallback `Buffer` per `sharing-helpers.js`, mantenendo `@firebase/eslint-plugin-security-rules`.

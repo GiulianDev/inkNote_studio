@@ -14,12 +14,13 @@
 // ============================================================
 
 import { state } from '../core/state.js';
-import { showToast, emit } from '../core/utils.js';
+import { emit } from '../core/events.js';
+import { showToast } from '../ui-components/toast.js';
 import {
   DEFAULT_SETTINGS, getSettings, updateSettings
 } from '../core/app-settings.js';
-import { closeAllFloatingMenus } from '../components/floating-menu.js';
-import { registerModal } from '../components/modal.js';
+import { closeAllFloatingMenus } from '../ui-components/floating-menu.js';
+import { registerModal } from '../ui-components/modal.js';
 import {
   getPWAInstallState,
   onPWAStatusChanged,

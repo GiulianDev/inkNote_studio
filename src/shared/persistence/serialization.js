@@ -9,7 +9,7 @@
  *     undefined → default tool, style undefined → 'solid'
  */
 
-import { setNonEnumerable } from '../core/utils.js';
+import { setNonEnumerable } from '../core/helpers.js';
 
 export const PACKED_STRIDE = 7;
 

@@ -14,19 +14,22 @@
  */
 
 import { state, viewport } from '../../shared/core/state.js';
-import { PAGE_WIDTH, PAGE_HEIGHT, showToast, getEffectiveColor, isPaperDark } from '../../shared/core/utils.js';
+import { PAGE_WIDTH, PAGE_HEIGHT, getEffectiveColor, isPaperDark } from '../../shared/core/canvas-helpers.js';
+import { showToast } from '../../shared/ui-components/toast.js';
+import { redrawPageCanvas } from '../render/render.js';
+import { clearOverlay } from '../render/canvas-overlay.js';
 import {
   TEXT_FONTS, TEXT_LINE_HEIGHT_MULT, TEXT_PAD_X, TEXT_PAD_Y,
-  redrawPageCanvas, clearOverlay, drawTextBoxSelectionOnOverlay, layoutTextBox
-} from '../render/render.js';
+  drawTextBoxSelectionOnOverlay, layoutTextBox
+} from '../render/text-box-render.js';
 import { getCanvasCoords, getCanvasRect } from './tool-shared.js';
 import { updateToolbarSettings } from '../toolbar/toolbar-settings.js';
 import { pushHistory } from '../history/history.js';
 import { scheduleSave } from '../../shared/persistence/autosave.js';
 import { markPageDirty } from '../../shared/persistence/session.js';
 import { pagePool } from '../editor/page-pool.js';
-import { computeAnchoredPosition, getVisualViewportRect } from '../../shared/components/floating-menu-position.js';
-import { getEditorTopObstructionBottom } from '../../shared/components/floating-menu.js';
+import { computeAnchoredPosition, getVisualViewportRect } from '../../shared/ui-components/floating-menu-position.js';
+import { getEditorTopObstructionBottom } from '../../shared/ui-components/floating-menu.js';
 
 const DEFAULT_BOX_WIDTH = 260;
 const MIN_BOX_WIDTH = 80;

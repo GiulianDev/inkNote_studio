@@ -5,8 +5,9 @@
  */
 
 import { state, viewport } from '../../shared/core/state.js';
-import { PULL_THRESHOLD, showToast } from '../../shared/core/utils.js';
-import { getPullIndicatorIconSvg } from '../../shared/core/ui-icons.js';
+import { PULL_THRESHOLD } from '../../shared/core/canvas-helpers.js';
+import { showToast } from '../../shared/ui-components/toast.js';
+import { getPullIndicatorIconSvg } from '../../shared/ui-components/ui-icons.js';
 import { getScrollSensitivity } from '../../shared/core/app-settings.js';
 import { abortCurrentDrawing } from '../tools/dispatcher.js';
 import { addNewPage, scheduleResolutionRefresh } from '../editor/pages.js';

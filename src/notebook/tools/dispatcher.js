@@ -36,10 +36,9 @@ import {
   hasLassoSelection, canStartLassoDragOnTouch,
   isSelectionStylePopoverOpen, hideSelectionStylePopover
 } from './lazo.js';
-import {
-  redrawPageCanvas, clearOverlay, redrawSelectionOverlay,
-  getStrokeBBoxCanvas, clearOverlayBBox
-} from '../render/render.js';
+import { redrawPageCanvas, getStrokeBBoxCanvas } from '../render/render.js';
+import { clearOverlay, clearOverlayBBox } from '../render/canvas-overlay.js';
+import { redrawSelectionOverlay } from './lasso-overlay.js';
 import { beginInkStroke, moveInkStroke, endInkStroke } from './ink.js';
 import {
   beginTextPointer, moveTextPointer, endTextPointer,

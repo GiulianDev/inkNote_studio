@@ -9,11 +9,11 @@
  */
 
 import { state } from '../../shared/core/state.js';
-import { SHAPE_CAPABLE_TOOLS, showToast } from '../../shared/core/utils.js';
-import {
-  clearOverlay, renderPendingShapeOnOverlay,
-  renderFullStroke, redrawPageCanvas
-} from '../render/render.js';
+import { SHAPE_CAPABLE_TOOLS } from '../../shared/core/canvas-helpers.js';
+import { showToast } from '../../shared/ui-components/toast.js';
+import { renderFullStroke, redrawPageCanvas } from '../render/render.js';
+import { clearOverlay } from '../render/canvas-overlay.js';
+import { renderPendingShapeOnOverlay } from './shape-preview.js';
 import { invalidateStrokeBitmap } from '../render/stroke-cache.js';
 import { invalidateStrokeBBox } from '../render/stroke-geometry.js';
 

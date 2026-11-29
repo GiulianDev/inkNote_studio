@@ -6,7 +6,7 @@
  */
 
 import { getDeviceProfile } from '../platform/profiles/index.js';
-import { setNonEnumerable } from '../../shared/core/utils.js';
+import { setNonEnumerable } from '../../shared/core/helpers.js';
 
 export { setNonEnumerable };
 

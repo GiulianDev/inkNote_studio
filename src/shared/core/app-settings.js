@@ -18,7 +18,7 @@
  */
 
 import { state } from './state.js';
-import { emit, on } from './utils.js';
+import { emit, on } from './events.js';
 
 const STORAGE_KEY = 'inknote_settings';
 

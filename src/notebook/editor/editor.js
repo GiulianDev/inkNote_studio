@@ -3,7 +3,9 @@
 // ============================================================
 
 import { state, viewport } from '../../shared/core/state.js';
-import { showToast, emit, PAGE_WIDTH } from '../../shared/core/utils.js';
+import { emit } from '../../shared/core/events.js';
+import { PAGE_WIDTH } from '../../shared/core/canvas-helpers.js';
+import { showToast } from '../../shared/ui-components/toast.js';
 import {
   loadNotebookWithPages, saveNotebookToDB, CURRENT_NOTEBOOK_FORMAT
 } from '../../shared/services/db.js';
@@ -15,7 +17,7 @@ import {
 } from '../../shared/persistence/notebook-title.js';
 import { createOpenGuard } from './open-guard.js';
 import { packStrokes, unpackStrokes } from '../../shared/persistence/serialization.js';
-import { showProgressDialog } from '../../shared/backup/backup-progress.js';
+import { showProgressDialog } from '../../shared/ui-components/progress-dialog.js';
 import {
   createNewPageDOM, scheduleResolutionRefresh, updateActivePageFromViewport,
   installViewportResizeObserver, refreshCanvasResolution, centerViewport,

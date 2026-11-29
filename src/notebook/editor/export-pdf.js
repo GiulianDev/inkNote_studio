@@ -23,26 +23,39 @@ import { getCurrentNotebook } from '../../shared/persistence/session.js';
 import { finalizePendingShape } from '../tools/shapes.js';
 import { commitActiveTextBox } from '../tools/text.js';
 import { closeAllEditorMenus } from '../toolbar/toolbar.js';
+import { redrawPageCanvas } from '../render/render.js';
 import {
-  redrawPageCanvas,
   TEXT_PAD_X,
   TEXT_PAD_Y,
   TEXT_LINE_HEIGHT_MULT
-} from '../render/render.js';
+} from '../render/text-box-render.js';
 import {
   PAGE_WIDTH,
   PAGE_HEIGHT,
   parseHexRgb,
   isPaperDark,
-  getEffectiveColor,
+  getEffectiveColor
+} from '../../shared/core/canvas-helpers.js';
+import {
   escapeHtml,
-  showToast
-} from '../../shared/core/utils.js';
-import { openModalOverlay } from '../../shared/components/modal.js';
+  sanitizeDownloadFilename,
+  triggerFileDownload
+} from '../../shared/core/helpers.js';
+import { showToast } from '../../shared/ui-components/toast.js';
+import { openModalOverlay } from '../../shared/ui-components/modal.js';
 
 const PDF_WIDTH = 595.28;   // A4 width in pt
 const PDF_HEIGHT = 841.89;  // A4 height in pt
 const EXPORT_DPR = 2;
+
+function _buildPdfExportFilename(rawTitle, { scope = 'all', pageNumber = 1 } = {}) {
+  const safeTitle = sanitizeDownloadFilename(rawTitle, 'quaderno');
+  if (scope === 'current') {
+    const safePage = Math.max(1, Math.floor(Number(pageNumber) || 1));
+    return `${safeTitle} - Pagina ${safePage}.pdf`;
+  }
+  return `${safeTitle}.pdf`;
+}
 
 function _rgbFromHex(hex, fallbackHex = '#000000') {
   const parsed = parseHexRgb(hex) || parseHexRgb(fallbackHex) || { r: 0, g: 0, b: 0 };
@@ -396,21 +409,6 @@ async function _buildPdfDocument(pagesToExport, options, onProgress) {
   return pdfDoc.save();
 }
 
-function _triggerPdfDownload(pdfBytes, filename) {
-  const blob = new Blob([pdfBytes], { type: 'application/pdf' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.style.display = 'none';
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => {
-    a.remove();
-    URL.revokeObjectURL(url);
-  }, 1500);
-}
-
 export function exportToPDF() {
   closeAllEditorMenus();
   if (state.pendingShape) finalizePendingShape();
@@ -613,13 +611,12 @@ export function exportToPDF() {
         }
       );
 
-      const rawTitle = (getCurrentNotebook()?.title || 'quaderno').trim() || 'quaderno';
-      const safeTitle = rawTitle.replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ').slice(0, 80);
-      const filename = scope === 'current'
-        ? `${safeTitle} - Pagina ${currentIdx + 1}.pdf`
-        : `${safeTitle}.pdf`;
+      const filename = _buildPdfExportFilename(getCurrentNotebook()?.title, {
+        scope,
+        pageNumber: currentIdx + 1
+      });
 
-      _triggerPdfDownload(pdfBytes, filename);
+      triggerFileDownload(pdfBytes, filename, { mimeType: 'application/pdf' });
       showToast('PDF esportato con successo', '📄');
       isExporting = false;
       close();

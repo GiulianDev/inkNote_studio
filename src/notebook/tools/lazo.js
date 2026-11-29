@@ -24,22 +24,26 @@ import {
   getSelectionBBoxFromItems
 } from '../render/stroke-geometry.js';
 import { state, viewport } from '../../shared/core/state.js';
-import { showToast, PAGE_WIDTH, PAGE_HEIGHT, sliderToBaseSize } from '../../shared/core/utils.js';
+import { PAGE_WIDTH, PAGE_HEIGHT, sliderToBaseSize } from '../../shared/core/canvas-helpers.js';
+import { showToast } from '../../shared/ui-components/toast.js';
 import { createLassoDragController } from './lasso-drag.js';
+import { redrawPageCanvas } from '../render/render.js';
+import { clearOverlay } from '../render/canvas-overlay.js';
+import { layoutTextBox } from '../render/text-box-render.js';
 import {
-  redrawPageCanvas, redrawSelectionOverlay, clearOverlay,
+  redrawSelectionOverlay,
   getSelectionBoundingBox, getVisualBoundingBox, getHandlePositions,
   isPointInBBox, hitTestHandle, findClosestPointInSelection,
-  drawLassoIncrementalOnOverlay, drawSelectionBBoxOnOverlay, layoutTextBox
-} from '../render/render.js';
+  drawLassoIncrementalOnOverlay, drawSelectionBBoxOnOverlay
+} from './lasso-overlay.js';
 import { pushHistory } from '../history/history.js';
 import { scheduleSave } from '../../shared/persistence/autosave.js';
 import { markPageDirty } from '../../shared/persistence/session.js';
 import { packStrokes, unpackStrokes } from '../../shared/persistence/serialization.js';
 import { pagePool } from '../editor/page-pool.js';
 import { getCanvasCoords, getCanvasRect } from './tool-shared.js';
-import { getVisualViewportRect } from '../../shared/components/floating-menu-position.js';
-import { getEditorTopObstructionBottom } from '../../shared/components/floating-menu.js';
+import { getVisualViewportRect } from '../../shared/ui-components/floating-menu-position.js';
+import { getEditorTopObstructionBottom } from '../../shared/ui-components/floating-menu.js';
 import {
   resolveSelectionStrokeStyle,
   applyStyleToStrokes,

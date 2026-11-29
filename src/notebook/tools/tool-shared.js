@@ -4,15 +4,17 @@
 // ============================================================
 
 import { drawPredictions, clearPredictions, isPredictionSupported } from '../render/prediction.js';
-import { drawIncrementalBatch, drawScribbleSegment, clearOverlay, renderFullStroke } from '../render/render.js';
+import { drawIncrementalBatch, renderFullStroke } from '../render/render.js';
+import { clearOverlay } from '../render/canvas-overlay.js';
 import { getRawStrokeBBox, setNonEnumerable } from '../render/stroke-geometry.js';
 import { state, viewport } from '../../shared/core/state.js';
 import {
-  PAGE_WIDTH, PAGE_HEIGHT, SHAPE_CAPABLE_TOOLS, fastHypot,
+  PAGE_WIDTH, PAGE_HEIGHT, SHAPE_CAPABLE_TOOLS,
   isPaperDark, sliderToBaseSize
-} from '../../shared/core/utils.js';
+} from '../../shared/core/canvas-helpers.js';
+import { fastHypot } from '../../shared/core/helpers.js';
 import { getDeviceProfile } from '../platform/profiles/index.js';
-import { checkForScribble } from './scribble.js';
+import { checkForScribble, drawScribbleSegment } from './scribble.js';
 import { trySnapLineDuringDraw, trySnapGeometricShapeDuringDraw } from './shapes.js';
 import {
   getPressureParams,

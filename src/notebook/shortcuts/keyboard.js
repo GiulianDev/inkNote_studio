@@ -3,14 +3,14 @@
 // ============================================================
 
 import { state, viewport } from '../../shared/core/state.js';
-import { showToast, showStatusBadge } from '../../shared/core/utils.js';
+import { showToast, showStatusBadge } from '../../shared/ui-components/toast.js';
 import { setTool } from '../toolbar/toolbar.js';
 import { forceSave } from '../../shared/persistence/autosave.js';
 import { flushHistory, handleHistoryKeyboard } from '../history/history.js';
 import { createManualSaveRunner } from './manual-save.js';
 import { toggleAppFullscreen } from '../../shared/core/fullscreen.js';
 import { resetZoom, zoomByFactor } from '../editor/pages.js';
-import { isAnyModalOpen, getTopModalId } from '../../shared/components/modal.js';
+import { isAnyModalOpen, getTopModalId } from '../../shared/ui-components/modal.js';
 import { shouldToggleShortcutsModalKey } from './shortcuts-catalog.js';
 import {
   isShortcutsModalOpen,

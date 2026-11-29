@@ -7,13 +7,13 @@
 
 import { translateStrokeInPlace } from '../render/stroke-geometry.js';
 import { state } from '../../shared/core/state.js';
-import { PAGE_WIDTH, PAGE_HEIGHT, sliderToBaseSize } from '../../shared/core/utils.js';
+import { PAGE_WIDTH, PAGE_HEIGHT, sliderToBaseSize } from '../../shared/core/canvas-helpers.js';
 import {
   redrawSelectionOverlay,
   getSelectionBoundingBox,
   getVisualBoundingBox,
   drawSelectionBBoxOnOverlay
-} from '../render/render.js';
+} from './lasso-overlay.js';
 import { pushHistory } from '../history/history.js';
 import { scheduleSave } from '../../shared/persistence/autosave.js';
 import { markPageDirty } from '../../shared/persistence/session.js';

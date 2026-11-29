@@ -11,7 +11,8 @@ import {
   evalSegmentCurveInto
 } from './stroke-geometry.js';
 import { state } from '../../shared/core/state.js';
-import { parseHexRgb, fastHypot } from '../../shared/core/utils.js';
+import { parseHexRgb } from '../../shared/core/canvas-helpers.js';
+import { fastHypot } from '../../shared/core/helpers.js';
 import { computeTiltNorm } from '../tools/ink-calibration.js';
 
 const _pencilPtB = { x: 0, y: 0 };

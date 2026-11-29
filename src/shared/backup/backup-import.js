@@ -12,8 +12,9 @@ import {
   saveFolderToDB
 } from '../services/db.js';
 import { resolveCollisionSafeId } from '../services/db-scope-helpers.js';
-import { showToast, escapeHtml } from '../core/utils.js';
-import { openModalOverlay } from '../components/modal.js';
+import { escapeHtml } from '../core/helpers.js';
+import { showToast } from '../ui-components/toast.js';
+import { openModalOverlay } from '../ui-components/modal.js';
 import { getCurrentNotebook, waitForPendingSaves } from '../persistence/session.js';
 import { cancelPendingSave } from '../persistence/autosave.js';
 import { broadcastTabEvent } from '../core/tab-sync.js';

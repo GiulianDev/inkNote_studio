@@ -9,7 +9,7 @@
  */
 
 import { state, viewport } from '../../shared/core/state.js';
-import { PAGE_WIDTH, sliderToBaseSize } from '../../shared/core/utils.js';
+import { PAGE_WIDTH, sliderToBaseSize } from '../../shared/core/canvas-helpers.js';
 import { invalidateStrokeBitmap } from '../render/stroke-cache.js';
 import { getRawStrokeBBox, invalidateStrokeBBox, mergeDirtyBBox } from '../render/stroke-geometry.js';
 import { redrawPageCanvas } from '../render/render.js';

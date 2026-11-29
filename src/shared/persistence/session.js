@@ -3,7 +3,7 @@
 // ============================================================
 
 import { state } from '../core/state.js';
-import { generatePageId } from '../core/utils.js';
+import { generatePageId } from '../core/helpers.js';
 import { saveNotebookToDB } from '../services/db.js';
 import { packStrokes } from './serialization.js';
 import { broadcastTabEvent } from '../core/tab-sync.js';

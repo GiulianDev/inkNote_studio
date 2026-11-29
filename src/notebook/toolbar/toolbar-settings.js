@@ -9,7 +9,7 @@
 // ============================================================
 
 import { state } from '../../shared/core/state.js';
-import { emit, on } from '../../shared/core/utils.js';
+import { emit, on } from '../../shared/core/events.js';
 import { isAppFullscreen } from '../../shared/core/fullscreen.js';
 
 export const HIGHLIGHTER_COLORS = ['#FFEB3B', '#7CFF7C', '#FF7CBE', '#7CD4FF', '#FFA97C'];

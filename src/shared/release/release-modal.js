@@ -8,8 +8,9 @@
  */
 
 import { RELEASE_INFO } from './release-info.js';
-import { registerModal } from '../components/modal.js';
-import { escapeHtml, showToast } from '../core/utils.js';
+import { registerModal } from '../ui-components/modal.js';
+import { escapeHtml } from '../core/helpers.js';
+import { showToast } from '../ui-components/toast.js';
 import { detectPlatformInfo } from '../core/platform.js';
 import { state } from '../core/state.js';
 import {

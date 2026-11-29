@@ -25,14 +25,17 @@ import sidebarHtml from './pages-sidebar.html?raw';
 
 import { state } from '../../shared/core/state.js';
 import {
-  showToast, showConfirmDialog, PAGE_WIDTH, PAGE_HEIGHT, on,
-  getEffectiveColor, isPaperDark, sliderToBaseSize
-} from '../../shared/core/utils.js';
+  PAGE_WIDTH, PAGE_HEIGHT, getEffectiveColor, isPaperDark, sliderToBaseSize
+} from '../../shared/core/canvas-helpers.js';
+import { on } from '../../shared/core/events.js';
+import { showToast } from '../../shared/ui-components/toast.js';
+import { showConfirmDialog } from '../../shared/ui-components/confirm-dialog.js';
 import {
   getSettings, updateSettings, onSettingsChanged
 } from '../../shared/core/app-settings.js';
 import { onToolbarSettingsChanged } from '../toolbar/toolbar-settings.js';
-import { computeStrokeWidth, _buildLineDash, drawTextBoxOnCanvas } from '../render/render.js';
+import { computeStrokeWidth, _buildLineDash } from '../render/render.js';
+import { drawTextBoxOnCanvas } from '../render/text-box-render.js';
 import { invalidateClampCache } from '../viewport/transform.js';
 import {
   deletePage, movePage, addNewPage, scrollToPage

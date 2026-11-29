@@ -5,8 +5,8 @@
  * area SV 2D, slider Hue, input Hex, anteprima dinamica e swatch recenti.
  */
 
-import { hexToRgbA } from '../../shared/core/utils.js';
-import { computeFloatingMenuPosition, getVisualViewportRect } from '../../shared/components/floating-menu-position.js';
+import { hexToRgbA } from '../../shared/core/canvas-helpers.js';
+import { computeFloatingMenuPosition, getVisualViewportRect } from '../../shared/ui-components/floating-menu-position.js';
 import {
   normalizeHexColor,
   colorsEqual,

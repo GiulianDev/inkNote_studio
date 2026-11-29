@@ -23,7 +23,7 @@
  *   → gzip di tutto
  */
 
-import { PACKED_STRIDE, packStroke, unpackStroke } from '../persistence/serialization.js';
+import { PACKED_STRIDE, packStroke, unpackStroke } from './serialization.js';
 
 const QUANT_STRIDE = 9;
 const DEFAULT_MAX_COORD = 1200;

@@ -3,7 +3,7 @@
 // e tracciamento formato (`CURRENT_NOTEBOOK_FORMAT`).
 // ============================================================
 
-import { generatePageId } from '../core/utils.js';
+import { generatePageId } from '../core/helpers.js';
 import { recordLocalDeletion, clearLocalDeletion } from '../sync/sync-helpers.js';
 import {
   normalizeOwnerUid,

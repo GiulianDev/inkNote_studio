@@ -3,8 +3,11 @@
 // ============================================================
 
 import { state } from '../../shared/core/state.js';
-import { showToast, sliderToBaseSize, fastHypot } from '../../shared/core/utils.js';
-import { redrawPageCanvas, clearOverlay, drawScribbleStroke } from '../render/render.js';
+import { sliderToBaseSize } from '../../shared/core/canvas-helpers.js';
+import { fastHypot } from '../../shared/core/helpers.js';
+import { showToast } from '../../shared/ui-components/toast.js';
+import { redrawPageCanvas } from '../render/render.js';
+import { clearOverlay } from '../render/canvas-overlay.js';
 import { invalidateStrokeBitmap } from '../render/stroke-cache.js';
 import { getRawStrokeBBox, invalidateStrokeBBox } from '../render/stroke-geometry.js';
 import { pushHistory } from '../history/history.js';
@@ -40,6 +43,41 @@ const SCRIBBLE_TARGET_INTERVAL_MS = 40;
 
 let _lastScribbleTargetCheckTime = 0;
 let _lastScribbleCheckTime = 0;
+
+const SCRIBBLE_ERASE_COLOR = 'rgba(220, 38, 38, 0.6)';
+
+export function drawScribbleSegment(ctx, stroke, dpr = 1) {
+  const pts = stroke.points;
+  const n = pts.length;
+  if (n < 2) return;
+  const p1 = pts[n - 2], p2 = pts[n - 1];
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.strokeStyle = SCRIBBLE_ERASE_COLOR;
+  ctx.fillStyle = SCRIBBLE_ERASE_COLOR;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(stroke.size * 2, 4);
+  ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+  ctx.restore();
+}
+
+export function drawScribbleStroke(ctx, stroke, dpr = 1) {
+  const pts = stroke.points;
+  if (pts.length < 2) return;
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.strokeStyle = SCRIBBLE_ERASE_COLOR;
+  ctx.fillStyle = SCRIBBLE_ERASE_COLOR;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(stroke.size * 2, 4);
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.stroke();
+  ctx.restore();
+}
 
 export function resetScribbleState() {
   state.scribbleMode = false;

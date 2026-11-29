@@ -2,7 +2,7 @@
  * Dialog di progresso modale. Riusato per export, import e apertura/aggiornamento quaderni.
  */
 
-import { openModalOverlay } from '../components/modal.js';
+import { openModalOverlay } from './modal.js';
 
 export function showProgressDialog(title = 'Elaborazione...') {
   const overlay = document.createElement('div');

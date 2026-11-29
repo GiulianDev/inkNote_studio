@@ -6,7 +6,7 @@
 
 import { renderFullStroke } from './render.js';
 import { state } from '../../shared/core/state.js';
-import { sliderToBaseSize } from '../../shared/core/utils.js';
+import { sliderToBaseSize } from '../../shared/core/canvas-helpers.js';
 import { getStrokeBBoxRect, setNonEnumerable } from './stroke-geometry.js';
 
 const MAX_CACHE_ENTRIES = 900;

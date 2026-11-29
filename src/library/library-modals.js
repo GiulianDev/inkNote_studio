@@ -2,8 +2,8 @@
 // MODALI LIBRERIA: Crea/Modifica Cartella + Sposta in Cartella
 // ============================================================
 
-import { escapeHtml } from '../shared/core/utils.js';
-import { openModalOverlay } from '../shared/components/modal.js';
+import { escapeHtml } from '../shared/core/helpers.js';
+import { openModalOverlay } from '../shared/ui-components/modal.js';
 
 export const FOLDER_COLORS = [
   { color: '#6366f1', label: 'Indigo' },

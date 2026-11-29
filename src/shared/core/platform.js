@@ -12,7 +12,7 @@
  * @see core/state.js — espone `state.platform`
  */
 
-import { emit, on } from './utils.js';
+import { emit, on } from './events.js';
 
 /**
  * @typedef {'ios'|'android'|'desktop'} PlatformFamily

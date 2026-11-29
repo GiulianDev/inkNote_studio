@@ -10,9 +10,11 @@
  */
 
 import { state } from '../../shared/core/state.js';
-import { on, getEffectiveColor } from '../../shared/core/utils.js';
+import { on } from '../../shared/core/events.js';
+import { getEffectiveColor } from '../../shared/core/canvas-helpers.js';
 import { onSettingsChanged } from '../../shared/core/app-settings.js';
-import { computeStrokeWidth, renderPencilPreviewStroke } from '../render/render.js';
+import { computeStrokeWidth } from '../render/render.js';
+import { renderPencilPreviewStroke } from '../render/pencil-grain.js';
 import {
   getPressureParams,
   normalizePenPressure,

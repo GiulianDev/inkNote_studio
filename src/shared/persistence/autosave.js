@@ -4,7 +4,7 @@
  * AUTOSAVE — debounce 500ms + idle callback tracciabile + immediate save.
  */
 
-import { showStatusBadge, showToast } from '../core/utils.js';
+import { showStatusBadge, showToast } from '../ui-components/toast.js';
 import { state } from '../core/state.js';
 import { isQuotaExceededError } from '../services/db.js';
 import {

@@ -6,7 +6,7 @@
  * ricerca utente, scansione Contatti Google e selettore quaderno da inviare.
  */
 
-import { escapeHtml } from '../core/utils.js';
+import { escapeHtml } from '../core/helpers.js';
 import {
   formatRemainingTime,
   formatTransferSize,

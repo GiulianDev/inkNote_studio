@@ -5,8 +5,8 @@
  * aggiornamento badge unread in libreria/editor e copia link invito.
  */
 
-import { showToast } from '../core/utils.js';
-import { syncUserMenuSharing } from '../components/user-menu.js';
+import { showToast } from '../ui-components/toast.js';
+import { syncUserMenuSharing } from '../ui-components/user-menu.js';
 
 const NOTIF_PREF_KEY = 'inknote_browser_notifications';
 

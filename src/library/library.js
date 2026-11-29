@@ -3,8 +3,11 @@
 // ============================================================
 
 import './library.css';
-import { escapeHtml, showToast, showConfirmDialog, on } from '../shared/core/utils.js';
-import { getEmptyStateIconSvg } from '../shared/core/ui-icons.js';
+import { escapeHtml } from '../shared/core/helpers.js';
+import { on } from '../shared/core/events.js';
+import { showToast } from '../shared/ui-components/toast.js';
+import { showConfirmDialog } from '../shared/ui-components/confirm-dialog.js';
+import { getEmptyStateIconSvg } from '../shared/ui-components/ui-icons.js';
 import { getSettings, updateSettings, onSettingsChanged } from '../shared/core/app-settings.js';
 import {
   loadAllNotebooksFromDB, deleteNotebookFromDB,
@@ -13,7 +16,7 @@ import {
 import { waitForPendingSaves } from '../shared/persistence/session.js';
 import { broadcastTabEvent } from '../shared/core/tab-sync.js';
 import { openSettingsModal } from '../shared/settings/settings-modal.js';
-import { showProgressDialog } from '../shared/backup/backup-progress.js';
+import { showProgressDialog } from '../shared/ui-components/progress-dialog.js';
 import {
   openFolderEditorModal, openNotebookEditorModal, openMoveItemsModal
 } from './library-modals.js';
@@ -47,14 +50,15 @@ import {
   initAppFullscreenSync,
   toggleAppFullscreen
 } from '../shared/core/fullscreen.js';
-import { isAnyModalOpen } from '../shared/components/modal.js';
-import { createFloatingMenu } from '../shared/components/floating-menu.js';
+import { isAnyModalOpen } from '../shared/ui-components/modal.js';
+import { createFloatingMenu } from '../shared/ui-components/floating-menu.js';
 import {
   getPWAInstallState,
   onPWAStatusChanged,
   triggerPWAInstall
 } from '../shared/pwa/pwa.js';
 import { openReleaseModal, setReleaseNotebookCountProvider } from '../shared/release/release-modal.js';
+import { bindBackupFileInput } from '../shared/backup/fileManager.js';
 
 let _selectionMode = false;
 let _isDuplicating = false;
@@ -69,6 +73,7 @@ let _cachedNotebooks = [];
 let _dndController = null;
 let _newNotebookModalController = null;
 let _selectionActionsController = null;
+let _backupInputController = null;
 let _lastRenderedFolderId;
 let _syncLibraryScrollState = null;
 let _externalLoadingActive = false;
@@ -1258,7 +1263,7 @@ export function bindLibraryUI() {
         mobileMenuCtrl.close();
         if (action === 'new-folder') _handleCreateFolder();
         else if (action === 'select') _enterSelectionMode(null);
-        else if (action === 'import') document.getElementById('importFileInput')?.click();
+        else if (action === 'import') _backupInputController?.openPicker();
         else if (action === 'fullscreen') {
           const next = toggleAppFullscreen();
           showToast(next ? 'Schermo intero attivo' : 'Schermo intero disattivato', next ? '⛶' : '↩️');
@@ -1543,16 +1548,11 @@ export function bindLibraryUI() {
     _exitSelectionMode();
   });
 
-  const importBtn = document.getElementById('importBackupBtn');
-  const fileInput = document.getElementById('importFileInput');
-  if (importBtn && fileInput) {
-    importBtn.addEventListener('click', () => fileInput.click());
-    fileInput.addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (file) selectionActionsCtrl.importFile(file);
-      fileInput.value = '';
-    });
-  }
+  _backupInputController = bindBackupFileInput({
+    importButton: document.getElementById('importBackupBtn'),
+    fileInput: document.getElementById('importFileInput'),
+    onImported: () => renderLibraryView()
+  });
 
   document.querySelectorAll('#coverColorOptions button').forEach(btn => {
     btn.addEventListener('click', () => newModalCtrl.selectCoverColor(btn));

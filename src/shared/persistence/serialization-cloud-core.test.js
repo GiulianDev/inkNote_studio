@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 
-import { packStroke, unpackStroke } from '../persistence/serialization.js';
+import { packStroke, unpackStroke } from './serialization.js';
 import {
   prepareCloudStrokePayload,
   compressPageData,

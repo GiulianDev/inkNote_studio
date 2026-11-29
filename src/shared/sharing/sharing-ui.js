@@ -7,7 +7,9 @@
  *   - Stato e binding eventi della modale #sharingModal
  */
 
-import { showToast, showConfirmDialog, emit } from '../core/utils.js';
+import { emit } from '../core/events.js';
+import { showToast } from '../ui-components/toast.js';
+import { showConfirmDialog } from '../ui-components/confirm-dialog.js';
 import { authState } from '../core/state.js';
 import { loadAllNotebooksFromDB } from '../services/db.js';
 import {
@@ -40,8 +42,8 @@ import {
   formatAuthErrorMessage,
   formatFirestoreErrorMessage
 } from './sharing-helpers.js';
-import { closeAllFloatingMenus } from '../components/floating-menu.js';
-import { openModalOverlay } from '../components/modal.js';
+import { closeAllFloatingMenus } from '../ui-components/floating-menu.js';
+import { openModalOverlay } from '../ui-components/modal.js';
 import {
   areBrowserNotifsActive,
   toggleBrowserNotifications,

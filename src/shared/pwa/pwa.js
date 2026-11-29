@@ -5,7 +5,7 @@
  * (Chromium/Android/Desktop e guida iOS Safari) e indicatore stato offline.
  */
 
-import { openModalOverlay } from '../components/modal.js';
+import { openModalOverlay } from '../ui-components/modal.js';
 
 export function classifyInstallPlatform({
   userAgent = '',

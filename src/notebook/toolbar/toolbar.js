@@ -24,7 +24,8 @@ import './toolbar.css';
 import toolbarHtml from './toolbar.html?raw';
 
 import { state, authState } from '../../shared/core/state.js';
-import { showToast, on } from '../../shared/core/utils.js';
+import { on } from '../../shared/core/events.js';
+import { showToast } from '../../shared/ui-components/toast.js';
 import {
   updateSettings, getSettings, onSettingsChanged, MAIN_MENU_IDS, WRITING_TOOL_IDS
 } from '../../shared/core/app-settings.js';
@@ -64,8 +65,8 @@ import {
   createFloatingMenu,
   closeAllFloatingMenus,
   registerExternalMenuCloser
-} from '../../shared/components/floating-menu.js';
-import { createHorizontalLongPressReorder } from '../../shared/components/horizontal-drag-reorder.js';
+} from '../../shared/ui-components/floating-menu.js';
+import { createHorizontalLongPressReorder } from '../../shared/ui-components/horizontal-drag-reorder.js';
 import { openShortcutsModal } from '../shortcuts/shortcuts-modal.js';
 import './tool-dock.js';
 

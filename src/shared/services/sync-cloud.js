@@ -44,8 +44,8 @@ import {
   compressPageForCloud,
   decompressPageBundle,
   reassembleCompressedPageFromChunks
-} from '../backup/serialization-cloud.js';
-import { generatePageId } from '../core/utils.js';
+} from '../persistence/serialization-cloud.js';
+import { generatePageId } from '../core/helpers.js';
 import {
   sanitizeCloudFolderPayload,
   sanitizeCloudNotebookPayload,

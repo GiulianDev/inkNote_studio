@@ -5,8 +5,8 @@
  * Supporta lettura v1 (solo pageIndex) e lettura/scrittura v2 (pageOrder con pageId).
  */
 
-import { generatePageId } from '../core/utils.js';
-import { compressPage, decompressPageBundle } from './serialization-cloud.js';
+import { generatePageId } from '../core/helpers.js';
+import { compressPage, decompressPageBundle } from '../persistence/serialization-cloud.js';
 
 export const MAGIC = 0x494E4B4E; // "INKN"
 export const FOLDER_TRAILER_MAGIC = 0x464C4452; // "FLDR"

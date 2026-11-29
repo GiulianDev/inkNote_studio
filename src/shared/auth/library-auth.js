@@ -2,7 +2,10 @@
 // LIBRERIA — AUTENTICAZIONE GOOGLE & UI PROFILO + ISOLAMENTO ACCOUNT
 // ============================================================
 
-import { escapeHtml, showToast, showConfirmDialog, emit } from '../core/utils.js';
+import { escapeHtml } from '../core/helpers.js';
+import { emit } from '../core/events.js';
+import { showToast } from '../ui-components/toast.js';
+import { showConfirmDialog } from '../ui-components/confirm-dialog.js';
 import { authState } from '../core/state.js';
 import { signInWithGoogle, signOutGoogle, onAuthChange } from '../services/firebase.js';
 import {
@@ -15,7 +18,7 @@ import {
   getDismissedGuestClaimSignature,
   setDismissedGuestClaimSignature
 } from '../sync/sync-helpers.js';
-import { showProgressDialog } from '../backup/backup-progress.js';
+import { showProgressDialog } from '../ui-components/progress-dialog.js';
 import { broadcastTabEvent } from '../core/tab-sync.js';
 import {
   initSharingSession,
@@ -28,7 +31,7 @@ import {
   toggleUserMenuForTrigger,
   closeUserMenu,
   syncUserMenuUser
-} from '../components/user-menu.js';
+} from '../ui-components/user-menu.js';
 import { openCloudSyncModal, refreshUserMenuSyncBadge } from '../sync/sync-ui.js';
 
 const AVATAR_PALETTE = [
