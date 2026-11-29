@@ -2,18 +2,25 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.2.10",
-  "builtAt": "2026-11-28T16:54:49.003Z",
+  "version": "0.2.11",
+  "builtAt": "2026-11-29T10:07:59.548Z",
   "date": "2026-11-28",
   "currentNotes": [
-    "**Isolamento Libreria per Account & Migrazione Quaderni Guest (`db.js`, `db-scope-helpers.js`, `library-auth.js`, `sync-helpers.js`, `backup-import.js`, `sync-cloud.js`, `sharing-ui.js`, `main.js`)**: associati quaderni e raccolte locali al profilo Google autenticato (`ownerUid`) mantenendo i quaderni creati senza accesso (`ownerUid === null`) visibili da disconnessi; aggiunta richiesta interattiva al login per associare al proprio account eventuali elementi guest presenti sul dispositivo, isolamento delle tombstone per UID e protezione da collisioni ID multi-account in IndexedDB.",
-    "**Loader operazioni asincrone & avvio pulito (`library-page.html`, `library.js`, `library-auth.js`, `sync-ui.js`, `main.js`)**: aggiunto stato di caricamento iniziale della libreria in attesa della verifica account/IndexedDB (senza lampeggiare stati vuoti o libreria di altri profili) e indicatori di caricamento dedicati su login, logout, associazione quaderni, creazione, duplicazione, spostamento ed eliminazione.",
-    "**Fix Modale Sync Cloud su smartphone e annullamento (`sync-ui.js`, `sync-cloud.js`)**: impostato layout flex vincolato al viewport (`max-h-[90dvh]`) con header `×` e footer (`Chiudi` / `Annulla sync` / azione primaria) sempre fissi e corpo centrale/conflitti scrollabile; risolti i mancati click durante il progresso tramite aggiornamento testuale in-place e aggiunto supporto `AbortController` per interrompere la sincronizzazione in corso.",
-    "**Disabilitazione `dev-dist/` in sviluppo (`vite.config.js`)**: impostato `devOptions.enabled: false` nella configurazione PWA per evitare la generazione della cartella temporanea `dev-dist/` durante `npm run dev`."
+    "**Pulsante \"Installa come App\" nelle Impostazioni (`pwa.js`, `settings-modal.html`, `settings-modal.js`)**: aggiunta una card dedicata nel pannello Impostazioni con rilevamento automatico dello stato (prompt nativo su Chromium/Edge/Android, guida rapida iOS/iPadOS Safari, stato già installato in modalità app o istruzioni browser).",
+    "**Modale Impostazioni a tab e segmented control (`settings-modal.html`, `settings-modal.js`, `pressure-preview.js`, `style.css`)**: aggiunto pulsante di chiusura `×`, suddivisione in tre tab (`Aspetto`, `Input & Penna`, `Inchiostro`) e sostituzione dei `<select>` con segmented control visivi (`Tema`, `Tema Stampa / PDF`, `Mano Dominante`, `Dimensione Dock`, `Sidebar Pagine`), mantenendo sincronizzata l'anteprima curva pressione al cambio tab.",
+    "**Copertine editoriali e metadati puliti (`app-settings.js`, `library-cards.js`, `library-helpers.js`, `style.css`)**: attivati di default titoli e metadati sotto copertina con `tabular-nums`, eliminate le capsule scure sovrapposte alle copertine, migliorato dorso e bordo fogli con accenno discreto del pattern fogli (`ruled`, `grid`, `dots`, `blank`) e footer sfumato opzionale.",
+    "**Header Libreria pulito & layout mobile compatto (`library-page.html`, `library.js`, `style.css`)**: rimossi badge versione statico e sottotitolo ridondante dall'intestazione principale (info release accessibili da logo/titolo); compattata l'intestazione su smartphone (`< 640px`) in una singola riga con menu contestuale `<ink-menu id=\"libraryMobileMenu\">` per azioni secondarie (*Nuova Raccolta*, *Seleziona*, *Importa*, *Schermo intero*, *Installa come app*)."
   ],
-  "notesSourceVersion": "0.2.9",
-  "hasExactChangelog": false,
+  "notesSourceVersion": "0.2.11",
+  "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.2.12",
+      "date": "2026-11-29",
+      "items": [
+        "**Origine angolo linea dritta (Asse X / Asse Y topografico) (`line-snap.js`, `render.js`, `toolbar.html`, `toolbar.js`, `toolbar-settings.js`, `state.js`, `types.js`, `sync-helpers.js`)**: aggiunto nel dock **Forme** il selettore **Zero angolo** (`Asse X (0° →)` trigonometrico orario vs `Asse Y (0° ↑)` topografico azimutale orario con 0° verso l'alto/Nord), estratto il calcolo puro `computeLineAngleDegrees()` normalizzato in `0°–359°`, salvata la preferenza `lineAngleOrigin` nelle impostazioni toolbar del quaderno (con fallback `localStorage` e sanitizzazione Cloud Sync) e aggiunti unit test dedicati."
+      ]
+    },
     {
       "version": "0.2.9",
       "date": "2026-11-28",
