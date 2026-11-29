@@ -327,6 +327,21 @@ function _bindCardInteractions(card, item, handlers) {
   });
 }
 
+function _renderNotebookRightActionButtons(iconSizeClass, { isList = false, safeId = '' } = {}) {
+  const listClass = isList ? ' is-list' : '';
+  return `
+    <button type="button" class="nb-action-btn${listClass}" data-nb-action="edit" title="Modifica quaderno" aria-label="Modifica quaderno">
+      ${_editSvg(iconSizeClass)}
+    </button>
+    <button type="button" class="nb-action-btn${listClass}" data-nb-action="move" title="Sposta quaderno" aria-label="Sposta quaderno">
+      ${_moveSvg(iconSizeClass)}
+    </button>
+    <button type="button" class="nb-action-btn delete-nb-btn${listClass} danger" data-nb-action="delete" data-delete-id="${safeId}" title="Elimina quaderno" aria-label="Elimina quaderno">
+      ${_trashSvg(iconSizeClass)}
+    </button>
+  `;
+}
+
 export function createNotebookCardElement({
   nb,
   folderMap,
@@ -337,6 +352,8 @@ export function createNotebookCardElement({
   onLongPress,
   onClick,
   onToggleFavorite,
+  onEdit,
+  onMove,
   onDelete
 }) {
   const editIso = nb.lastEditAt || nb.updatedAt;
@@ -382,9 +399,7 @@ export function createNotebookCardElement({
           title="${favTitle}" aria-label="${favTitle}">
           ${_starSvg(isFav)}
         </button>
-        <button type="button" class="delete-nb-btn is-list" data-delete-id="${safeId}" title="Elimina Quaderno" aria-label="Elimina Quaderno">
-          ${_trashSvg('w-3.5 h-3.5')}
-        </button>
+        ${_renderNotebookRightActionButtons('w-3.5 h-3.5', { isList: true, safeId })}
       </div>
     `;
   } else {
@@ -405,9 +420,9 @@ export function createNotebookCardElement({
           ${_starSvg(isFav)}
         </button>
 
-        <button type="button" class="delete-nb-btn" data-delete-id="${safeId}" title="Elimina Quaderno" aria-label="Elimina Quaderno">
-          ${_trashSvg('w-3.5 h-3.5')}
-        </button>
+        <div class="notebook-actions">
+          ${_renderNotebookRightActionButtons('w-3 h-3', { isList: false, safeId })}
+        </div>
 
         <div class="notebook-cover-label">
           <span class="notebook-cover-title">${escapeHtml(nb.title || 'Quaderno')}</span>
@@ -430,7 +445,7 @@ export function createNotebookCardElement({
   }
 
   _bindCardInteractions(card, nb, {
-    ignoreSelector: '.delete-nb-btn, .favorite-nb-btn, .dnd-drag-handle',
+    ignoreSelector: '.nb-action-btn, .delete-nb-btn, .favorite-nb-btn, .dnd-drag-handle',
     getDndController,
     onLongPress,
     onClick
@@ -438,12 +453,17 @@ export function createNotebookCardElement({
 
   card.querySelector('.favorite-nb-btn')?.addEventListener('click', (ev) => {
     ev.stopPropagation();
-    onToggleFavorite(nb);
+    onToggleFavorite?.(nb);
   });
 
-  card.querySelector('.delete-nb-btn')?.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    onDelete(ev, nb.id);
+  card.querySelectorAll('[data-nb-action]').forEach((actionBtn) => {
+    actionBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const action = actionBtn.dataset.nbAction;
+      if (action === 'edit') onEdit?.(nb);
+      else if (action === 'move') onMove?.(nb);
+      else if (action === 'delete') onDelete?.(ev, nb.id);
+    });
   });
 
   return card;

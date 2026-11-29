@@ -81,6 +81,29 @@ export function formatNotebookCardMeta({ pageCount = 1, formattedDate = '' } = {
   return datePart && datePart !== '—' ? `${countLabel} · ${datePart}` : countLabel;
 }
 
+/**
+ * Normalizza e confronta i metadati modificabili di un quaderno (titolo e colore copertina).
+ */
+export function normalizeNotebookMetadataUpdate(input = {}, current = {}) {
+  const currentTitle = String(current?.title || 'Quaderno').trim() || 'Quaderno';
+  const rawColor = String(current?.coverColor || '#4f46e5').trim();
+  const currentColor = /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor.toLowerCase() : '#4f46e5';
+
+  const trimmedTitle = String(input?.title ?? '').trim().slice(0, 160);
+  const nextTitle = trimmedTitle || currentTitle;
+
+  const candidateColor = String(input?.coverColor ?? '').trim();
+  const nextColor = /^#[0-9a-fA-F]{6}$/.test(candidateColor)
+    ? candidateColor.toLowerCase()
+    : currentColor;
+
+  return {
+    title: nextTitle,
+    coverColor: nextColor,
+    changed: nextTitle !== currentTitle || nextColor !== currentColor
+  };
+}
+
 export function compareNotebooks(a, b, sortBy, sortDir) {
   const dir = sortDir === 'asc' ? 1 : -1;
   let cmp = 0;

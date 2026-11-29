@@ -1890,7 +1890,7 @@ body.dark .card-path-tag {
 
 /* --- Pulsanti azione & maniglia sulle cover --- */
 .favorite-nb-btn,
-.delete-nb-btn,
+.notebook-cover .nb-action-btn,
 .folder-cover .folder-action-btn,
 .dnd-drag-handle.is-notebook,
 .dnd-drag-handle.is-folder {
@@ -1906,20 +1906,22 @@ body.dark .card-path-tag {
   z-index: 10;
 }
 
-.favorite-nb-btn,
-.delete-nb-btn {
-  top: 7px;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+.favorite-nb-btn {
+  top: 6px;
+  left: 38px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
   transition: opacity .15s ease, background .15s ease, transform .12s ease, color .15s ease;
 }
 
-.favorite-nb-btn { left: 13px; }
-.delete-nb-btn   { left: 41px; }
+.favorite-nb-btn svg {
+  width: 12px;
+  height: 12px;
+}
 
 .notebook-card:hover .favorite-nb-btn,
-.notebook-card:hover .delete-nb-btn,
+.notebook-card:focus-within .favorite-nb-btn,
 .favorite-nb-btn.is-favorite {
   opacity: 1;
 }
@@ -1935,18 +1937,14 @@ body.dark .card-path-tag {
   color: #ffffff;
 }
 
-.delete-nb-btn:hover {
-  background: rgba(225, 29, 72, 0.9);
-  color: #ffffff;
-}
-
 .favorite-nb-btn:active,
-.delete-nb-btn:active {
+.notebook-cover .nb-action-btn:active,
+.folder-cover .folder-action-btn:active {
   transform: scale(0.9);
 }
 
 .notebook-card.selection-mode .favorite-nb-btn,
-.notebook-card.selection-mode .delete-nb-btn,
+.notebook-card.selection-mode .notebook-actions,
 .folder-card.selection-mode .folder-actions {
   display: none !important;
 }
@@ -2753,7 +2751,8 @@ body.dark .folder-cover {
     0 2px 6px rgba(0, 0, 0, 0.24);
 }
 
-.folder-actions {
+.folder-actions,
+.notebook-actions {
   position: absolute;
   top: 6px;
   right: 6px;
@@ -2766,11 +2765,14 @@ body.dark .folder-cover {
 }
 
 .folder-card:hover .folder-actions,
-.folder-card:focus-within .folder-actions {
+.folder-card:focus-within .folder-actions,
+.notebook-card:hover .notebook-actions,
+.notebook-card:focus-within .notebook-actions {
   opacity: 1;
 }
 
-.folder-cover .folder-action-btn {
+.folder-cover .folder-action-btn,
+.notebook-cover .nb-action-btn {
   position: static;
   opacity: 1;
   width: 22px;
@@ -2779,15 +2781,39 @@ body.dark .folder-cover {
   transition: background-color .12s, color .12s, transform .1s;
 }
 
-.folder-cover .folder-action-btn:hover {
+.folder-cover .folder-action-btn:hover,
+.notebook-cover .nb-action-btn:hover {
   background: rgba(15, 23, 42, 0.60);
   color: #ffffff;
 }
 
-.folder-cover .folder-action-btn.danger:hover {
+.folder-cover .folder-action-btn.danger:hover,
+.notebook-cover .nb-action-btn.danger:hover {
   background: rgba(225, 29, 72, 0.90);
   color: #ffffff;
   border-color: transparent;
+}
+
+@media (min-width: 640px) and (max-width: 900px) {
+  .notebook-cover .favorite-nb-btn,
+  .notebook-cover .dnd-drag-handle.is-notebook,
+  .notebook-cover .nb-action-btn {
+    width: 19px;
+    height: 19px;
+  }
+
+  .notebook-cover .dnd-drag-handle.is-notebook {
+    left: 11px;
+  }
+
+  .notebook-cover .favorite-nb-btn {
+    left: 32px;
+  }
+
+  .notebook-cover .notebook-actions {
+    right: 5px;
+    gap: 2px;
+  }
 }
 
 /* --- Vista Lista Compatta --- */
@@ -2884,6 +2910,7 @@ body.dark .list-path-pill {
 }
 
 .favorite-nb-btn.is-list,
+.nb-action-btn.is-list,
 .delete-nb-btn.is-list,
 .folder-actions.is-list .folder-action-btn {
   position: static;
@@ -2903,7 +2930,13 @@ body.dark .list-path-pill {
   transition: background-color .12s, color .12s, transform .1s;
 }
 
+.favorite-nb-btn.is-list svg {
+  width: 14px;
+  height: 14px;
+}
+
 body.dark .favorite-nb-btn.is-list,
+body.dark .nb-action-btn.is-list,
 body.dark .delete-nb-btn.is-list,
 body.dark .folder-actions.is-list .folder-action-btn {
   background: #1e293b;
@@ -2911,11 +2944,13 @@ body.dark .folder-actions.is-list .folder-action-btn {
   border-color: #334155;
 }
 
+.nb-action-btn.is-list:hover,
 .folder-actions.is-list .folder-action-btn:hover {
   background: #e2e8f0;
   color: #0f172a;
 }
 
+body.dark .nb-action-btn.is-list:hover,
 body.dark .folder-actions.is-list .folder-action-btn:hover {
   background: #334155;
   color: #ffffff;
@@ -2933,6 +2968,7 @@ body.dark .favorite-nb-btn.is-list.is-favorite {
   border-color: rgba(251, 191, 36, 0.5);
 }
 
+.nb-action-btn.is-list.danger:hover,
 .delete-nb-btn.is-list:hover,
 .folder-actions.is-list .folder-action-btn.danger:hover,
 .folder-action-btn.danger:hover {
@@ -2983,11 +3019,11 @@ body.dark .favorite-nb-btn.is-list.is-favorite {
 }
 
 .dnd-drag-handle.is-notebook {
-  top: 7px;
-  right: 7px;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+  top: 6px;
+  left: 13px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
   z-index: 11;
 }
 
@@ -3046,8 +3082,8 @@ body.dark .dnd-drag-handle.is-list:hover {
 /* Su schermi touch/tablet o dispositivi ibridi in uso touch/penna i comandi delle card restano raggiungibili */
 @media (hover: none), (pointer: coarse) {
   .folder-actions,
+  .notebook-actions,
   .favorite-nb-btn,
-  .delete-nb-btn,
   .dnd-drag-handle.is-notebook,
   .dnd-drag-handle.is-folder {
     opacity: 0.88;
@@ -3055,18 +3091,18 @@ body.dark .dnd-drag-handle.is-list:hover {
 }
 
 body.plat-mobile .folder-actions,
+body.plat-mobile .notebook-actions,
 body.plat-mobile .favorite-nb-btn,
-body.plat-mobile .delete-nb-btn,
 body.plat-mobile .dnd-drag-handle.is-notebook,
 body.plat-mobile .dnd-drag-handle.is-folder,
 body[data-last-pointer="touch"] .folder-actions,
+body[data-last-pointer="touch"] .notebook-actions,
 body[data-last-pointer="touch"] .favorite-nb-btn,
-body[data-last-pointer="touch"] .delete-nb-btn,
 body[data-last-pointer="touch"] .dnd-drag-handle.is-notebook,
 body[data-last-pointer="touch"] .dnd-drag-handle.is-folder,
 body[data-last-pointer="pen"] .folder-actions,
+body[data-last-pointer="pen"] .notebook-actions,
 body[data-last-pointer="pen"] .favorite-nb-btn,
-body[data-last-pointer="pen"] .delete-nb-btn,
 body[data-last-pointer="pen"] .dnd-drag-handle.is-notebook,
 body[data-last-pointer="pen"] .dnd-drag-handle.is-folder {
   opacity: 0.88;

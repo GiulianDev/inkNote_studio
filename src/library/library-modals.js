@@ -16,6 +16,17 @@ export const FOLDER_COLORS = [
   { color: '#475569', label: 'Ardesia' }
 ];
 
+export const NOTEBOOK_COVER_COLORS = [
+  { color: '#4f46e5', label: 'Indigo' },
+  { color: '#2563eb', label: 'Blu' },
+  { color: '#059669', label: 'Verde' },
+  { color: '#e11d48', label: 'Rosa' },
+  { color: '#d97706', label: 'Ambra' },
+  { color: '#8b5cf6', label: 'Viola' },
+  { color: '#0d9488', label: 'Teal' },
+  { color: '#1e293b', label: 'Ardesia' }
+];
+
 /**
  * Restituisce una lista piatta ordinata ad albero delle cartelle, sicura contro cicli.
  */
@@ -143,6 +154,114 @@ export function openFolderEditorModal({
       btn.addEventListener('click', () => {
         chosenColor = btn.dataset.folderColor;
         overlay.querySelectorAll('[data-folder-color]').forEach(b => {
+          b.classList.remove('ring-2', 'ring-indigo-500', 'ring-offset-2', 'dark:ring-offset-slate-900', 'scale-110');
+          b.classList.add('hover:scale-105');
+        });
+        btn.classList.remove('hover:scale-105');
+        btn.classList.add('ring-2', 'ring-indigo-500', 'ring-offset-2', 'dark:ring-offset-slate-900', 'scale-110');
+      });
+    });
+
+    overlay.querySelector('[data-modal-cancel]')?.addEventListener('click', () => cleanup(null));
+    overlay.querySelector('[data-modal-save]')?.addEventListener('click', submit);
+  });
+}
+
+export function openNotebookEditorModal({ notebook = null } = {}) {
+  return new Promise((resolve) => {
+    const startTitle = (notebook && notebook.title) || '';
+    let chosenColor = (notebook && notebook.coverColor) || NOTEBOOK_COVER_COLORS[0].color;
+
+    const overlay = document.createElement('div');
+    overlay.className = 'fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4 library-modal';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+
+    overlay.innerHTML = `
+      <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col" style="max-height: 90vh;">
+        <div class="px-6 pt-6 pb-3 shrink-0">
+          <h3 class="text-lg font-bold text-slate-900 dark:text-white">Modifica Quaderno</h3>
+        </div>
+
+        <div class="px-6 py-2 space-y-4 text-xs overflow-y-auto flex-1 custom-scrollbar" style="touch-action: pan-y;">
+          <div>
+            <label for="notebookModalTitleInput" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Titolo del Quaderno</label>
+            <input id="notebookModalTitleInput" type="text" maxlength="160"
+              value="${escapeHtml(startTitle)}"
+              placeholder="Es. Appunti di Fisica..."
+              class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-900 dark:text-white">
+          </div>
+          <div>
+            <span class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Colore Copertina</span>
+            <div id="notebookCoverSwatches" class="flex items-center flex-wrap gap-2.5 pt-1 pb-2">
+              ${NOTEBOOK_COVER_COLORS.map(c => {
+                const active = c.color.toLowerCase() === chosenColor.toLowerCase();
+                return `<button type="button" data-nb-color="${c.color}" title="${c.label}" aria-label="${c.label}"
+                  class="w-7 h-7 rounded-full transition cursor-pointer ${active ? 'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-slate-900 scale-110' : 'hover:scale-105'}"
+                  style="background-color: ${c.color}; touch-action: manipulation;"></button>`;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-200 dark:border-slate-800 shrink-0">
+          <button type="button" data-modal-cancel style="touch-action: manipulation;"
+            class="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs cursor-pointer">
+            Annulla
+          </button>
+          <button type="button" data-modal-save style="touch-action: manipulation;"
+            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-md cursor-pointer">
+            Salva Modifiche
+          </button>
+        </div>
+      </div>
+    `;
+
+    const titleInput = overlay.querySelector('#notebookModalTitleInput');
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+
+    const modalCtrl = openModalOverlay(overlay, {
+      id: 'notebookEditorModal',
+      ariaLabel: 'Modifica Quaderno',
+      onOpen: () => {
+        setTimeout(() => {
+          titleInput?.focus();
+          titleInput?.select();
+        }, 20);
+      },
+      onClose: () => finish(null)
+    });
+
+    const cleanup = (result) => {
+      finish(result);
+      modalCtrl.close(result === null ? 'cancel' : 'confirm');
+    };
+
+    const submit = () => {
+      const title = (titleInput?.value || '').trim();
+      if (!title) {
+        titleInput?.focus();
+        return;
+      }
+      cleanup({ title, coverColor: chosenColor });
+    };
+
+    titleInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submit();
+      }
+    });
+
+    overlay.querySelectorAll('[data-nb-color]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        chosenColor = btn.dataset.nbColor;
+        overlay.querySelectorAll('[data-nb-color]').forEach(b => {
           b.classList.remove('ring-2', 'ring-indigo-500', 'ring-offset-2', 'dark:ring-offset-slate-900', 'scale-110');
           b.classList.add('hover:scale-105');
         });

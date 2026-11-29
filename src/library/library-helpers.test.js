@@ -17,7 +17,8 @@ import {
   collectSubtreeSummary,
   collectFoldersForExport,
   computeLibraryControlsVisibility,
-  formatNotebookCardMeta
+  formatNotebookCardMeta,
+  normalizeNotebookMetadataUpdate
 } from './library-helpers.js';
 
 test('getFolderPath & formatFolderPathLabel build hierarchy and guard against cycles', () => {
@@ -280,5 +281,25 @@ test('formatNotebookCardMeta formats page count and date cleanly without pills',
   assert.equal(formatNotebookCardMeta({ pageCount: 4, formattedDate: '28 nov 26' }), '4 pag. · 28 nov 26');
   assert.equal(formatNotebookCardMeta({ pageCount: 0, formattedDate: '—' }), '1 pag.');
   assert.equal(formatNotebookCardMeta({}), '1 pag.');
+});
+
+test('normalizeNotebookMetadataUpdate normalizes title/color and reports actual changes', () => {
+  const unchanged = normalizeNotebookMetadataUpdate(
+    { title: '  Fisica 1  ', coverColor: '#4F46E5' },
+    { title: 'Fisica 1', coverColor: '#4f46e5' }
+  );
+  assert.deepEqual(unchanged, { title: 'Fisica 1', coverColor: '#4f46e5', changed: false });
+
+  const updated = normalizeNotebookMetadataUpdate(
+    { title: '  Analisi Matematica  ', coverColor: '#059669' },
+    { title: 'Fisica 1', coverColor: '#4f46e5' }
+  );
+  assert.deepEqual(updated, { title: 'Analisi Matematica', coverColor: '#059669', changed: true });
+
+  const blankFallback = normalizeNotebookMetadataUpdate(
+    { title: '   ', coverColor: 'invalid-color' },
+    { title: 'Fisica 1', coverColor: '#2563EB' }
+  );
+  assert.deepEqual(blankFallback, { title: 'Fisica 1', coverColor: '#2563eb', changed: false });
 });
 

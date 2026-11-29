@@ -16,7 +16,7 @@ import { exportNotebooks } from '../shared/backup/backup-export.js';
 import { importNotebooks } from '../shared/backup/backup-import.js';
 import { showProgressDialog } from '../shared/backup/backup-progress.js';
 import {
-  buildFolderTreeList, openFolderEditorModal, openMoveItemsModal
+  buildFolderTreeList, openFolderEditorModal, openNotebookEditorModal, openMoveItemsModal
 } from './library-modals.js';
 import { createLibraryDndController } from './library-dnd.js';
 import { bindLibraryAuth, closeAllAuthDropdowns } from '../shared/auth/library-auth.js';
@@ -34,7 +34,8 @@ import {
   generateDuplicateTitle,
   collectNotebookIdsInSelection,
   collectSubtreeSummary,
-  computeLibraryControlsVisibility
+  computeLibraryControlsVisibility,
+  normalizeNotebookMetadataUpdate
 } from './library-helpers.js';
 import { createFolderCardElement, createNotebookCardElement } from './library-cards.js';
 import {
@@ -116,13 +117,26 @@ function _getInitialNewNotebookToolbarSettings() {
     : null;
 }
 
+function _focusAndSelectNewNotebookTitle() {
+  const titleInput = document.getElementById('modalNbTitle');
+  if (!titleInput) return;
+  try {
+    titleInput.focus();
+    titleInput.select();
+  } catch {}
+}
+
 function _ensureNewNotebookModalCtrl() {
   if (_newNotebookModalCtrl) return _newNotebookModalCtrl;
   const modal = document.getElementById('newNotebookModal');
   if (!modal) return null;
   _newNotebookModalCtrl = registerModal(modal, {
     id: 'newNotebookModal',
-    initialFocus: '#modalNbTitle'
+    initialFocus: '#modalNbTitle',
+    onOpen: () => {
+      _focusAndSelectNewNotebookTitle();
+      setTimeout(_focusAndSelectNewNotebookTitle, 20);
+    }
   });
   return _newNotebookModalCtrl;
 }
@@ -695,6 +709,8 @@ export function renderLibraryView() {
             _openNotebook(targetNb.id);
           },
           onToggleFavorite: _toggleNotebookFavorite,
+          onEdit: _handleEditNotebook,
+          onMove: _handleMoveNotebook,
           onDelete: _deleteNotebook
         }));
       }
@@ -754,6 +770,55 @@ async function _toggleNotebookFavorite(nb) {
   } catch (err) {
     console.error('[library] toggle favorite failed:', err);
     showToast('Errore aggiornamento preferiti', '❌');
+  }
+}
+
+async function _handleEditNotebook(nb) {
+  const res = await openNotebookEditorModal({ notebook: nb });
+  if (!res) return;
+
+  const normalized = normalizeNotebookMetadataUpdate(res, nb);
+  if (!normalized.changed) return;
+
+  try {
+    await updateNotebookMetadataInDB(
+      nb.id,
+      { title: normalized.title, coverColor: normalized.coverColor },
+      { touchUpdatedAt: true }
+    );
+    nb.title = normalized.title;
+    nb.coverColor = normalized.coverColor;
+    broadcastTabEvent('library:mutated', { source: 'edit-notebook', notebookId: nb.id });
+    renderLibraryView();
+    showToast('Quaderno aggiornato', '📓');
+  } catch (err) {
+    console.error('[library] edit notebook failed:', err);
+    showToast('Modifica quaderno fallita', '❌');
+  }
+}
+
+async function _handleMoveNotebook(nb) {
+  const destId = await openMoveItemsModal({
+    folders: _cachedFolders,
+    initialTargetId: nb.folderId || null,
+    title: `Sposta "${nb.title || 'Quaderno'}"`,
+    subtitle: 'Scegli la raccolta di destinazione'
+  });
+  if (destId === undefined) return;
+  if ((nb.folderId || null) === destId) return;
+
+  try {
+    await updateNotebookMetadataInDB(nb.id, { folderId: destId }, { touchUpdatedAt: true });
+    nb.folderId = destId;
+    const destName = destId
+      ? (_cachedFolders.find(f => f.id === destId)?.name || 'Raccolta')
+      : 'Libreria';
+    broadcastTabEvent('library:mutated', { source: 'move-notebook', notebookId: nb.id });
+    renderLibraryView();
+    showToast(`Quaderno spostato in "${destName}"`, '🗂️');
+  } catch (err) {
+    console.error('[library] move notebook failed:', err);
+    showToast('Spostamento quaderno fallito', '❌');
   }
 }
 
@@ -1456,11 +1521,17 @@ async function _openNewNotebookModal() {
   const modal = document.getElementById('newNotebookModal');
   if (!modal || !ctrl) return;
 
+  const titleInput = document.getElementById('modalNbTitle');
+  if (titleInput) {
+    titleInput.value = 'Nuovo Quaderno';
+  }
+
   selectedCoverColor = '#4f46e5';
   _setActiveCoverColorBtn(document.querySelector('#coverColorOptions button'));
   _populateModalFolderSelect(_cachedFolders, _currentFolderId);
 
   ctrl.open();
+  _focusAndSelectNewNotebookTitle();
   const body = modal.querySelector('.overflow-y-auto');
   if (body) body.scrollTop = 0;
 

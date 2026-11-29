@@ -1,5 +1,9 @@
 # InkNote Studio — Changelog
 
+## v0.2.13 — 2026-11-29
+- **Default e selezione automatica titolo "Nuovo Quaderno" (`library-page.html`, `library.js`)**: ripristinato sempre il titolo predefinito `"Nuovo Quaderno"` all'apertura della modale `#newNotebookModal` (evitando di riproporre il nome dell'ultimo quaderno creato) con focus e selezione automatica del testo pronto per la sostituzione immediata.
+- **Azioni quaderni allineate alle raccolte (Rinomina, Colore, Sposta & layout cover) (`library-cards.js`, `library-modals.js`, `library.js`, `library-helpers.js`, `style.css`)**: uniformati i comandi sui quaderni (sia in vista griglia sia in vista lista) posizionando la maniglia di trascinamento all'estrema sinistra seguita da **Preferiti** e spostando a destra il gruppo **Modifica**, **Sposta** ed **Elimina** come sulle raccolte; aggiunta la modale `openNotebookEditorModal` per rinominare il quaderno e cambiarne il colore di copertina e collegato il tasto **Sposta** singolo a `openMoveItemsModal`.
+
 ## v0.2.12 — 2026-11-29
 - **Origine angolo linea dritta (Asse X / Asse Y topografico) (`line-snap.js`, `render.js`, `toolbar.html`, `toolbar.js`, `toolbar-settings.js`, `state.js`, `types.js`, `sync-helpers.js`)**: aggiunto nel dock **Forme** il selettore **Zero angolo** (`Asse X (0° →)` trigonometrico orario vs `Asse Y (0° ↑)` topografico azimutale orario con 0° verso l'alto/Nord), estratto il calcolo puro `computeLineAngleDegrees()` normalizzato in `0°–359°`, salvata la preferenza `lineAngleOrigin` nelle impostazioni toolbar del quaderno (con fallback `localStorage` e sanitizzazione Cloud Sync) e aggiunti unit test dedicati.
 
