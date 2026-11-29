@@ -4,7 +4,7 @@
  * AUTOSAVE — debounce 500ms + idle callback tracciabile + immediate save.
  */
 
-import { showStatusBadge, showToast } from '../ui-components/toast.js';
+import { emit } from '../core/events.js';
 import { state } from '../core/state.js';
 import { isQuotaExceededError } from './db.js';
 import {
@@ -60,7 +60,12 @@ export function scheduleSave(opts = {}) {
   }
 
   if (opts.silent !== true) {
-    showStatusBadge('Salvataggio...');
+    emit('autosave:status', {
+      state: 'saving',
+      label: 'Salvataggio...',
+      isQuotaExceeded: false,
+      shouldNotifyQuota: false
+    });
   }
 
   if (opts.immediate) {
@@ -109,14 +114,24 @@ function _commit() {
 function _handleSaveError(err) {
   console.error('[autosave] save failed:', err);
   if (isQuotaExceededError(err)) {
-    showStatusBadge('Spazio esaurito');
     const now = Date.now();
-    if (now - _lastQuotaToastAt > 15000) {
+    const shouldNotifyQuota = now - _lastQuotaToastAt > 15000;
+    if (shouldNotifyQuota) {
       _lastQuotaToastAt = now;
-      showToast('Spazio di archiviazione esaurito. Esporta un backup o libera spazio.', '⚠️', 6000);
     }
+    emit('autosave:status', {
+      state: 'error',
+      label: 'Spazio esaurito',
+      isQuotaExceeded: true,
+      shouldNotifyQuota
+    });
   } else {
-    showStatusBadge('Errore salvataggio');
+    emit('autosave:status', {
+      state: 'error',
+      label: 'Errore salvataggio',
+      isQuotaExceeded: false,
+      shouldNotifyQuota: false
+    });
   }
 }
 
@@ -124,7 +139,14 @@ function _commitSync() {
   if (!getCurrentNotebook()) return Promise.resolve();
   try {
     return saveCurrentNotebook()
-      .then(() => showStatusBadge('Salvato'))
+      .then(() => {
+        emit('autosave:status', {
+          state: 'saved',
+          label: 'Salvato',
+          isQuotaExceeded: false,
+          shouldNotifyQuota: false
+        });
+      })
       .catch(err => {
         _handleSaveError(err);
         throw err;

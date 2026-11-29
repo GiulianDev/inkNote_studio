@@ -1,5 +1,5 @@
 /**
- * @module services/sync-cloud
+ * @module shared/persistence/sync/sync-cloud
  *
  * Motore di sincronizzazione Cloud MANUALE su Firestore.
  *   - Zero listener `onSnapshot` e zero scritture automatiche in background:
@@ -27,8 +27,8 @@ import {
   OperationType,
   handleFirestoreError,
   isFirestoreReady
-} from '../auth/firebase.js';
-import { ensureUserProfile } from '../sharing/sharing-cloud.js';
+} from '../../auth/firebase.js';
+import { ensureUserProfile } from '../../auth/user-profile.js';
 import {
   loadAllFoldersFromDB,
   loadAllNotebooksFromDB,
@@ -37,15 +37,15 @@ import {
   saveNotebookToDB,
   deleteNotebookFromDB,
   deleteLibraryItemsFromDB
-} from '../persistence/db.js';
-import { getCurrentNotebook } from '../persistence/session.js';
-import { forceSave } from '../persistence/autosave.js';
+} from '../db.js';
+import { getCurrentNotebook } from '../session.js';
+import { forceSave } from '../autosave.js';
 import {
   compressPageForCloud,
   decompressPageBundle,
   reassembleCompressedPageFromChunks
-} from '../persistence/serialization-cloud.js';
-import { generatePageId } from '../core/helpers.js';
+} from '../serialization-cloud.js';
+import { generatePageId } from '../../core/helpers.js';
 import {
   sanitizeCloudFolderPayload,
   sanitizeCloudNotebookPayload,
@@ -67,8 +67,8 @@ import {
   recordDailySyncUsage,
   withCrossTabSyncLock,
   summarizeCloudInventory
-} from '../sync/sync-helpers.js';
-import { broadcastTabEvent } from '../core/tab-sync.js';
+} from './sync-helpers.js';
+import { broadcastTabEvent } from '../../core/tab-sync.js';
 
 let _syncInFlight = null;
 

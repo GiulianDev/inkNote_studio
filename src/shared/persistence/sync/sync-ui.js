@@ -1,5 +1,5 @@
 /**
- * @module shared/sync/sync-ui
+ * @module shared/persistence/sync/sync-ui
  *
  * Modale per la sincronizzazione Cloud MANUALE con Firestore.
  *   - Mostra account connesso, riepilogo locale, ultimo sync e stima consumi odierni.
@@ -9,32 +9,32 @@
  *     così pulsanti di chiusura/azione e conflitti restano sempre raggiungibili anche da smartphone.
  */
 
-import { escapeHtml } from '../core/helpers.js';
-import { emit, on } from '../core/events.js';
-import { showToast } from '../ui-components/toast.js';
-import { authState } from '../core/state.js';
+import { escapeHtml } from '../../core/helpers.js';
+import { emit, on } from '../../core/events.js';
+import { showToast } from '../../ui-components/toast.js';
+import { authState } from '../../core/state.js';
 import {
   isFirestoreReady,
   getActiveFirebaseProjectId,
   getActiveFirebaseDatabaseId,
   signInWithGoogle
-} from '../auth/firebase.js';
+} from '../../auth/firebase.js';
 import {
   getManualSyncOverview,
   runManualCloudSync,
   peekCloudSyncInventory,
   isCloudSyncRunning
 } from './sync-cloud.js';
-import { formatFirestoreErrorMessage, formatAuthErrorMessage } from '../auth/firebase-config-helpers.js';
+import { formatFirestoreErrorMessage, formatAuthErrorMessage } from '../../auth/firebase-config-helpers.js';
 import {
   formatBytesCompact,
   formatSyncTimestampIt,
   loadUserSyncState,
   parseSyncTimestampMs
 } from './sync-helpers.js';
-import { openModalOverlay } from '../ui-components/modal.js';
-import { closeAllFloatingMenus } from '../ui-components/floating-menu.js';
-import { syncUserMenuCloudStatus } from '../ui-components/user-menu.js';
+import { openModalOverlay } from '../../ui-components/modal.js';
+import { closeAllFloatingMenus } from '../../ui-components/floating-menu.js';
+import { syncUserMenuCloudStatus } from '../../ui-components/user-menu.js';
 
 let _activeState = null;
 let _notebookHandlers = {

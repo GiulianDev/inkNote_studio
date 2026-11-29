@@ -49,7 +49,7 @@ import { finalizePendingShape } from '../tools/shapes/shapes.js';
 import { commitActiveTextBox, editTextBoxById, updateTextSelectionMenuPosition } from '../tools/text.js';
 import { getCurrentNotebook } from '../../shared/persistence/session.js';
 import { forceSave } from '../../shared/persistence/autosave.js';
-import { exportCurrentNotebookFlow } from '../../shared/backup/fileManager.js';
+import { exportCurrentNotebookFlow } from '../../shared/persistence/backup/fileManager.js';
 import { openSharingModal, handleGoogleAuthError } from '../../shared/sharing/sharing-ui.js';
 
 async function _flushCurrentNotebookForAction() {

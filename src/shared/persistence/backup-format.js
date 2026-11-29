@@ -1,12 +1,12 @@
 /**
- * @module features/backup/backup-format
+ * @module shared/persistence/backup-format
  *
  * Container `.inknote` — formato multi-notebook.
  * Supporta lettura v1 (solo pageIndex) e lettura/scrittura v2 (pageOrder con pageId).
  */
 
 import { generatePageId } from '../core/helpers.js';
-import { compressPage, decompressPageBundle } from '../persistence/serialization-cloud.js';
+import { compressPage, decompressPageBundle } from './serialization-cloud.js';
 
 export const MAGIC = 0x494E4B4E; // "INKN"
 export const FOLDER_TRAILER_MAGIC = 0x464C4452; // "FLDR"

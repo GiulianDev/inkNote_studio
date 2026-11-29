@@ -1,23 +1,23 @@
 /**
- * @module features/backup/backup-import
+ * @module shared/persistence/backup/backup-import
  *
  * Import di backup `.inknote` con match per ID.
  */
 
-import { deserializeBackup, peekBackup } from './backup-format.js';
+import { deserializeBackup, peekBackup } from '../backup-format.js';
 import {
   loadAllNotebooksFromDB,
   saveNotebookToDB,
   loadAllFoldersFromDB,
   saveFolderToDB
-} from '../persistence/db.js';
-import { resolveCollisionSafeId } from '../persistence/db-scope-helpers.js';
-import { escapeHtml } from '../core/helpers.js';
-import { showToast } from '../ui-components/toast.js';
-import { openModalOverlay } from '../ui-components/modal.js';
-import { getCurrentNotebook, waitForPendingSaves } from '../persistence/session.js';
-import { cancelPendingSave } from '../persistence/autosave.js';
-import { broadcastTabEvent } from '../core/tab-sync.js';
+} from '../db.js';
+import { resolveCollisionSafeId } from '../db-scope-helpers.js';
+import { escapeHtml } from '../../core/helpers.js';
+import { showToast } from '../../ui-components/toast.js';
+import { openModalOverlay } from '../../ui-components/modal.js';
+import { getCurrentNotebook, waitForPendingSaves } from '../session.js';
+import { cancelPendingSave } from '../autosave.js';
+import { broadcastTabEvent } from '../../core/tab-sync.js';
 
 let _backupNotebookHandlers = {
   closeNotebookIfOpen: null

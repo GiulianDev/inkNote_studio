@@ -88,3 +88,40 @@ export function resolveCollisionSafeId(preferredId, usedIdsSet, prefix = 'id_') 
   } while (usedIdsSet && usedIdsSet.has(generated));
   return generated;
 }
+
+export const GUEST_CLAIM_DISMISS_KEY_PREFIX = 'inknote_guest_claim_dismissed_v1_';
+
+function _getScopeStorage(explicitStorage) {
+  if (explicitStorage) return explicitStorage;
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getDismissedGuestClaimSignature(uid, storage = null) {
+  const normalizedUid = normalizeOwnerUid(uid);
+  const ls = _getScopeStorage(storage);
+  if (!ls || !normalizedUid) return '';
+  try {
+    return ls.getItem(`${GUEST_CLAIM_DISMISS_KEY_PREFIX}${normalizedUid}`) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setDismissedGuestClaimSignature(uid, signature, storage = null) {
+  const normalizedUid = normalizeOwnerUid(uid);
+  const ls = _getScopeStorage(storage);
+  if (!ls || !normalizedUid) return;
+  try {
+    if (signature) {
+      ls.setItem(`${GUEST_CLAIM_DISMISS_KEY_PREFIX}${normalizedUid}`, String(signature));
+    } else {
+      ls.removeItem(`${GUEST_CLAIM_DISMISS_KEY_PREFIX}${normalizedUid}`);
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}

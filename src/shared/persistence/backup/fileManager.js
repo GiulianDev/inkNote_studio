@@ -1,5 +1,5 @@
 /**
- * @module shared/backup/fileManager
+ * @module shared/persistence/backup/fileManager
  *
  * Gestione centralizzata di importazione ed esportazione backup `.inknote`:
  * - Esportazione quaderni e raccolte in formato `.inknote`
@@ -7,13 +7,13 @@
  * - Binding dell'input file backup
  */
 
-import { loadNotebookWithPages, loadAllFoldersFromDB } from '../persistence/db.js';
-import { serializeBackup } from './backup-format.js';
+import { loadNotebookWithPages, loadAllFoldersFromDB } from '../db.js';
+import { serializeBackup } from '../backup-format.js';
 import { importNotebooks } from './backup-import.js';
-import { showProgressDialog } from '../ui-components/progress-dialog.js';
-import { buildFolderAncestorPath, collectFoldersForExport } from '../core/folder-tree.js';
-import { triggerFileDownload } from '../core/helpers.js';
-import { showToast } from '../ui-components/toast.js';
+import { showProgressDialog } from '../../ui-components/progress-dialog.js';
+import { buildFolderAncestorPath, collectFoldersForExport } from '../../core/folder-tree.js';
+import { triggerFileDownload } from '../../core/helpers.js';
+import { showToast } from '../../ui-components/toast.js';
 import {
   BACKUP_FILE_EXTENSION,
   formatFileBytes,

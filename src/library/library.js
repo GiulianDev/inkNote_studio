@@ -26,7 +26,7 @@ import {
   formatSubtreeContentsLabel
 } from './library-selection-actions.js';
 import { createLibraryDndController } from './library-dnd.js';
-import { bindLibraryAuth, closeAllAuthDropdowns } from '../shared/auth/library-auth.js';
+import { bindLibraryAuth, closeAllAuthDropdowns } from './library-auth.js';
 import {
   getFolderPath,
   formatFolderPathLabel,
@@ -58,7 +58,7 @@ import {
   triggerPWAInstall
 } from '../shared/pwa/pwa.js';
 import { openReleaseModal, setReleaseNotebookCountProvider } from '../shared/release/release-modal.js';
-import { bindBackupFileInput } from '../shared/backup/fileManager.js';
+import { bindBackupFileInput } from '../shared/persistence/backup/fileManager.js';
 
 let _selectionMode = false;
 let _isDuplicating = false;

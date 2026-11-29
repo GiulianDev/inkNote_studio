@@ -1,5 +1,5 @@
 /**
- * @module shared/backup/backup-helpers
+ * @module shared/persistence/backup/backup-helpers
  *
  * Helper puri per backup `.inknote` (dimensioni, nomi file, validazione input).
  */

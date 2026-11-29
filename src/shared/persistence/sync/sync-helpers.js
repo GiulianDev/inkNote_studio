@@ -1,15 +1,16 @@
 /**
- * @module shared/sync/sync-helpers
+ * @module shared/persistence/sync/sync-helpers
  *
  * Logica pura di sanitizzazione, riconciliazione bidirezionale con tombstone,
  * firme metadati e tracciamento consumi/stato locale per la sincronizzazione cloud manuale.
  */
 
+import { on } from '../../core/events.js';
+
 export const SYNC_TOMBSTONES_KEY = 'inknote_sync_tombstones_v1';
 export const SYNC_TOMBSTONES_KEY_PREFIX = 'inknote_sync_tombstones_v1_';
 export const SYNC_STATE_KEY_PREFIX = 'inknote_sync_state_v1_';
 export const SYNC_USAGE_KEY_PREFIX = 'inknote_sync_usage_v1_';
-export const GUEST_CLAIM_DISMISS_KEY_PREFIX = 'inknote_guest_claim_dismissed_v1_';
 
 export const SYNC_VALID_PATTERNS = ['ruled', 'grid', 'dots', 'blank'];
 export const SYNC_VALID_TOOLS = ['pen', 'pencil', 'marker', 'highlighter', 'eraser', 'lasso', 'text'];
@@ -661,28 +662,34 @@ export function clearLocalDeletion(kind, id, uid = '', storage = null) {
   }
 }
 
-export function getDismissedGuestClaimSignature(uid, storage = null) {
-  const ls = _getStorage(storage);
-  if (!ls || !isValidCloudId(uid)) return '';
-  try {
-    return ls.getItem(`${GUEST_CLAIM_DISMISS_KEY_PREFIX}${uid}`) || '';
-  } catch {
-    return '';
+export function handleDbItemSavedEvent(detail, storage = null) {
+  if (!detail?.ownerUid || !detail?.kind || !detail?.id) return;
+  clearLocalDeletion(detail.kind, detail.id, detail.ownerUid, storage);
+}
+
+export function handleDbItemsDeletedEvent(detail, storage = null) {
+  const ownerUid = detail?.ownerUid;
+  if (!ownerUid) return;
+  const deletedAtMs = Number.isFinite(detail?.deletedAtMs) ? detail.deletedAtMs : Date.now();
+  const folderIds = Array.isArray(detail?.folderIds) ? detail.folderIds : [];
+  const notebookIds = Array.isArray(detail?.notebookIds) ? detail.notebookIds : [];
+  for (const fid of folderIds) {
+    if (detail.fromCloudSync) clearLocalDeletion('folders', fid, ownerUid, storage);
+    else recordLocalDeletion('folders', fid, deletedAtMs, ownerUid, storage);
+  }
+  for (const nbId of notebookIds) {
+    if (detail.fromCloudSync) clearLocalDeletion('notebooks', nbId, ownerUid, storage);
+    else recordLocalDeletion('notebooks', nbId, deletedAtMs, ownerUid, storage);
   }
 }
 
-export function setDismissedGuestClaimSignature(uid, signature, storage = null) {
-  const ls = _getStorage(storage);
-  if (!ls || !isValidCloudId(uid)) return;
-  try {
-    if (signature) {
-      ls.setItem(`${GUEST_CLAIM_DISMISS_KEY_PREFIX}${uid}`, String(signature));
-    } else {
-      ls.removeItem(`${GUEST_CLAIM_DISMISS_KEY_PREFIX}${uid}`);
-    }
-  } catch {
-    // ignore storage quota errors
-  }
+let _tombstoneListenersBound = false;
+
+export function bindSyncDbTombstoneListeners() {
+  if (_tombstoneListenersBound) return;
+  _tombstoneListenersBound = true;
+  on('db:item-saved', (detail) => handleDbItemSavedEvent(detail));
+  on('db:items-deleted', (detail) => handleDbItemsDeletedEvent(detail));
 }
 
 export function loadUserSyncState(uid, storage = null) {

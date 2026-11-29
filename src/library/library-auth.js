@@ -2,37 +2,31 @@
 // LIBRERIA — AUTENTICAZIONE GOOGLE & UI PROFILO + ISOLAMENTO ACCOUNT
 // ============================================================
 
-import { escapeHtml } from '../core/helpers.js';
-import { emit } from '../core/events.js';
-import { showToast } from '../ui-components/toast.js';
-import { showConfirmDialog } from '../ui-components/confirm-dialog.js';
-import { authState } from '../core/state.js';
-import { signInWithGoogle, signOutGoogle, onAuthChange } from './firebase.js';
+import { escapeHtml } from '../shared/core/helpers.js';
+import { emit } from '../shared/core/events.js';
+import { showToast } from '../shared/ui-components/toast.js';
+import { showConfirmDialog } from '../shared/ui-components/confirm-dialog.js';
+import { authState } from '../shared/core/state.js';
+import { signInWithGoogle, signOutGoogle, onAuthChange } from '../shared/auth/firebase.js';
 import {
   setActiveLibraryOwnerUid,
   getGuestLibrarySummary,
   assignGuestLibraryItemsToOwner
-} from '../persistence/db.js';
-import { normalizeOwnerUid, shouldPromptGuestClaim } from '../persistence/db-scope-helpers.js';
+} from '../shared/persistence/db.js';
 import {
+  normalizeOwnerUid,
+  shouldPromptGuestClaim,
   getDismissedGuestClaimSignature,
   setDismissedGuestClaimSignature
-} from '../sync/sync-helpers.js';
-import { showProgressDialog } from '../ui-components/progress-dialog.js';
-import { broadcastTabEvent } from '../core/tab-sync.js';
-import {
-  initSharingSession,
-  openSharingModal,
-  copyMyInviteLink,
-  handleGoogleAuthError
-} from '../sharing/sharing-ui.js';
+} from '../shared/persistence/db-scope-helpers.js';
+import { showProgressDialog } from '../shared/ui-components/progress-dialog.js';
+import { broadcastTabEvent } from '../shared/core/tab-sync.js';
 import {
   initUserMenu,
   toggleUserMenuForTrigger,
   closeUserMenu,
   syncUserMenuUser
-} from '../ui-components/user-menu.js';
-import { openCloudSyncModal, refreshUserMenuSyncBadge } from '../sync/sync-ui.js';
+} from '../shared/ui-components/user-menu.js';
 
 const AVATAR_PALETTE = [
   '#6366f1', '#8b5cf6', '#ec4899', '#ef4444', '#f59e0b',
@@ -62,20 +56,38 @@ let _lifecycleHandlers = {
   onBeforeAccountSwitch: null,
   onAccountChanged: null,
   onSetLoading: null,
-  onResetLibrary: null
+  onResetLibrary: null,
+  onInitSharingSession: null,
+  onOpenSharing: null,
+  onCopyInvite: null,
+  onHandleAuthError: null,
+  onOpenSync: null,
+  onRefreshSyncBadge: null
 };
 
 export function registerAuthLifecycleHandlers({
   onBeforeAccountSwitch,
   onAccountChanged,
   onSetLoading,
-  onResetLibrary
+  onResetLibrary,
+  onInitSharingSession,
+  onOpenSharing,
+  onCopyInvite,
+  onHandleAuthError,
+  onOpenSync,
+  onRefreshSyncBadge
 } = {}) {
   _lifecycleHandlers = {
     onBeforeAccountSwitch: typeof onBeforeAccountSwitch === 'function' ? onBeforeAccountSwitch : null,
     onAccountChanged: typeof onAccountChanged === 'function' ? onAccountChanged : null,
     onSetLoading: typeof onSetLoading === 'function' ? onSetLoading : null,
-    onResetLibrary: typeof onResetLibrary === 'function' ? onResetLibrary : null
+    onResetLibrary: typeof onResetLibrary === 'function' ? onResetLibrary : null,
+    onInitSharingSession: typeof onInitSharingSession === 'function' ? onInitSharingSession : null,
+    onOpenSharing: typeof onOpenSharing === 'function' ? onOpenSharing : null,
+    onCopyInvite: typeof onCopyInvite === 'function' ? onCopyInvite : null,
+    onHandleAuthError: typeof onHandleAuthError === 'function' ? onHandleAuthError : null,
+    onOpenSync: typeof onOpenSync === 'function' ? onOpenSync : null,
+    onRefreshSyncBadge: typeof onRefreshSyncBadge === 'function' ? onRefreshSyncBadge : null
   };
 }
 
@@ -144,7 +156,7 @@ function _updateAuthUI() {
   _syncTriggerButtonDOM('editorAuthBtn', 'editorAuthBtnContent');
   const avatarHtml = authState.user ? _renderAvatarHtml(authState.user, 40) : '';
   syncUserMenuUser(authState.user, avatarHtml);
-  refreshUserMenuSyncBadge(authState.user);
+  _lifecycleHandlers.onRefreshSyncBadge?.(authState.user);
   emit('auth:changed', { user: authState.user });
 }
 
@@ -248,7 +260,7 @@ async function _processAuthTransition(accountUser) {
   authState.loading = false;
   _updateAuthUI();
 
-  void initSharingSession(accountUser);
+  void _lifecycleHandlers.onInitSharingSession?.(accountUser);
 
   try {
     await _lifecycleHandlers.onAccountChanged?.({
@@ -300,7 +312,12 @@ async function _handleAuthClick(triggerId) {
       showToast(`Benvenuto, ${user.displayName || user.email}!`, '👋');
     }
   } catch (err) {
-    await handleGoogleAuthError(err);
+    if (_lifecycleHandlers.onHandleAuthError) {
+      await _lifecycleHandlers.onHandleAuthError(err);
+    } else {
+      console.error('[auth] signInWithGoogle failed:', err);
+      showToast('Accesso Google non riuscito', '❌');
+    }
   } finally {
     _authBusy = false;
     _updateAuthUI();
@@ -346,9 +363,9 @@ export function bindLibraryAuth() {
   });
 
   initUserMenu({
-    onOpenSync: () => { void openCloudSyncModal(); },
-    onOpenSharing: () => openSharingModal({ initialTab: 'inbox' }),
-    onCopyInvite: () => { void copyMyInviteLink(); },
+    onOpenSync: () => { void _lifecycleHandlers.onOpenSync?.(); },
+    onOpenSharing: () => _lifecycleHandlers.onOpenSharing?.({ initialTab: 'inbox' }),
+    onCopyInvite: () => { void _lifecycleHandlers.onCopyInvite?.(); },
     onLogout: _handleLogout
   });
 

@@ -9,7 +9,9 @@ import {
   summarizeGuestLibraryRecords,
   computeGuestClaimSignature,
   shouldPromptGuestClaim,
-  resolveCollisionSafeId
+  resolveCollisionSafeId,
+  getDismissedGuestClaimSignature,
+  setDismissedGuestClaimSignature
 } from './db-scope-helpers.js';
 
 test('normalizeOwnerUid, getRecordOwnerUid, belongsToOwner and filterRecordsByOwner isolate owners cleanly', () => {
@@ -165,4 +167,21 @@ test('resolveCollisionSafeId avoids overwriting IDs owned by another user', () =
   const remapped = resolveCollisionSafeId('nb_shared', used, 'nb_');
   assert.notEqual(remapped, 'nb_shared');
   assert.ok(remapped.startsWith('nb_'));
+});
+
+test('getDismissedGuestClaimSignature and setDismissedGuestClaimSignature persist per uid', () => {
+  const map = new Map();
+  const storage = {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k)
+  };
+
+  assert.equal(getDismissedGuestClaimSignature('uid_a', storage), '');
+  setDismissedGuestClaimSignature('uid_a', 'nb:nb_1|fld:', storage);
+  assert.equal(getDismissedGuestClaimSignature('uid_a', storage), 'nb:nb_1|fld:');
+  assert.equal(getDismissedGuestClaimSignature('uid_b', storage), '');
+
+  setDismissedGuestClaimSignature('uid_a', '', storage);
+  assert.equal(getDismissedGuestClaimSignature('uid_a', storage), '');
 });

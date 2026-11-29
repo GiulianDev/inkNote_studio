@@ -1,6 +1,11 @@
 # InkNote Studio — Changelog
 
 ## v0.2.16 — 2026-11-29
+- **Unificazione `shared/persistence/` (`backup/` & `sync/`) e disaccoppiamento completo di `src/shared/`**:
+  - Spostato `backup-format.js` al livello base di `shared/persistence/` (condiviso tra `persistence/backup/` e `sharing/`), raccolti i moduli `.inknote` in `shared/persistence/backup/` e il motore/UI di sincronizzazione cloud in `shared/persistence/sync/`.
+  - Disaccoppiati `db.js` e `autosave.js` rispettivamente da `sync-helpers.js` (tombstone gestite tramite eventi `db:item-saved` / `db:items-deleted`) e da `ui-components/toast.js` (notifiche UI tramite evento `autosave:status`).
+  - Estratti `shared/auth/user-profile.js` e `user-profile-helpers.js` (`ensureUserProfile`, `getMyProfile`, `updateUserHandle`) rimuovendo la dipendenza di `sync-cloud.js` da `sharing/`, e spostati i helper guest-claim in `db-scope-helpers.js`.
+  - Spostata `library-auth.js` in `src/library/library-auth.js` con injection degli handler UI sync/sharing da `main.js`, rendendo `shared/auth/` e `shared/persistence/` del tutto unidirezionali.
 - **Riorganizzazione completa per blocchi funzionali (`shared/services/` sciolta, `notebook/render/canvas-helpers.js`, `notebook/tools/`, `src/assets/`)**:
   - Sciolta `src/shared/services/` distribuendo `db.js` e `db-scope-helpers.js` in `shared/persistence/`, `sync-cloud.js` in `shared/sync/`, `sharing-cloud.js` in `shared/sharing/` e `firebase.js` in `shared/auth/`.
   - Estratti gli helper generici di configurazione Firebase/OAuth e formattazione errori Auth/Firestore in `shared/auth/firebase-config-helpers.js` (con suite `firebase-config-helpers.test.js`) riducendo l'accoppiamento verso `sharing-helpers.js`.

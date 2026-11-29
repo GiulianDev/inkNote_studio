@@ -20,9 +20,8 @@ import {
   getActiveFirebaseProjectId,
   getActiveFirebaseDatabaseId
 } from '../auth/firebase.js';
+import { ensureUserProfile, updateUserHandle } from '../auth/user-profile.js';
 import {
-  ensureUserProfile,
-  updateUserHandle,
   findUserByEmailOrHandle,
   findFriendsFromGoogleContacts,
   addFriend,

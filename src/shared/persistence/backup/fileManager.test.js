@@ -10,7 +10,7 @@ import {
 import {
   sanitizeDownloadFilename,
   triggerFileDownload
-} from '../core/helpers.js';
+} from '../../core/helpers.js';
 
 describe('backup fileManager & download helpers', () => {
   it('formats byte sizes across units and handles invalid inputs safely', () => {

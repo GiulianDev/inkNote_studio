@@ -18,7 +18,7 @@ import {
 } from '../shared/persistence/db.js';
 import { waitForPendingSaves } from '../shared/persistence/session.js';
 import { broadcastTabEvent } from '../shared/core/tab-sync.js';
-import { exportBackupWithProgress } from '../shared/backup/fileManager.js';
+import { exportBackupWithProgress } from '../shared/persistence/backup/fileManager.js';
 import { showProgressDialog } from '../shared/ui-components/progress-dialog.js';
 import { openSharingModal } from '../shared/sharing/sharing-ui.js';
 import {

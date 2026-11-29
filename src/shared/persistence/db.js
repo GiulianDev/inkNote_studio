@@ -4,7 +4,7 @@
 // ============================================================
 
 import { generatePageId } from '../core/helpers.js';
-import { recordLocalDeletion, clearLocalDeletion } from '../sync/sync-helpers.js';
+import { emit } from '../core/events.js';
 import {
   normalizeOwnerUid,
   getRecordOwnerUid,
@@ -532,7 +532,11 @@ export function saveNotebookToDB(notebook, dirtyPageIds = [], opts = {}) {
 
     tx.oncomplete = () => {
       if (savedOwnerUid) {
-        clearLocalDeletion('notebooks', notebook.id, savedOwnerUid);
+        emit('db:item-saved', {
+          kind: 'notebooks',
+          id: notebook.id,
+          ownerUid: savedOwnerUid
+        });
       }
       resolve();
     };
@@ -729,11 +733,13 @@ export function deleteNotebookFromDB(id, opts = {}) {
 
     tx.oncomplete = () => {
       if (didDelete && deletedOwnerUid) {
-        if (opts?.fromCloudSync) {
-          clearLocalDeletion('notebooks', id, deletedOwnerUid);
-        } else {
-          recordLocalDeletion('notebooks', id, Date.now(), deletedOwnerUid);
-        }
+        emit('db:items-deleted', {
+          ownerUid: deletedOwnerUid,
+          fromCloudSync: !!opts?.fromCloudSync,
+          deletedAtMs: Date.now(),
+          folderIds: [],
+          notebookIds: [id]
+        });
       }
       resolve();
     };
@@ -828,7 +834,11 @@ export function saveFolderToDB(folder, opts = {}) {
     };
     tx.oncomplete = () => {
       if (savedRecord?.ownerUid) {
-        clearLocalDeletion('folders', savedRecord.id, savedRecord.ownerUid);
+        emit('db:item-saved', {
+          kind: 'folders',
+          id: savedRecord.id,
+          ownerUid: savedRecord.ownerUid
+        });
       }
       resolve(savedRecord);
     };
@@ -972,16 +982,14 @@ export function deleteLibraryItemsFromDB({
     allNbsReq.onsuccess = () => { allNbs = allNbsReq.result || []; tryApply(); };
 
     tx.oncomplete = () => {
-      if (targetOwnerUid) {
-        const nowMs = Date.now();
-        for (const fid of deletedFolderIds) {
-          if (fromCloudSync) clearLocalDeletion('folders', fid, targetOwnerUid);
-          else recordLocalDeletion('folders', fid, nowMs, targetOwnerUid);
-        }
-        for (const nbId of deletedNotebookIds) {
-          if (fromCloudSync) clearLocalDeletion('notebooks', nbId, targetOwnerUid);
-          else recordLocalDeletion('notebooks', nbId, nowMs, targetOwnerUid);
-        }
+      if (targetOwnerUid && (deletedFolderIds.length > 0 || deletedNotebookIds.length > 0)) {
+        emit('db:items-deleted', {
+          ownerUid: targetOwnerUid,
+          fromCloudSync: !!fromCloudSync,
+          deletedAtMs: Date.now(),
+          folderIds: deletedFolderIds,
+          notebookIds: deletedNotebookIds
+        });
       }
       resolve({ deletedFolderIds, deletedNotebookIds });
     };

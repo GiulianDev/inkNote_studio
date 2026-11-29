@@ -21,7 +21,9 @@ import {
   recordDailySyncUsage,
   formatBytesCompact,
   withCrossTabSyncLock,
-  summarizeCloudInventory
+  summarizeCloudInventory,
+  handleDbItemSavedEvent,
+  handleDbItemsDeletedEvent
 } from './sync-helpers.js';
 
 function createMemoryStorage() {
@@ -295,7 +297,7 @@ test('withCrossTabSyncLock returns callback result cleanly and rejects when anot
 
   // Regression guard: ensure sync-cloud.js does not invoke withCrossTabSyncLock(...)()
   const syncCloudSrc = fs.readFileSync(
-    path.resolve(process.cwd(), 'src/shared/sync/sync-cloud.js'),
+    path.resolve(process.cwd(), 'src/shared/persistence/sync/sync-cloud.js'),
     'utf8'
   );
   assert.equal(/withCrossTabSyncLock\([\s\S]*?\)\s*\(\s*\)/.test(syncCloudSrc), false);
@@ -324,4 +326,33 @@ test('summarizeCloudInventory counts active vs deleted cloud items and tracks la
   const emptySummary = summarizeCloudInventory([], [{ id: 'n3', deleted: true }]);
   assert.equal(emptySummary.hasCloudData, false);
   assert.equal(emptySummary.activeNotebooksCount, 0);
+});
+
+test('DB mutation events record and clear sync tombstones without direct DB coupling', () => {
+  const storage = createMemoryStorage();
+  handleDbItemsDeletedEvent({
+    ownerUid: 'uid_1',
+    fromCloudSync: false,
+    deletedAtMs: 1700000020000,
+    folderIds: ['fl_9'],
+    notebookIds: ['nb_9']
+  }, storage);
+
+  let tombs = loadLocalTombstones('uid_1', storage);
+  assert.equal(tombs.folders.fl_9, 1700000020000);
+  assert.equal(tombs.notebooks.nb_9, 1700000020000);
+
+  handleDbItemSavedEvent({ kind: 'notebooks', id: 'nb_9', ownerUid: 'uid_1' }, storage);
+  tombs = loadLocalTombstones('uid_1', storage);
+  assert.equal('nb_9' in tombs.notebooks, false);
+  assert.equal(tombs.folders.fl_9, 1700000020000);
+
+  handleDbItemsDeletedEvent({
+    ownerUid: 'uid_1',
+    fromCloudSync: true,
+    folderIds: ['fl_9'],
+    notebookIds: []
+  }, storage);
+  tombs = loadLocalTombstones('uid_1', storage);
+  assert.equal('fl_9' in tombs.folders, false);
 });

@@ -79,18 +79,29 @@ import {
 } from './library/library.js';
 import { scheduleSave } from './shared/persistence/autosave.js';
 import { registerSessionAdapters, getCurrentNotebook } from './shared/persistence/session.js';
-import { registerSyncNotebookHandlers } from './shared/sync/sync-ui.js';
-import { registerBackupNotebookHandlers } from './shared/backup/backup-import.js';
+import { bindSyncDbTombstoneListeners } from './shared/persistence/sync/sync-helpers.js';
+import {
+  registerSyncNotebookHandlers,
+  openCloudSyncModal,
+  refreshUserMenuSyncBadge
+} from './shared/persistence/sync/sync-ui.js';
+import { registerBackupNotebookHandlers } from './shared/persistence/backup/backup-import.js';
+import {
+  initSharingSession,
+  openSharingModal,
+  copyMyInviteLink,
+  handleGoogleAuthError
+} from './shared/sharing/sharing-ui.js';
 import {
   closeAllAuthDropdowns,
   registerAuthLifecycleHandlers,
   waitForInitialAuthTransition
-} from './shared/auth/library-auth.js';
+} from './library/library-auth.js';
 import { isUserMenuOpen } from './shared/ui-components/user-menu.js';
 import { terminateWorker } from './shared/persistence/serialization-cloud.js';
 import { handleRedirectResult, waitForInitialAuth } from './shared/auth/firebase.js';
 import { on } from './shared/core/events.js';
-import { showToast } from './shared/ui-components/toast.js';
+import { showToast, showStatusBadge } from './shared/ui-components/toast.js';
 import { initBackNavigation } from './shared/core/back-navigation.js';
 import { setupSystemMenuSuppression } from './shared/core/system-menu-guard.js';
 import { closeTopModal } from './shared/ui-components/modal.js';
@@ -132,6 +143,15 @@ window.addEventListener('load', async () => {
   });
   window.addEventListener('inknote:db-version-change', () => {
     showToast('App aggiornata in un’altra scheda. Ricarica questa pagina.', '⚠️', 7000);
+  });
+
+  bindSyncDbTombstoneListeners();
+  on('autosave:status', (detail) => {
+    if (!detail) return;
+    if (detail.label) showStatusBadge(detail.label);
+    if (detail.shouldNotifyQuota) {
+      showToast('Spazio di archiviazione esaurito. Esporta un backup o libera spazio.', '⚠️', 6000);
+    }
   });
 
   try {
@@ -177,7 +197,13 @@ window.addEventListener('load', async () => {
     onSetLoading: setLibraryLoading,
     onAccountChanged: async () => {
       await renderLibraryView();
-    }
+    },
+    onInitSharingSession: initSharingSession,
+    onOpenSharing: openSharingModal,
+    onCopyInvite: copyMyInviteLink,
+    onHandleAuthError: handleGoogleAuthError,
+    onOpenSync: openCloudSyncModal,
+    onRefreshSyncBadge: refreshUserMenuSyncBadge
   });
   on('help:open', (detail) => openHelpModal(detail || { tab: 'guide' }));
 
