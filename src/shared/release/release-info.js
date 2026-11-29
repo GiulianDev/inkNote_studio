@@ -2,24 +2,35 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.2.13",
-  "builtAt": "2026-11-29T14:59:35.175Z",
+  "version": "0.2.14",
+  "builtAt": "2026-11-29T15:17:58.676Z",
   "date": "2026-11-29",
   "currentNotes": [
-    "**Manutenibilità, Lint & Modularizzazione (`package.json`, `log.md`, `release-info.js`, `style.css`, `render.js`, `toolbar.js`, `lazo.js`, `library.js`, `sharing-ui.js`)**:",
-    "Aggiunto lo script `\"lint\": \"eslint src scripts\"` in `package.json` per abilitare `npm run lint` con `eslint.config.js`.",
-    "Riallineato l'ordine cronologico di `log.md` (spostando la voce `v0.2.11` tra `v0.2.12` e `v0.2.9`) e rigenerato `release-info.js` con corrispondenza esatta `hasExactChangelog: true`.",
-    "Modularizzati i file più estesi separando stili (`ui-overlays.css`, `library.css`, `selection-text.css`), motore matita e rendering caselle di testo (`pencil-grain.js`, `text-box-render.js`, `canvas-overlay.js`), popover colore (`color-popover.js`), drag lazo (`lasso-drag.js`), azioni/modale libreria (`library-selection-actions.js`, `library-new-modal.js`) e renderer modale condivisione (`sharing-modal-renderers.js`).",
-    "**Fix Priorità Alta — Titolo quaderno Firestore-safe, race `openNotebook(id)` & ownership P2P (`editor.js`, `open-guard.js`, `notebook-title.js`, `ui-bindings.js`, `toolbar.html`, `main.js`, `sharing-cloud.js`, `db-scope-helpers.js`, `db.js`)**:",
-    "Normalizzato il titolo in `updateCurrentNotebookTitle()` (con helper puro `normalizeNotebookTitle()`, `maxlength=\"160\"` su `#docTitle`, commit/ripristino su `change`, `blur` e uscita editor) per impedire salvataggi con stringa vuota rifiutati dalle regole Firestore.",
-    "Estratta la macchina a stati `createOpenGuard()` (`open-guard.js`) per tracciare l'ID in apertura e invalidare `_openToken` su `closeNotebookIfOpen(id)` anche prima che `loadNotebookWithPages(id)` completi, con flush dell'eventuale quaderno precedente aperto prima dello switch.",
-    "Blindato `resolveStampedOwnerUid()` ignorando eventuali `ownerUid` su payload importati (`incomingRecord.ownerUid`) e forzato `ownerUid: user.uid` in `importIncomingTransfer()` su lettura e salvataggio DB.",
-    "**Default e selezione automatica titolo \"Nuovo Quaderno\" (`library-page.html`, `library.js`)**: ripristinato sempre il titolo predefinito `\"Nuovo Quaderno\"` all'apertura della modale `#newNotebookModal` (evitando di riproporre il nome dell'ultimo quaderno creato) con focus e selezione automatica del testo pronto per la sostituzione immediata.",
-    "**Azioni quaderni allineate alle raccolte (Rinomina, Colore, Sposta & layout cover) (`library-cards.js`, `library-modals.js`, `library.js`, `library-helpers.js`, `style.css`)**: uniformati i comandi sui quaderni (sia in vista griglia sia in vista lista) posizionando la maniglia di trascinamento all'estrema sinistra seguita da **Preferiti** e spostando a destra il gruppo **Modifica**, **Sposta** ed **Elimina** come sulle raccolte; aggiunta la modale `openNotebookEditorModal` per rinominare il quaderno e cambiarne il colore di copertina e collegato il tasto **Sposta** singolo a `openMoveItemsModal`."
+    "**Configurazione ESLint (`eslint.config.js`)**: aggiunte regole flat ESLint per i moduli JavaScript in `src/` e `scripts/` (`no-undef`, `no-duplicate-imports`, `no-dupe-keys`, `no-unreachable`, `no-unused-vars`, `no-var`, `prefer-const`, `eqeqeq`) con separazione dei globali Browser, Node (`scripts/`, `*.test.js`) e fallback `Buffer` per `sharing-helpers.js`, mantenendo `@firebase/eslint-plugin-security-rules`."
   ],
-  "notesSourceVersion": "0.2.13",
+  "notesSourceVersion": "0.2.14",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.2.15",
+      "date": "2026-11-29",
+      "items": [
+        "**Fix errori ESLint (`render.js`, `pencil-grain.js`, `toolbar.js`, `color-popover.js`, `lazo.js`, `main.js`, `*.test.js`)**:",
+        "Esportato `renderPencilIncrementalSegment()` in `pencil-grain.js` e collegato in `render.js` risolvendo i 4 `ReferenceError` nel path incrementale della matita.",
+        "Aggiunto supporto al controllo colore in `clearPendingRecent(matchingColor)` (`color-popover.js`) e sostituito l'accesso alle variabili rimosse in `toolbar.js`.",
+        "Ripristinato l'import mancante `sliderToBaseSize` in `lazo.js` (`_getSelectionDirtyRect`) e rimossi gli import duplicati in `main.js`, `sharing-helpers.test.js` e `sync-helpers.test.js`.",
+        "**Scorporo `sharing-ui.js` (`sharing-modal-renderers.js`, `sharing-notifications.js`, `sharing-modal-renderers.test.js`)**:",
+        "Estratti i renderer HTML puri della modale condivisione in `sharing-modal-renderers.js` (con suite di unit test dedicati).",
+        "Estratte notifiche browser, preferenza locale, sincronizzazione badge e copia link invito in `sharing-notifications.js`, lasciando in `sharing-ui.js` l'orchestrazione sessione/eventi."
+      ]
+    },
+    {
+      "version": "0.2.14",
+      "date": "2026-11-29",
+      "items": [
+        "**Configurazione ESLint (`eslint.config.js`)**: aggiunte regole flat ESLint per i moduli JavaScript in `src/` e `scripts/` (`no-undef`, `no-duplicate-imports`, `no-dupe-keys`, `no-unreachable`, `no-unused-vars`, `no-var`, `prefer-const`, `eqeqeq`) con separazione dei globali Browser, Node (`scripts/`, `*.test.js`) e fallback `Buffer` per `sharing-helpers.js`, mantenendo `@firebase/eslint-plugin-security-rules`."
+      ]
+    },
     {
       "version": "0.2.13",
       "date": "2026-11-29",
