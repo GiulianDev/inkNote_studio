@@ -1,5 +1,17 @@
 # InkNote Studio — Changelog
 
+## v0.2.15 — 2026-11-29
+- **Fix errori ESLint (`render.js`, `pencil-grain.js`, `toolbar.js`, `color-popover.js`, `lazo.js`, `main.js`, `*.test.js`)**:
+  - Esportato `renderPencilIncrementalSegment()` in `pencil-grain.js` e collegato in `render.js` risolvendo i 4 `ReferenceError` nel path incrementale della matita.
+  - Aggiunto supporto al controllo colore in `clearPendingRecent(matchingColor)` (`color-popover.js`) e sostituito l'accesso alle variabili rimosse in `toolbar.js`.
+  - Ripristinato l'import mancante `sliderToBaseSize` in `lazo.js` (`_getSelectionDirtyRect`) e rimossi gli import duplicati in `main.js`, `sharing-helpers.test.js` e `sync-helpers.test.js`.
+- **Scorporo `sharing-ui.js` (`sharing-modal-renderers.js`, `sharing-notifications.js`, `sharing-modal-renderers.test.js`)**:
+  - Estratti i renderer HTML puri della modale condivisione in `sharing-modal-renderers.js` (con suite di unit test dedicati).
+  - Estratte notifiche browser, preferenza locale, sincronizzazione badge e copia link invito in `sharing-notifications.js`, lasciando in `sharing-ui.js` l'orchestrazione sessione/eventi.
+
+## v0.2.14 — 2026-11-29
+- **Configurazione ESLint (`eslint.config.js`)**: aggiunte regole flat ESLint per i moduli JavaScript in `src/` e `scripts/` (`no-undef`, `no-duplicate-imports`, `no-dupe-keys`, `no-unreachable`, `no-unused-vars`, `no-var`, `prefer-const`, `eqeqeq`) con separazione dei globali Browser, Node (`scripts/`, `*.test.js`) e fallback `Buffer` per `sharing-helpers.js`, mantenendo `@firebase/eslint-plugin-security-rules`.
+
 ## v0.2.13 — 2026-11-29
 - **Manutenibilità, Lint & Modularizzazione (`package.json`, `log.md`, `release-info.js`, `style.css`, `render.js`, `toolbar.js`, `lazo.js`, `library.js`, `sharing-ui.js`)**:
   - Aggiunto lo script `"lint": "eslint src scripts"` in `package.json` per abilitare `npm run lint` con `eslint.config.js`.

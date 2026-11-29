@@ -209,10 +209,7 @@ export function mountToolbar() {
 
   on('ink:color-used', ({ color, tool }) => {
     if (!color) return;
-    if (_pendingRecentColor && colorsEqual(_pendingRecentColor, color)) {
-      _pendingRecentColor = null;
-      _pendingRecentTool = null;
-    }
+    _colorPopover.clearPendingRecent(color);
     saveRecentColor(color, tool);
   });
 

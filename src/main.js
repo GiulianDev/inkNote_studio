@@ -33,7 +33,7 @@ import './shared/components/ui-overlays.css';
 import { initDB } from './shared/services/db.js';
 import { initPlatform } from './shared/core/platform.js';
 import { initDeviceProfile } from './notebook/platform/profiles/index.js';
-import { initSettings, onSettingsChanged } from './shared/core/app-settings.js';
+import { initSettings, onSettingsChanged, getSettings, updateSettings } from './shared/core/app-settings.js';
 import {
   initToolbarSettings, onToolbarSettingsChanged,
   getToolbarSettingsForSave, getInitialNewNotebookToolbarSettings
@@ -89,7 +89,6 @@ import { isUserMenuOpen } from './shared/components/user-menu.js';
 import { terminateWorker } from './shared/backup/serialization-cloud.js';
 import { handleRedirectResult, waitForInitialAuth } from './shared/services/firebase.js';
 import { showToast, on } from './shared/core/utils.js';
-import { getSettings, updateSettings } from './shared/core/app-settings.js';
 import { initBackNavigation } from './shared/core/back-navigation.js';
 import { setupSystemMenuSuppression } from './shared/core/system-menu-guard.js';
 import { closeTopModal } from './shared/components/modal.js';

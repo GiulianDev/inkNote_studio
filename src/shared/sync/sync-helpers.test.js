@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -17,7 +19,9 @@ import {
   saveUserSyncState,
   loadDailySyncUsage,
   recordDailySyncUsage,
-  formatBytesCompact
+  formatBytesCompact,
+  withCrossTabSyncLock,
+  summarizeCloudInventory
 } from './sync-helpers.js';
 
 function createMemoryStorage() {
@@ -270,9 +274,6 @@ test('local tombstones, sync state, daily usage, sha256, and formatting work det
   );
 });
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { withCrossTabSyncLock, summarizeCloudInventory } from './sync-helpers.js';
 
 test('withCrossTabSyncLock returns callback result cleanly and rejects when another tab holds lock', async () => {
   const resNoLock = await withCrossTabSyncLock(async () => ({ uploadedNotebooks: 2 }), null);

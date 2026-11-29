@@ -272,6 +272,19 @@ function _buildPencilSpine(pts, widths, fromIdx, toIdx, smoothness) {
   return spine;
 }
 
+export function renderPencilIncrementalSegment(ctx, stroke, pts, batchWidths, firstSegEnd, n, smoothness, resolvedColor) {
+  const spine = _buildPencilSpine(pts, batchWidths, firstSegEnd, n - 1, smoothness);
+  if (spine.length === 0) return;
+
+  const pattern = _graphitePatternFor(ctx, resolvedColor);
+  ctx.globalCompositeOperation = 'source-over';
+  _traceSinglePassRibbon(ctx, spine);
+  ctx.fillStyle = pattern || resolvedColor;
+  ctx.globalAlpha = pattern ? 0.56 : 0.42;
+  ctx.fill();
+  _drawPencilFlakesFromSpine(ctx, spine, resolvedColor, 1.0, computeStrokeSeed(stroke), firstSegEnd * 4);
+}
+
 export function renderPencilGraphiteStroke(ctx, stroke, pts, widths, smoothness, resolvedColor, opacity) {
   const spine = _buildPencilSpine(pts, widths, 1, pts.length - 1, smoothness);
   if (spine.length === 0) return;

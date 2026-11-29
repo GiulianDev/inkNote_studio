@@ -24,7 +24,7 @@ import {
   getSelectionBBoxFromItems
 } from '../render/stroke-geometry.js';
 import { state, viewport } from '../../shared/core/state.js';
-import { showToast, PAGE_WIDTH, PAGE_HEIGHT } from '../../shared/core/utils.js';
+import { showToast, PAGE_WIDTH, PAGE_HEIGHT, sliderToBaseSize } from '../../shared/core/utils.js';
 import { createLassoDragController } from './lasso-drag.js';
 import {
   redrawPageCanvas, redrawSelectionOverlay, clearOverlay,

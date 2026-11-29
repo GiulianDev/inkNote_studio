@@ -49,6 +49,7 @@ import { clearOverlay, clearOverlayBBox } from './canvas-overlay.js';
 import {
   computeStrokeSeed as _strokeSeed,
   renderPencilDot as _renderPencilDot,
+  renderPencilIncrementalSegment as _renderPencilIncrementalSegment,
   renderPencilGraphiteStroke as _renderPencilGraphiteStroke,
   renderPencilPreviewStroke
 } from './pencil-grain.js';
@@ -1257,20 +1258,11 @@ export function drawIncrementalBatch(ctx, stroke, fromIdx, dpr = 1) {
     const batchWidths = new Array(n);
     for (let i = startIdx; i < n; i++) {
       const pt = pts[i];
-      batchWidths[i] = computeStrokeWidth('pencil', stroke.size, pt.pressure,
+      batchWidths[i] = computeStrokeWidth(stroke.tool, stroke.size, pt.pressure,
         getTiltNorm(pt), getSpeedNorm(pt), 1.0, baseSize, inkParams);
     }
-    const spine = _buildPencilSpine(pts, batchWidths, firstSegEnd, n - 1, smoothness);
-    if (spine.length > 0) {
-      const resolved = getEffectiveColor(stroke.color, inkDark);
-      const pattern = _graphitePatternFor(ctx, resolved);
-      ctx.globalCompositeOperation = 'source-over';
-      _traceSinglePassRibbon(ctx, spine);
-      ctx.fillStyle = pattern || resolved;
-      ctx.globalAlpha = pattern ? 0.56 : 0.42;
-      ctx.fill();
-      _drawPencilFlakesFromSpine(ctx, spine, resolved, 1.0, _strokeSeed(stroke), firstSegEnd * 4);
-    }
+    const resolved = getEffectiveColor(stroke.color, inkDark);
+    _renderPencilIncrementalSegment(ctx, stroke, pts, batchWidths, firstSegEnd, n, smoothness, resolved);
     ctx.restore();
     return;
   }

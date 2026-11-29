@@ -341,7 +341,12 @@ export function createColorPopoverController({
     });
   }
 
-  function clearPendingRecent() {
+  function clearPendingRecent(matchingColor = null) {
+    if (matchingColor != null) {
+      if (!_pendingRecentColor || !colorsEqual(_pendingRecentColor, matchingColor)) {
+        return;
+      }
+    }
     _pendingRecentColor = null;
     _pendingRecentTool = null;
   }

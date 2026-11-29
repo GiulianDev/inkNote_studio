@@ -25,7 +25,10 @@ import {
   formatAuthErrorMessage,
   hasOAuthScope,
   resolveEffectiveFirestoreDatabaseId,
-  formatFirestoreErrorMessage
+  formatFirestoreErrorMessage,
+  sanitizeFirebaseConfigValue,
+  sanitizeFirebaseConfigObject,
+  selectActiveFirebaseConfig
 } from './sharing-helpers.js';
 
 test('normalizeEmail & isValidEmailFormat normalize and validate emails cleanly', () => {
@@ -237,11 +240,6 @@ test('formatAuthErrorMessage converts Firebase Auth popup/account codes cleanly'
   assert.match(formatAuthErrorMessage(new Error('API_KEY_INVALID')), /API Key non valida/);
 });
 
-import {
-  sanitizeFirebaseConfigValue,
-  sanitizeFirebaseConfigObject,
-  selectActiveFirebaseConfig
-} from './sharing-helpers.js';
 
 test('sanitizeFirebaseConfigValue strips accidental quotes, semicolons, and whitespace', () => {
   assert.equal(sanitizeFirebaseConfigValue('  "AIzaSyD50_Vg5TP4NeUOtBhn7pKNB8UyD0iSLjQ"; '), 'AIzaSyD50_Vg5TP4NeUOtBhn7pKNB8UyD0iSLjQ');
