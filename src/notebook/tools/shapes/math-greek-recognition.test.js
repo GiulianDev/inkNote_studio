@@ -370,3 +370,209 @@ test('recognizeGreekMultiStroke is order-independent for θ, φ, ψ, π, λ', ()
   assert.equal(recognizeGreekMultiStroke(crossTopLeftToBotRight, [crossTopRightToBotLeft]), null);
 });
 
+test('recognizeGreekSingleStroke rejects common Latin letters, digits, and cursive scribbles', () => {
+  const ox = 120, oy = 120;
+  const box = (pts, w = 52, h = 68) => pts.map(p => ({ x: ox + p.x * w, y: oy + p.y * h }));
+
+  const cases = {
+    latin_a: box([
+      ...cubicPts({ x: 0.78, y: 0.24 }, { x: 0.14, y: 0.04 }, { x: 0.02, y: 0.94 }, { x: 0.72, y: 0.86 }, 16),
+      ...samplePolyline([{ x: 0.80, y: 0.14 }, { x: 0.82, y: 0.92 }, { x: 0.96, y: 0.96 }], 5)
+    ]),
+    latin_b: box([
+      ...sampleLine(0.10, 0.04, 0.10, 0.96, 10),
+      ...cubicPts({ x: 0.10, y: 0.56 }, { x: 0.94, y: 0.36 }, { x: 0.96, y: 0.98 }, { x: 0.10, y: 0.94 }, 16).slice(1)
+    ]),
+    latin_d: box([
+      ...cubicPts({ x: 0.80, y: 0.52 }, { x: 0.10, y: 0.36 }, { x: 0.04, y: 0.98 }, { x: 0.78, y: 0.92 }, 14),
+      ...samplePolyline([{ x: 0.82, y: 0.92 }, { x: 0.82, y: 0.04 }, { x: 0.84, y: 0.96 }], 6).slice(1)
+    ]),
+    latin_e: box([
+      ...sampleLine(0.12, 0.48, 0.90, 0.44, 8),
+      ...cubicPts({ x: 0.90, y: 0.44 }, { x: 0.78, y: -0.02 }, { x: -0.02, y: 0.14 }, { x: 0.14, y: 0.84 }, 16).slice(1),
+      ...cubicPts({ x: 0.14, y: 0.84 }, { x: 0.36, y: 1.02 }, { x: 0.74, y: 0.96 }, { x: 0.94, y: 0.82 }, 10).slice(1)
+    ], 54, 54),
+    latin_g: (() => {
+      const pts = [];
+      for (let i = 0; i <= 20; i++) {
+        const a = (i / 20) * Math.PI * 2;
+        pts.push({ x: 0.46 + Math.cos(a) * 0.38, y: 0.26 + Math.sin(a) * 0.24 });
+      }
+      pts.push(...cubicPts({ x: 0.84, y: 0.24 }, { x: 0.86, y: 0.88 }, { x: 0.58, y: 1.02 }, { x: 0.16, y: 0.86 }, 14).slice(1));
+      return box(pts, 48, 76);
+    })(),
+    latin_h: box([
+      ...samplePolyline([{ x: 0.12, y: 0.04 }, { x: 0.12, y: 0.96 }, { x: 0.12, y: 0.52 }], 6),
+      ...cubicPts({ x: 0.12, y: 0.52 }, { x: 0.34, y: 0.34 }, { x: 0.84, y: 0.38 }, { x: 0.88, y: 0.96 }, 16).slice(1)
+    ]),
+    latin_m: box([
+      ...sampleLine(0.06, 0.96, 0.08, 0.06, 8),
+      ...cubicPts({ x: 0.08, y: 0.18 }, { x: 0.22, y: -0.02 }, { x: 0.48, y: 0.04 }, { x: 0.50, y: 0.96 }, 12).slice(1),
+      ...cubicPts({ x: 0.50, y: 0.24 }, { x: 0.66, y: -0.02 }, { x: 0.92, y: 0.06 }, { x: 0.94, y: 0.96 }, 12).slice(1)
+    ], 68, 48),
+    latin_n: box([
+      ...sampleLine(0.08, 0.96, 0.12, 0.06, 8),
+      ...cubicPts({ x: 0.12, y: 0.28 }, { x: 0.34, y: -0.04 }, { x: 0.86, y: 0.02 }, { x: 0.90, y: 0.96 }, 16).slice(1)
+    ], 50, 50),
+    latin_s: box([
+      ...cubicPts({ x: 0.86, y: 0.14 }, { x: 0.22, y: -0.02 }, { x: 0.04, y: 0.38 }, { x: 0.52, y: 0.50 }, 14),
+      ...cubicPts({ x: 0.52, y: 0.50 }, { x: 0.96, y: 0.62 }, { x: 0.82, y: 1.02 }, { x: 0.10, y: 0.86 }, 14).slice(1)
+    ], 44, 64),
+    latin_u: box([
+      ...cubicPts({ x: 0.08, y: 0.06 }, { x: 0.08, y: 0.98 }, { x: 0.72, y: 0.98 }, { x: 0.82, y: 0.08 }, 16),
+      ...samplePolyline([{ x: 0.82, y: 0.08 }, { x: 0.84, y: 0.94 }, { x: 0.96, y: 0.94 }], 5).slice(1)
+    ], 54, 52),
+    latin_w: box(samplePolyline([
+      { x: 0.04, y: 0.06 },
+      { x: 0.26, y: 0.96 },
+      { x: 0.50, y: 0.24 },
+      { x: 0.74, y: 0.96 },
+      { x: 0.96, y: 0.06 }
+    ], 8), 72, 48),
+    latin_y: box([
+      ...cubicPts({ x: 0.10, y: 0.08 }, { x: 0.14, y: 0.62 }, { x: 0.66, y: 0.62 }, { x: 0.82, y: 0.08 }, 14),
+      ...cubicPts({ x: 0.82, y: 0.08 }, { x: 0.82, y: 0.72 }, { x: 0.68, y: 1.02 }, { x: 0.18, y: 0.90 }, 14).slice(1)
+    ], 50, 74),
+    latin_z: box(samplePolyline([
+      { x: 0.06, y: 0.06 },
+      { x: 0.94, y: 0.06 },
+      { x: 0.06, y: 0.94 },
+      { x: 0.94, y: 0.94 }
+    ], 8), 52, 58),
+    digit_2: box([
+      ...cubicPts({ x: 0.10, y: 0.24 }, { x: 0.26, y: -0.04 }, { x: 0.92, y: 0.04 }, { x: 0.78, y: 0.42 }, 14),
+      ...samplePolyline([{ x: 0.78, y: 0.42 }, { x: 0.08, y: 0.94 }, { x: 0.94, y: 0.94 }], 6).slice(1)
+    ]),
+    digit_3: box([
+      ...cubicPts({ x: 0.12, y: 0.12 }, { x: 0.88, y: -0.02 }, { x: 0.92, y: 0.44 }, { x: 0.36, y: 0.48 }, 14),
+      ...cubicPts({ x: 0.36, y: 0.48 }, { x: 0.96, y: 0.52 }, { x: 0.92, y: 0.98 }, { x: 0.10, y: 0.86 }, 14).slice(1)
+    ]),
+    digit_5: box([
+      ...samplePolyline([{ x: 0.88, y: 0.06 }, { x: 0.18, y: 0.06 }, { x: 0.14, y: 0.44 }], 6),
+      ...cubicPts({ x: 0.14, y: 0.44 }, { x: 0.96, y: 0.36 }, { x: 0.96, y: 0.98 }, { x: 0.12, y: 0.90 }, 16).slice(1)
+    ]),
+    digit_6: box([
+      ...cubicPts({ x: 0.76, y: 0.04 }, { x: 0.14, y: 0.14 }, { x: 0.02, y: 0.92 }, { x: 0.50, y: 0.96 }, 16),
+      ...cubicPts({ x: 0.50, y: 0.96 }, { x: 0.96, y: 0.94 }, { x: 0.88, y: 0.44 }, { x: 0.18, y: 0.58 }, 14).slice(1)
+    ]),
+    digit_8: (() => {
+      const pts = [];
+      for (let i = 0; i <= 18; i++) {
+        const a = -Math.PI * 0.5 + (i / 18) * Math.PI * 2;
+        pts.push({ x: 0.50 + Math.cos(a) * 0.34, y: 0.27 + Math.sin(a) * 0.24 });
+      }
+      for (let i = 0; i <= 18; i++) {
+        const a = -Math.PI * 0.5 + (i / 18) * Math.PI * 2;
+        pts.push({ x: 0.50 + Math.cos(a) * 0.40, y: 0.74 + Math.sin(a) * 0.24 });
+      }
+      return box(pts);
+    })(),
+    digit_9: (() => {
+      const pts = [];
+      for (let i = 0; i <= 18; i++) {
+        const a = (i / 18) * Math.PI * 2;
+        pts.push({ x: 0.46 + Math.cos(a) * 0.38, y: 0.28 + Math.sin(a) * 0.24 });
+      }
+      pts.push(...sampleLine(0.84, 0.24, 0.80, 0.96, 10).slice(1));
+      return box(pts);
+    })(),
+    zigzag_scribble: samplePolyline([
+      { x: 100, y: 140 },
+      { x: 120, y: 110 },
+      { x: 140, y: 165 },
+      { x: 160, y: 112 },
+      { x: 185, y: 162 },
+      { x: 205, y: 115 }
+    ], 6)
+  };
+
+  for (const [name, pts] of Object.entries(cases)) {
+    const res = recognizeGreekSingleStroke(addJitter(pts, 1.0));
+    assert.equal(res, null, `Expected ${name} NOT to snap to Greek, got ${res?.symbol} (score ${res?.score})`);
+  }
+});
+
+test('recognizeGreekMultiStroke rejects distant lookback, +, t, H, and parallel diagonals', () => {
+  const oval = [];
+  for (let i = 0; i <= 32; i++) {
+    const a = (i / 32) * Math.PI * 2;
+    oval.push({ x: 200 + Math.cos(a) * 22, y: 200 + Math.sin(a) * 28 });
+  }
+  const thetaBar = sampleLine(176, 200, 224, 200, 10);
+
+  // Lookback > 3 tratti precedenti: l'ovale disegnato troppo tempo fa non va catturato
+  const oldOvalPlusIntervening = [
+    { points: oval },
+    { points: sampleLine(40, 40, 80, 40, 6) },
+    { points: sampleLine(40, 60, 80, 60, 6) },
+    { points: sampleLine(40, 80, 80, 80, 6) }
+  ];
+  assert.equal(recognizeGreekMultiStroke(thetaBar, oldOvalPlusIntervening), null);
+
+  // Segno '+' (due barre incrociate, senza ovale né U)
+  const plusV = { points: sampleLine(200, 175, 200, 225, 10) };
+  const plusH = sampleLine(175, 200, 225, 200, 10);
+  assert.equal(recognizeGreekMultiStroke(plusH, [plusV]), null);
+
+  // Lettera 'H' (due gambe verticali + barra centrale a metà altezza, non un tetto di π)
+  const hLeft = { points: sampleLine(410, 180, 410, 250, 10) };
+  const hRight = { points: sampleLine(448, 180, 448, 250, 10) };
+  const hMid = sampleLine(408, 215, 450, 215, 10);
+  assert.equal(recognizeGreekMultiStroke(hMid, [hLeft, hRight]), null);
+
+  // Barra decentrata sull'ovale (non θ)
+  const offCenterBar = sampleLine(176, 218, 224, 218, 10);
+  assert.equal(recognizeGreekMultiStroke(offCenterBar, [{ points: oval }]), null);
+
+  // Due diagonali parallele `\` + `\` (non λ)
+  const diag1 = { points: sampleLine(510, 170, 550, 235, 12) };
+  const diag2 = sampleLine(525, 170, 565, 235, 12);
+  assert.equal(recognizeGreekMultiStroke(diag2, [diag1]), null);
+});
+
+test('recognizeGreekSingleStroke handles natural handwritten α and β styles reliably', () => {
+  const box = (pts, w = 55, h = 55) => pts.map(p => ({ x: 140 + p.x * w, y: 140 + p.y * h }));
+
+  // α pesciolino compatto / codine corte
+  const alphaCompact = box([
+    ...cubicPts({ x: 0.78, y: 0.20 }, { x: 0.55, y: 0.85 }, { x: 0.15, y: 0.98 }, { x: 0.05, y: 0.52 }, 14),
+    ...cubicPts({ x: 0.05, y: 0.52 }, { x: 0.05, y: 0.02 }, { x: 0.55, y: 0.05 }, { x: 0.85, y: 0.88 }, 16).slice(1)
+  ]);
+  assert.equal(recognizeGreekSingleStroke(addJitter(alphaCompact, 0.9))?.symbol, 'α');
+
+  // α con partenza alto-centro/destra antioraria + incrocio destro
+  const alphaUpperStart = box([
+    ...cubicPts({ x: 0.78, y: 0.10 }, { x: 0.25, y: 0.02 }, { x: 0.02, y: 0.45 }, { x: 0.14, y: 0.84 }, 14),
+    ...cubicPts({ x: 0.14, y: 0.84 }, { x: 0.35, y: 1.02 }, { x: 0.72, y: 0.62 }, { x: 0.92, y: 0.12 }, 14).slice(1),
+    ...cubicPts({ x: 0.92, y: 0.12 }, { x: 0.78, y: 0.55 }, { x: 0.80, y: 0.84 }, { x: 0.98, y: 0.92 }, 10).slice(1)
+  ]);
+  assert.equal(recognizeGreekSingleStroke(addJitter(alphaUpperStart, 0.8))?.symbol, 'α');
+
+  // β corsiva inclinata dal basso all'alto
+  const betaItalicBottomUp = box([
+    ...sampleLine(0.05, 0.98, 0.25, 0.12, 12),
+    ...cubicPts({ x: 0.25, y: 0.12 }, { x: 0.35, y: 0.00 }, { x: 0.82, y: 0.02 }, { x: 0.78, y: 0.24 }, 12).slice(1),
+    ...cubicPts({ x: 0.78, y: 0.24 }, { x: 0.74, y: 0.38 }, { x: 0.38, y: 0.42 }, { x: 0.32, y: 0.44 }, 8).slice(1),
+    ...cubicPts({ x: 0.32, y: 0.44 }, { x: 0.92, y: 0.46 }, { x: 0.94, y: 0.82 }, { x: 0.22, y: 0.74 }, 14).slice(1)
+  ], 44, 78);
+  assert.equal(recognizeGreekSingleStroke(addJitter(betaItalicBottomUp, 0.9))?.symbol, 'β');
+
+  // β tracciata dall'alto con pancia inferiore quasi chiusa sul gambo
+  const betaTopDownFlush = box([
+    ...sampleLine(0.16, 0.05, 0.08, 0.96, 10),
+    ...sampleLine(0.08, 0.96, 0.20, 0.14, 10).slice(1),
+    ...cubicPts({ x: 0.20, y: 0.14 }, { x: 0.35, y: 0.00 }, { x: 0.85, y: 0.04 }, { x: 0.78, y: 0.28 }, 12).slice(1),
+    ...cubicPts({ x: 0.78, y: 0.28 }, { x: 0.70, y: 0.42 }, { x: 0.42, y: 0.44 }, { x: 0.36, y: 0.45 }, 8).slice(1),
+    ...cubicPts({ x: 0.36, y: 0.45 }, { x: 0.96, y: 0.48 }, { x: 0.94, y: 0.88 }, { x: 0.28, y: 0.82 }, 12).slice(1)
+  ], 46, 76);
+  assert.equal(recognizeGreekSingleStroke(addJitter(betaTopDownFlush, 0.8))?.symbol, 'β');
+
+  // β rapida con pancia inferiore aperta a metà
+  const betaQuick = box([
+    ...sampleLine(0.08, 0.98, 0.22, 0.18, 10),
+    ...cubicPts({ x: 0.22, y: 0.18 }, { x: 0.28, y: 0.00 }, { x: 0.78, y: 0.02 }, { x: 0.72, y: 0.25 }, 12).slice(1),
+    ...cubicPts({ x: 0.72, y: 0.25 }, { x: 0.65, y: 0.40 }, { x: 0.32, y: 0.42 }, { x: 0.28, y: 0.43 }, 8).slice(1),
+    ...cubicPts({ x: 0.28, y: 0.43 }, { x: 0.88, y: 0.46 }, { x: 0.92, y: 0.82 }, { x: 0.42, y: 0.80 }, 12).slice(1)
+  ], 42, 74);
+  assert.equal(recognizeGreekSingleStroke(addJitter(betaQuick, 0.9))?.symbol, 'β');
+});
