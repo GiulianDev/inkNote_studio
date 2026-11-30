@@ -648,3 +648,76 @@ test('recognizeGreekMultiStroke detects 2-stroke β in either draw order and rej
   assert.equal(recognizeGreekMultiStroke(digit3, [digit1]), null);
 });
 
+test('recognizeGreekSingleStroke detects compact upper-tab α while rejecting narrow cursive a and uppercase B variants', () => {
+  const box = (pts, w = 28, h = 42) => pts.map(p => ({ x: 140 + p.x * w, y: 140 + p.y * h }));
+
+  // α compatta ("schiacciata") che parte dalla linguetta in alto a destra, gira su se stessa e chiude in basso
+  const alphaTopTabLoopPts = [
+    ...cubicPts({ x: 0.80, y: 0.04 }, { x: 0.68, y: 0.24 }, { x: 0.42, y: 0.02 }, { x: 0.14, y: 0.22 }, 12),
+    ...cubicPts({ x: 0.14, y: 0.22 }, { x: -0.02, y: 0.50 }, { x: 0.04, y: 0.96 }, { x: 0.40, y: 0.96 }, 14).slice(1),
+    ...cubicPts({ x: 0.40, y: 0.96 }, { x: 0.72, y: 0.90 }, { x: 0.76, y: 0.36 }, { x: 0.68, y: 0.14 }, 14).slice(1),
+    ...cubicPts({ x: 0.68, y: 0.14 }, { x: 0.64, y: 0.52 }, { x: 0.70, y: 0.82 }, { x: 0.84, y: 0.98 }, 10).slice(1)
+  ];
+  assert.equal(recognizeGreekSingleStroke(addJitter(box(alphaTopTabLoopPts, 24, 42), 0.5))?.symbol, 'α');
+  assert.equal(recognizeGreekSingleStroke(addJitter(box(alphaTopTabLoopPts, 28, 42), 0.5))?.symbol, 'α');
+  assert.equal(recognizeGreekSingleStroke(addJitter(box(alphaTopTabLoopPts, 34, 40), 0.5))?.symbol, 'α');
+
+  // Variante compatta oraria da linguetta alta con chiusura raccolta in basso
+  const alphaTopTabCwPts = [
+    ...cubicPts({ x: 0.84, y: 0.05 }, { x: 0.66, y: 0.42 }, { x: 0.44, y: 0.96 }, { x: 0.18, y: 0.94 }, 14),
+    ...cubicPts({ x: 0.18, y: 0.94 }, { x: -0.02, y: 0.86 }, { x: 0.00, y: 0.16 }, { x: 0.28, y: 0.12 }, 14).slice(1),
+    ...cubicPts({ x: 0.28, y: 0.12 }, { x: 0.56, y: 0.08 }, { x: 0.64, y: 0.66 }, { x: 0.72, y: 0.96 }, 14).slice(1)
+  ];
+  assert.equal(recognizeGreekSingleStroke(addJitter(box(alphaTopTabCwPts, 24, 42), 0.5))?.symbol, 'α');
+
+  // Una 'a' corsiva stretta senza incrocio deve restare testo libero
+  const narrowCursiveA = box([
+    ...cubicPts({ x: 0.82, y: 0.26 }, { x: 0.18, y: 0.02 }, { x: 0.02, y: 0.96 }, { x: 0.68, y: 0.88 }, 14),
+    ...cubicPts({ x: 0.68, y: 0.88 }, { x: 0.82, y: 0.74 }, { x: 0.84, y: 0.32 }, { x: 0.82, y: 0.20 }, 10).slice(1),
+    ...sampleLine(0.82, 0.20, 0.88, 0.94, 8).slice(1)
+  ], 22, 38);
+  assert.equal(recognizeGreekSingleStroke(narrowCursiveA), null);
+
+  // Varianti di 'B' maiuscola a 1 tratto (dal basso, ripassata dall'alto, chiusura morbida a base piatta) non vanno mai scambiate per β
+  const upperBBottomUp = box([
+    ...sampleLine(0.10, 0.98, 0.12, 0.06, 12),
+    ...cubicPts({ x: 0.12, y: 0.06 }, { x: 0.78, y: 0.00 }, { x: 0.82, y: 0.38 }, { x: 0.20, y: 0.46 }, 12).slice(1),
+    ...cubicPts({ x: 0.20, y: 0.46 }, { x: 0.94, y: 0.50 }, { x: 0.94, y: 0.98 }, { x: 0.12, y: 0.98 }, 12).slice(1)
+  ], 42, 72);
+  assert.equal(recognizeGreekSingleStroke(addJitter(upperBBottomUp, 0.6)), null);
+
+  const upperBTopDownSoftWaist = box([
+    ...sampleLine(0.12, 0.04, 0.12, 0.98, 12),
+    ...sampleLine(0.12, 0.98, 0.16, 0.08, 12).slice(1),
+    ...cubicPts({ x: 0.16, y: 0.08 }, { x: 0.78, y: 0.00 }, { x: 0.86, y: 0.36 }, { x: 0.28, y: 0.46 }, 12).slice(1),
+    ...cubicPts({ x: 0.28, y: 0.46 }, { x: 0.94, y: 0.50 }, { x: 0.94, y: 0.96 }, { x: 0.14, y: 0.96 }, 12).slice(1)
+  ], 42, 72);
+  assert.equal(recognizeGreekSingleStroke(addJitter(upperBTopDownSoftWaist, 0.6)), null);
+
+  const upperBSloppyOpen = box([
+    ...sampleLine(0.14, 0.02, 0.10, 0.98, 12),
+    ...sampleLine(0.10, 0.98, 0.18, 0.08, 12).slice(1),
+    ...cubicPts({ x: 0.18, y: 0.08 }, { x: 0.80, y: 0.00 }, { x: 0.84, y: 0.36 }, { x: 0.22, y: 0.46 }, 12).slice(1),
+    ...cubicPts({ x: 0.22, y: 0.46 }, { x: 0.94, y: 0.52 }, { x: 0.94, y: 0.96 }, { x: 0.36, y: 0.95 }, 12).slice(1)
+  ], 42, 72);
+  assert.equal(recognizeGreekSingleStroke(addJitter(upperBSloppyOpen, 0.6)), null);
+});
+
+test('recognizeGreekMultiStroke rejects 2-stroke uppercase B flush at baseline while keeping compact 2-stroke β', () => {
+  const stem = sampleLine(100, 100, 100, 160, 10);
+  const flushBelly = [
+    ...cubicPts({ x: 102, y: 102 }, { x: 140, y: 98 }, { x: 140, y: 126 }, { x: 104, y: 130 }, 12),
+    ...cubicPts({ x: 104, y: 130 }, { x: 144, y: 134 }, { x: 144, y: 159 }, { x: 102, y: 159 }, 12).slice(1)
+  ];
+  assert.equal(recognizeGreekMultiStroke(flushBelly, [{ points: stem }]), null);
+  assert.equal(recognizeGreekMultiStroke(stem, [{ points: flushBelly }]), null);
+
+  const smallStem = sampleLine(100, 100, 96, 134, 10);
+  const descenderBelly = [
+    ...cubicPts({ x: 100, y: 104 }, { x: 118, y: 98 }, { x: 118, y: 114 }, { x: 102, y: 116 }, 12),
+    ...cubicPts({ x: 102, y: 116 }, { x: 120, y: 118 }, { x: 120, y: 129 }, { x: 99, y: 128 }, 12).slice(1)
+  ];
+  assert.equal(recognizeGreekMultiStroke(descenderBelly, [{ points: smallStem }])?.symbol, 'β');
+});
+
+
