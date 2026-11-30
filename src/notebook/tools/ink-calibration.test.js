@@ -528,6 +528,75 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     const iosOut = buildGaussianSmoothedPoints(spiked, 0.25, 'ios');
     assert.ok(iosOut[2].pressure < deskOut[2].pressure, `iOS Gaussian pressure smoothing should attenuate spikes more (${iosOut[2].pressure} vs ${deskOut[2].pressure})`);
   });
+
+  it('maximizes dynamic pressure levels across desktop (Surface), android, and ios while keeping full-range pens 1:1', () => {
+    // Surface/Desktop full native 0..1 pen preserves 1:1 response without distortion
+    const nativeLight = normalizePenPressure(0.02, {
+      platform: 'desktop',
+      hasDynamicPressure: true,
+      observedPressureMin: 0.01,
+      observedPressureMax: 0.98
+    });
+    const nativeMid = normalizePenPressure(0.50, {
+      platform: 'desktop',
+      hasDynamicPressure: true,
+      observedPressureMin: 0.01,
+      observedPressureMax: 0.98
+    });
+    assert.ok(Math.abs(nativeLight - 0.02) < 1e-6);
+    assert.ok(Math.abs(nativeMid - 0.50) < 1e-6);
+
+    // Constrained Surface/Android pen (e.g. 0.08..0.64) stretches smoothly to exploit full range
+    const cappedHeavy = normalizePenPressure(0.64, {
+      platform: 'desktop',
+      hasDynamicPressure: true,
+      observedPressureMin: 0.08,
+      observedPressureMax: 0.64
+    });
+    const uncappedHeavy = normalizePenPressure(0.64, { platform: 'desktop' });
+    assert.ok(cappedHeavy > uncappedHeavy, `capped dynamic pen should stretch upward (${cappedHeavy} > ${uncappedHeavy})`);
+
+    const androidLight = normalizePenPressure(0.08, {
+      platform: 'android',
+      hasDynamicPressure: true,
+      observedPressureMin: 0.08,
+      observedPressureMax: 0.66
+    });
+    const androidHeavy = normalizePenPressure(0.66, {
+      platform: 'android',
+      hasDynamicPressure: true,
+      observedPressureMin: 0.08,
+      observedPressureMax: 0.66
+    });
+    assert.ok(androidLight < 0.15 && androidHeavy > 0.72, `Android dynamic range spans wide output (${androidLight}..${androidHeavy})`);
+
+    // Custom adaptive pressureTauMs smooths discrete 256-level steps when requested
+    const rawStab = createStrokeStabilizer({ x: 0, y: 0, pressure: 0.2, timeStamp: 0 }, { platform: 'desktop', pressureTauMs: 0 });
+    const smoothStab = createStrokeStabilizer({ x: 0, y: 0, pressure: 0.2, timeStamp: 0 }, { platform: 'desktop', pressureTauMs: 24 });
+    const rawOut = rawStab.filterPoint({ x: 10, y: 0, pressure: 0.8, _pressureFallback: false, timeStamp: 16.67 }, { smoothing: 0.5, scale: 1 });
+    const smoothOut = smoothStab.filterPoint({ x: 10, y: 0, pressure: 0.8, _pressureFallback: false, timeStamp: 16.67 }, { smoothing: 0.5, scale: 1 });
+    assert.ok(smoothOut.pressure < rawOut.pressure, `adaptive tau=24ms should ease coarse pressure step (${smoothOut.pressure} vs ${rawOut.pressure})`);
+
+    // Prediction width honors dynamic range capabilities
+    const predW = computePredictionWidth({
+      tool: 'pen',
+      baseSize: 3,
+      lastPoint: { x: 0, y: 0, pressure: 0.5, tiltX: 0, tiltY: 0, speed: 0 },
+      predictedEvents: [{ pressure: 0.64 }],
+      platform: 'desktop',
+      hasDynamicPressure: true,
+      observedPressureMin: 0.08,
+      observedPressureMax: 0.64
+    });
+    const predBaseW = computePredictionWidth({
+      tool: 'pen',
+      baseSize: 3,
+      lastPoint: { x: 0, y: 0, pressure: 0.5, tiltX: 0, tiltY: 0, speed: 0 },
+      predictedEvents: [{ pressure: 0.64 }],
+      platform: 'desktop'
+    });
+    assert.ok(predW > predBaseW);
+  });
 });
 
 

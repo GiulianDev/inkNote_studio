@@ -148,4 +148,26 @@ describe('geometric-shapes: hold-to-snap detection with iPad tail jitter', () =>
     }
     assert.equal(detectGeometricShape(openC, { platform: 'ios' }), null);
   });
+
+  it('never misclassifies hand-drawn imperfect circles (cvR ~10-13%) as rectangles on iOS or desktop', () => {
+    const cx = 300, cy = 300, baseR = 68;
+    const handCircle = [];
+    for (let i = 0; i <= 40; i++) {
+      const a = (i / 40) * Math.PI * 2;
+      // Oscillazione tipica a mano libera (~11% variazione radiale + leggera asimmetria)
+      const r = baseR * (1 + 0.11 * Math.cos(2 * a + 0.4) + 0.04 * Math.sin(3 * a));
+      handCircle.push({
+        x: cx + Math.cos(a) * r,
+        y: cy + Math.sin(a) * r,
+        pressure: 0.25
+      });
+    }
+    const iosRes = detectGeometricShape(handCircle, { platform: 'ios' });
+    assert.ok(iosRes, 'hand-drawn circle on iOS should be recognized');
+    assert.ok(iosRes.kind === 'circle' || iosRes.kind === 'ellipse', `Expected circle/ellipse on iOS, got ${iosRes.kind}`);
+
+    const desktopRes = detectGeometricShape(handCircle, { platform: 'desktop' });
+    assert.ok(desktopRes, 'hand-drawn circle on desktop should be recognized');
+    assert.ok(desktopRes.kind === 'circle' || desktopRes.kind === 'ellipse', `Expected circle/ellipse on desktop, got ${desktopRes.kind}`);
+  });
 });

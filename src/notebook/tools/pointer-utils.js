@@ -7,6 +7,7 @@
  */
 
 import { state, viewport } from '../../shared/core/state.js';
+import { getPenCapabilities } from '../platform/profiles/index.js';
 import { PAGE_WIDTH, PAGE_HEIGHT } from '../render/canvas-helpers.js';
 import {
   getPressureParams,
@@ -102,11 +103,15 @@ export function getCanvasCoords(e, canvas, fallbackPointerType = null) {
     const sens = getPressureParams().sensitivity;
     const rawP = Number.isFinite(e.pressure) ? e.pressure : 0;
     const isFallback = rawP <= 0;
+    const caps = getPenCapabilities();
     const norm = normalizePenPressure(rawP, {
       platform: state.platform.family,
       sensitivity: sens,
       isDrawing: state.isDrawing,
-      lastValidPressure: state.isDrawing ? _lastValidPenPressure : 0
+      lastValidPressure: state.isDrawing ? _lastValidPenPressure : 0,
+      hasDynamicPressure: caps.hasDynamicPressure,
+      observedPressureMin: caps.pressureMin,
+      observedPressureMax: caps.pressureMax
     });
     p._pressureFallback = isFallback;
     if (state.isDrawing && !isFallback) {

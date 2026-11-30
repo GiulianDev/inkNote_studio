@@ -237,6 +237,67 @@ function _evaluateClosedPolygonFit(pts, verts) {
   };
 }
 
+function _computeClosedCircularityMetrics(uPts) {
+  const n = uPts.length;
+  if (n < 3) return { area: 0, perim: 0, isoQuotient: 0 };
+  let area2 = 0;
+  let perim = 0;
+  for (let i = 0; i < n; i++) {
+    const a = uPts[i];
+    const b = uPts[(i + 1) % n];
+    area2 += a.x * b.y - b.x * a.y;
+    perim += Math.hypot(b.x - a.x, b.y - a.y);
+  }
+  const area = Math.abs(area2) * 0.5;
+  const isoQuotient = perim > 1e-4 ? (4 * Math.PI * area) / (perim * perim) : 0;
+  return { area, perim, isoQuotient };
+}
+
+function _checkRectangleCornerPresence(uPts, verts) {
+  if (!Array.isArray(verts) || verts.length !== 4 || !Array.isArray(uPts) || uPts.length < 4) {
+    return { valid: false, avgRatio: 1, maxRatio: 1 };
+  }
+  let minSide = Infinity;
+  for (let i = 0; i < 4; i++) {
+    const a = verts[i];
+    const b = verts[(i + 1) % 4];
+    const s = Math.hypot(b.x - a.x, b.y - a.y);
+    if (s < minSide) minSide = s;
+  }
+  if (!Number.isFinite(minSide) || minSide < 12) {
+    return { valid: false, avgRatio: 1, maxRatio: 1 };
+  }
+
+  let sumDist = 0;
+  let maxDist = 0;
+  for (let c = 0; c < 4; c++) {
+    const v = verts[c];
+    let bestSq = Infinity;
+    for (let i = 0; i < uPts.length; i++) {
+      const dx = uPts[i].x - v.x;
+      const dy = uPts[i].y - v.y;
+      const dSq = dx * dx + dy * dy;
+      if (dSq < bestSq) bestSq = dSq;
+    }
+    const d = Math.sqrt(bestSq);
+    sumDist += d;
+    if (d > maxDist) maxDist = d;
+  }
+
+  const avgDist = sumDist * 0.25;
+  const avgRatio = avgDist / minSide;
+  const maxRatio = maxDist / minSide;
+  // Un cerchio inscritto dista sempre almeno ~0.207 * minSide da tutti e 4 gli spigoli.
+  // Un rettangolo reale (anche con angoli leggermente arrotondati) tocca molto più vicino.
+  const maxAllowedAvg = Math.max(9, minSide * 0.165);
+  const maxAllowedWorst = Math.max(15, minSide * 0.225);
+  return {
+    valid: avgDist <= maxAllowedAvg && maxDist <= maxAllowedWorst,
+    avgRatio,
+    maxRatio
+  };
+}
+
 function _extractClosedCorners(uPts, cx, cy, eps, minEdgeLen, minTurnDeg) {
   const n = uPts.length;
   if (n < 6) return [];
@@ -436,6 +497,8 @@ function _detectGeometricShapeIos(rawPoints, {
   }
   if (maxGap > 1.45) return null;
 
+  const iso = _computeClosedCircularityMetrics(uPts);
+
   // 1. Valuta Cerchio
   let circleMatch = null;
   if (allowCircle) {
@@ -446,13 +509,13 @@ function _detectGeometricShapeIos(rawPoints, {
     for (let i = 0; i < uPts.length; i++) rVar += (Math.hypot(uPts[i].x - cx, uPts[i].y - cy) - avgR) ** 2;
     const cvR = avgR > 0 ? Math.sqrt(rVar / uPts.length) / avgR : Infinity;
     const perimRatio = pathLen / Math.max(2 * Math.PI * avgR, 1);
-    if (avgR >= 14 && cvR < 0.165 && perimRatio > 0.78 && perimRatio < 1.26) {
+    if (avgR >= 14 && cvR < 0.17 && perimRatio > 0.78 && perimRatio < 1.26) {
       circleMatch = { avgR, cvR };
     }
   }
 
-  // Cerchio netto immediato
-  if (circleMatch && circleMatch.cvR < 0.095) {
+  // Cerchio netto immediato (esteso fino a 0.105 se anche la circolarità isoperimetrica è alta)
+  if (circleMatch && (circleMatch.cvR < 0.095 || (circleMatch.cvR < 0.115 && iso.isoQuotient >= 0.86))) {
     const circlePts = [];
     for (let i = 0; i <= 48; i++) {
       const a = (i / 48) * Math.PI * 2;
@@ -461,7 +524,7 @@ function _detectGeometricShapeIos(rawPoints, {
     return { kind: 'circle', label: 'Forma: Cerchio', icon: '⭕', center: { x: cx, y: cy }, points: circlePts };
   }
 
-  // 2. Valuta Rettangolo (anche ruotato/inclinato) via RDP + AABB fallback
+  // 2. Valuta Rettangolo (anche ruotato/inclinato) via RDP + AABB fallback con controllo reale spigoli
   let rectMatch = null;
   if (allowRect) {
     const minEdge = Math.max(18, bboxDiag * 0.14);
@@ -470,12 +533,14 @@ function _detectGeometricShapeIos(rawPoints, {
       if (verts.length === 4) {
         const fitted = _fitOrientedRectangle(uPts, verts, bboxDiag);
         if (fitted) {
+          const cornersOk = _checkRectangleCornerPresence(uPts, fitted.vertices);
           const pathRatio = pathLen / Math.max(fitted.fit.perim, 1);
-          if (pathRatio > 0.78 && pathRatio < 1.28 &&
+          if (cornersOk.valid &&
+              pathRatio > 0.78 && pathRatio < 1.28 &&
               fitted.fit.rmsDist <= Math.max(10.5, bboxDiag * 0.078) &&
               fitted.fit.maxDist <= Math.max(24, bboxDiag * 0.18)) {
             if (!rectMatch || fitted.fit.rmsDist < rectMatch.fit.rmsDist) {
-              rectMatch = fitted;
+              rectMatch = { ...fitted, cornerCheck: cornersOk };
             }
           }
         }
@@ -491,13 +556,10 @@ function _detectGeometricShapeIos(rawPoints, {
       ];
       const fit = _evaluateClosedPolygonFit(uPts, boxVerts);
       const rectPathRatio = pathLen / Math.max(2 * (w + h), 1);
-      const cornerTouchRadius = Math.min(Math.max(18, Math.min(w, h) * 0.44), Math.min(w, h) * 0.48);
-      const cornersTouched = boxVerts.every(c =>
-        uPts.some(p => Math.hypot(p.x - c.x, p.y - c.y) < cornerTouchRadius)
-      );
-      if (cornersTouched && rectPathRatio > 0.80 && rectPathRatio < 1.24 &&
+      const cornersOk = _checkRectangleCornerPresence(uPts, boxVerts);
+      if (cornersOk.valid && rectPathRatio > 0.80 && rectPathRatio < 1.24 &&
           fit.rmsDist <= Math.max(10, bboxDiag * 0.072)) {
-        rectMatch = { vertices: boxVerts, center: { x: minX + w * 0.5, y: minY + h * 0.5 }, fit };
+        rectMatch = { vertices: boxVerts, center: { x: minX + w * 0.5, y: minY + h * 0.5 }, fit, cornerCheck: cornersOk };
       }
     }
   }
@@ -578,48 +640,8 @@ function _detectGeometricShapeIos(rawPoints, {
     }
   }
 
-  // Confronto tra Circle (morbido), Rect e Triangle
-  if (circleMatch && !rectMatch && !triMatch) {
-    const circlePts = [];
-    for (let i = 0; i <= 48; i++) {
-      const a = (i / 48) * Math.PI * 2;
-      circlePts.push({ x: cx + Math.cos(a) * circleMatch.avgR, y: cy + Math.sin(a) * circleMatch.avgR, pressure: 0.5 });
-    }
-    return { kind: 'circle', label: 'Forma: Cerchio', icon: '⭕', center: { x: cx, y: cy }, points: circlePts };
-  }
-  if (circleMatch && rectMatch) {
-    const rectNormRms = rectMatch.fit.rmsDist / Math.max(bboxDiag, 1);
-    if (circleMatch.cvR * 0.72 < rectNormRms) {
-      const circlePts = [];
-      for (let i = 0; i <= 48; i++) {
-        const a = (i / 48) * Math.PI * 2;
-        circlePts.push({ x: cx + Math.cos(a) * circleMatch.avgR, y: cy + Math.sin(a) * circleMatch.avgR, pressure: 0.5 });
-      }
-      return { kind: 'circle', label: 'Forma: Cerchio', icon: '⭕', center: { x: cx, y: cy }, points: circlePts };
-    }
-  }
-
-  if (rectMatch && (!triMatch || rectMatch.fit.rmsDist <= triMatch.fit.rmsDist * 1.1)) {
-    return {
-      kind: 'rectangle',
-      label: 'Forma: Rettangolo',
-      icon: '⬛',
-      center: rectMatch.center,
-      points: buildPolygonStrokePoints(rectMatch.vertices)
-    };
-  }
-
-  if (triMatch) {
-    return {
-      kind: 'triangle',
-      label: 'Forma: Triangolo',
-      icon: '🔺',
-      center: { x: cx, y: cy },
-      points: buildPolygonStrokePoints(triMatch.vertices)
-    };
-  }
-
-  // 4. Ellisse orientata (PCA 2° momento)
+  // 4. Ellisse orientata (PCA 2° momento) calcolata prima dell'arbitrato finale
+  let ellipseMatch = null;
   if (allowCircle) {
     let cxx = 0, cyy = 0, cxy = 0;
     for (let i = 0; i < uPts.length; i++) {
@@ -670,9 +692,84 @@ function _detectGeometricShapeIos(rawPoints, {
             pressure: 0.5
           });
         }
-        return { kind: 'ellipse', label: 'Forma: Ellisse', icon: '⭕', center: { x: ecx, y: ecy }, points: ellPts };
+        ellipseMatch = {
+          kind: 'ellipse',
+          label: 'Forma: Ellisse',
+          icon: '⭕',
+          center: { x: ecx, y: ecy },
+          points: ellPts,
+          rmsEll,
+          aspect: Math.max(ellAspect, 1 / ellAspect)
+        };
       }
     }
+  }
+
+  // Arbitrato finale: Cerchio vs Ellisse vs Rettangolo vs Triangolo
+  if (circleMatch && !rectMatch && !triMatch) {
+    const circlePts = [];
+    for (let i = 0; i <= 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
+      circlePts.push({ x: cx + Math.cos(a) * circleMatch.avgR, y: cy + Math.sin(a) * circleMatch.avgR, pressure: 0.5 });
+    }
+    return { kind: 'circle', label: 'Forma: Cerchio', icon: '⭕', center: { x: cx, y: cy }, points: circlePts };
+  }
+  if (circleMatch && rectMatch) {
+    const rectNormRms = rectMatch.fit.rmsDist / Math.max(bboxDiag, 1);
+    const strongCircularity = iso.isoQuotient >= 0.855 && rectMatch.cornerCheck.avgRatio > 0.10;
+    if (strongCircularity || circleMatch.cvR * 0.58 < rectNormRms) {
+      const circlePts = [];
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        circlePts.push({ x: cx + Math.cos(a) * circleMatch.avgR, y: cy + Math.sin(a) * circleMatch.avgR, pressure: 0.5 });
+      }
+      return { kind: 'circle', label: 'Forma: Cerchio', icon: '⭕', center: { x: cx, y: cy }, points: circlePts };
+    }
+  }
+  if (ellipseMatch && rectMatch) {
+    const rectNormRms = rectMatch.fit.rmsDist / Math.max(bboxDiag, 1);
+    // Se l'ellisse aderisce bene e gli spigoli del rettangolo non sono netti, vince ellisse (o cerchio se quasi 1:1)
+    if (ellipseMatch.rmsEll < 0.085 && rectMatch.cornerCheck.avgRatio > 0.115 && ellipseMatch.rmsEll * 0.52 < rectNormRms) {
+      if (ellipseMatch.aspect <= 1.18 && circleMatch) {
+        const circlePts = [];
+        for (let i = 0; i <= 48; i++) {
+          const a = (i / 48) * Math.PI * 2;
+          circlePts.push({ x: cx + Math.cos(a) * circleMatch.avgR, y: cy + Math.sin(a) * circleMatch.avgR, pressure: 0.5 });
+        }
+        return { kind: 'circle', label: 'Forma: Cerchio', icon: '⭕', center: { x: cx, y: cy }, points: circlePts };
+      }
+      return { kind: ellipseMatch.kind, label: ellipseMatch.label, icon: ellipseMatch.icon, center: ellipseMatch.center, points: ellipseMatch.points };
+    }
+  }
+
+  if (rectMatch && (!triMatch || rectMatch.fit.rmsDist <= triMatch.fit.rmsDist * 1.1)) {
+    return {
+      kind: 'rectangle',
+      label: 'Forma: Rettangolo',
+      icon: '⬛',
+      center: rectMatch.center,
+      points: buildPolygonStrokePoints(rectMatch.vertices)
+    };
+  }
+
+  if (triMatch) {
+    return {
+      kind: 'triangle',
+      label: 'Forma: Triangolo',
+      icon: '🔺',
+      center: { x: cx, y: cy },
+      points: buildPolygonStrokePoints(triMatch.vertices)
+    };
+  }
+
+  if (ellipseMatch) {
+    return {
+      kind: ellipseMatch.kind,
+      label: ellipseMatch.label,
+      icon: ellipseMatch.icon,
+      center: ellipseMatch.center,
+      points: ellipseMatch.points
+    };
   }
 
   return null;
@@ -717,44 +814,49 @@ export function detectGeometricShape(rawPoints, {
   const closureDist = Math.hypot(endPt.x - startPt.x, endPt.y - startPt.y);
   if (closureDist / Math.max(pathLen, 1) > 0.18) return null;
 
+  const spacing = Math.max(3.0, Math.min(7.0, bboxDiag / 64));
+  const uPts = resamplePolyline(pts, spacing);
   const cx = minX + w / 2;
   const cy = minY + h / 2;
   const aspect = w / h;
-  const isSquareLike = aspect >= 0.78 && aspect <= 1.28;
+  const isSquareLike = aspect >= 0.76 && aspect <= 1.32;
+  const iso = _computeClosedCircularityMetrics(uPts);
 
   // 1. Cerchio
   let avgRadius = 0;
-  let radiusStdDev = Infinity;
+  let radiusCv = Infinity;
   let isCircle = false;
   if (allowCircle && isSquareLike) {
     let radiusSum = 0;
-    for (const p of pts) radiusSum += Math.hypot(p.x - cx, p.y - cy);
-    avgRadius = radiusSum / pts.length;
+    for (const p of uPts) radiusSum += Math.hypot(p.x - cx, p.y - cy);
+    avgRadius = radiusSum / uPts.length;
     let radiusVariance = 0;
-    for (const p of pts) radiusVariance += (Math.hypot(p.x - cx, p.y - cy) - avgRadius) ** 2;
-    radiusStdDev = Math.sqrt(radiusVariance / pts.length);
-    isCircle = avgRadius > 0 && (radiusStdDev / avgRadius) < 0.17;
+    for (const p of uPts) radiusVariance += (Math.hypot(p.x - cx, p.y - cy) - avgRadius) ** 2;
+    radiusCv = avgRadius > 0 ? Math.sqrt(radiusVariance / uPts.length) / avgRadius : Infinity;
+    isCircle = avgRadius > 0 && radiusCv < 0.175;
   }
 
-  // 2. Rettangolo
+  // 2. Rettangolo con verifica reale degli spigoli (evita che un cerchio venga scambiato per rettangolo)
   let isRect = false;
+  let rectRmsNorm = Infinity;
+  let rectCornerAvgRatio = 1;
+  const boxVerts = [
+    { x: minX, y: minY },
+    { x: maxX, y: minY },
+    { x: maxX, y: maxY },
+    { x: minX, y: maxY }
+  ];
   if (allowRect) {
     const idealRectPerimeter = 2 * (w + h);
     const rectPathRatio = pathLen / Math.max(idealRectPerimeter, 1);
-    const cornerTouchRadius = Math.min(Math.max(16, Math.min(w, h) * 0.42), Math.min(w, h) * 0.46);
-    const corners = [
-      { x: minX, y: minY },
-      { x: maxX, y: minY },
-      { x: maxX, y: maxY },
-      { x: minX, y: maxY }
-    ];
-    const cornersTouched = corners.every(c =>
-      pts.some(p => Math.hypot(p.x - c.x, p.y - c.y) < cornerTouchRadius)
-    );
-    isRect = cornersTouched && rectPathRatio > 0.85 && rectPathRatio < 1.2;
+    const cornerCheck = _checkRectangleCornerPresence(uPts, boxVerts);
+    const fit = _evaluateClosedPolygonFit(uPts, boxVerts);
+    rectRmsNorm = fit.rmsDist / Math.max(bboxDiag, 1);
+    rectCornerAvgRatio = cornerCheck.avgRatio;
+    isRect = cornerCheck.valid && rectPathRatio > 0.84 && rectPathRatio < 1.22 && fit.rmsDist <= Math.max(10, bboxDiag * 0.072);
   }
 
-  if (isCircle && (!isRect || radiusStdDev / avgRadius < 0.08)) {
+  if (isCircle && (!isRect || (iso.isoQuotient >= 0.855 && rectCornerAvgRatio > 0.10) || radiusCv * 0.58 < rectRmsNorm)) {
     const circlePts = [];
     const steps = 48;
     for (let i = 0; i <= steps; i++) {
@@ -774,34 +876,20 @@ export function detectGeometricShape(rawPoints, {
     };
   }
 
-  if (isRect) {
-    return {
-      kind: 'rectangle',
-      label: 'Forma: Rettangolo',
-      icon: '⬛',
-      center: { x: cx, y: cy },
-      points: buildPolygonStrokePoints([
-        { x: minX, y: minY },
-        { x: maxX, y: minY },
-        { x: maxX, y: maxY },
-        { x: minX, y: maxY }
-      ])
-    };
-  }
-
-  // 3. Ellisse (se forma ovale ben aderente)
-  if (allowCircle && aspect >= 0.34 && aspect <= 2.95) {
+  // 3. Ellisse (valutata prima di rettangolo ambiguo quando la forma è chiaramente ovale)
+  let ellipseMatch = null;
+  if (allowCircle && aspect >= 0.32 && aspect <= 3.10) {
     const rx = w * 0.5;
     const ry = h * 0.5;
     let errSqSum = 0;
-    for (const p of pts) {
+    for (const p of uPts) {
       const rNorm = Math.hypot((p.x - cx) / rx, (p.y - cy) / ry);
       errSqSum += (rNorm - 1) ** 2;
     }
-    const rmsEll = Math.sqrt(errSqSum / pts.length);
+    const rmsEll = Math.sqrt(errSqSum / uPts.length);
     const ellipsePerim = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
     const ellRatio = pathLen / Math.max(ellipsePerim, 1);
-    if (rmsEll < 0.135 && ellRatio > 0.82 && ellRatio < 1.22) {
+    if (rmsEll < 0.14 && ellRatio > 0.80 && ellRatio < 1.24) {
       const ellPts = [];
       const steps = 48;
       for (let i = 0; i <= steps; i++) {
@@ -812,19 +900,40 @@ export function detectGeometricShape(rawPoints, {
           pressure: 0.5
         });
       }
-      return {
+      ellipseMatch = {
         kind: 'ellipse',
         label: 'Forma: Ellisse',
         icon: '⭕',
         center: { x: cx, y: cy },
-        points: ellPts
+        points: ellPts,
+        rmsEll
       };
     }
   }
 
+  if (ellipseMatch && (!isRect || (ellipseMatch.rmsEll < 0.085 && rectCornerAvgRatio > 0.115 && ellipseMatch.rmsEll * 0.52 < rectRmsNorm))) {
+    return {
+      kind: ellipseMatch.kind,
+      label: ellipseMatch.label,
+      icon: ellipseMatch.icon,
+      center: ellipseMatch.center,
+      points: ellipseMatch.points
+    };
+  }
+
+  if (isRect) {
+    return {
+      kind: 'rectangle',
+      label: 'Forma: Rettangolo',
+      icon: '⬛',
+      center: { x: cx, y: cy },
+      points: buildPolygonStrokePoints(boxVerts)
+    };
+  }
+
   // 4. Triangolo
   if (allowTriangle) {
-    const triVerts = detectTriangleVertices(pts, pathLen, bboxDiag);
+    const triVerts = detectTriangleVertices(uPts, pathLen, bboxDiag);
     if (triVerts) {
       return {
         kind: 'triangle',

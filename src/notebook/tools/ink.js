@@ -5,7 +5,12 @@
  */
 
 import { state, viewport } from '../../shared/core/state.js';
-import { getDeviceProfile } from '../platform/profiles/index.js';
+import {
+  getDeviceProfile,
+  getPenCapabilities,
+  getAdaptiveDedupMinDistPx,
+  getAdaptivePressureTauMs
+} from '../platform/profiles/index.js';
 import { SHAPE_CAPABLE_TOOLS } from '../render/canvas-helpers.js';
 import { emit } from '../../shared/core/events.js';
 import { showToast } from '../../shared/ui-components/toast.js';
@@ -63,7 +68,15 @@ export function beginInkStroke(point) {
     _hasSeenRealPressure: point.pointerType === 'pen' && !hasSyntheticInitial,
     _syntheticPointCount: hasSyntheticInitial ? 1 : 0,
     _needsOverlayRebase: false,
-    _stabilizer: createStrokeStabilizer(initialPt, { platform: state.platform.family }),
+    _stabilizer: (() => {
+      const caps = getPenCapabilities();
+      const profile = getDeviceProfile(state.platform?.family);
+      return createStrokeStabilizer(initialPt, {
+        platform: state.platform.family,
+        dtMsHint: caps.pointerMedianDtMs || caps.frameMedianDtMs,
+        pressureTauMs: getAdaptivePressureTauMs(profile, caps)
+      });
+    })(),
     _drawnIdx: 0,
     _lastSnapCheck: 0,
     points: [{
@@ -111,7 +124,12 @@ export function moveInkStroke(pageData, e) {
   if (!state.currentStroke) return;
   const coalesced = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : null;
   const events = (coalesced && coalesced.length > 0) ? coalesced : [e];
-  const minDist = getDeviceProfile(state.platform?.family).input.dedupCoalescedMinDistPx || 0;
+  const profile = getDeviceProfile(state.platform?.family);
+  const caps = getPenCapabilities();
+  const minDist = getAdaptiveDedupMinDistPx(profile, {
+    scale: viewport.scale,
+    refreshTier: caps.refreshTier
+  });
 
   const strokePts = state.currentStroke.points;
   const lastStrokePt = strokePts && strokePts.length > 0 ? strokePts[strokePts.length - 1] : null;
@@ -125,7 +143,8 @@ export function moveInkStroke(pageData, e) {
       if (points.length > 0) {
         const prev = points[points.length - 1];
         const d = Math.hypot(pt.x - prev.x, pt.y - prev.y);
-        if (d < minDist) {
+        const dp = Math.abs((pt.pressure || 0) - (prev.pressure || 0));
+        if (d < minDist && dp < 0.035) {
           if (!pt._pressureFallback && prev._pressureFallback) {
             points[points.length - 1] = pt;
           }
@@ -133,7 +152,8 @@ export function moveInkStroke(pageData, e) {
         }
       } else if (lastStrokePt && !(state.currentStroke._pendingInitialPressure && !pt._pressureFallback)) {
         const d = Math.hypot(pt.x - lastStrokePt.x, pt.y - lastStrokePt.y);
-        if (d < minDist) {
+        const dp = Math.abs((pt.pressure || 0) - (lastStrokePt.pressure || 0));
+        if (d < minDist && dp < 0.035) {
           continue;
         }
       }

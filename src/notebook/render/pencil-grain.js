@@ -14,6 +14,7 @@ import { state } from '../../shared/core/state.js';
 import { parseHexRgb } from './canvas-helpers.js';
 import { fastHypot } from '../../shared/core/helpers.js';
 import { computeTiltNorm } from '../tools/ink-calibration.js';
+import { getPenCapabilities } from '../platform/profiles/index.js';
 
 const _pencilPtB = { x: 0, y: 0 };
 const _pencilSegCurve = { linear: false, m1x: 0, m1y: 0, m2x: 0, m2y: 0 };
@@ -239,6 +240,8 @@ export function renderPencilDot(ctx, pt, w, resolvedColor, opacity, seed) {
 
 function _buildPencilSpine(pts, widths, fromIdx, toIdx, smoothness) {
   const spine = [];
+  const caps = getPenCapabilities();
+  const plat = state.platform.family;
   for (let i = Math.max(1, fromIdx); i <= toIdx; i++) {
     const p0 = pts[i >= 2 ? i - 2 : 0];
     const p1 = pts[i - 1];
@@ -249,7 +252,7 @@ function _buildPencilSpine(pts, widths, fromIdx, toIdx, smoothness) {
     const pr2 = p2.pressure != null ? p2.pressure : 0.5;
     const t1Norm = computeTiltNorm(p1), t2Norm = computeTiltNorm(p2);
     const segLen = fastHypot(p2.x - p1.x, p2.y - p1.y);
-    const steps = computePlatformSegmentSteps(segLen, smoothness, state.platform.family);
+    const steps = computePlatformSegmentSteps(segLen, smoothness, plat, caps);
     if (spine.length === 0) {
       spine.push({ x: p1.x, y: p1.y, w: w1, p: pr1, t: t1Norm });
     }

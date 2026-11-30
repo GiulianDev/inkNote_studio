@@ -12,7 +12,7 @@
  */
 
 import { state, viewport } from '../../shared/core/state.js';
-import { getDeviceProfile } from '../platform/profiles/index.js';
+import { getDeviceProfile, recordPenCapabilityEvent } from '../platform/profiles/index.js';
 import { emit } from '../../shared/core/events.js';
 import {
   getCanvasCoords, invalidateStrokeRect, resetPointPool,
@@ -94,6 +94,7 @@ export function handlePointerDown(e, pageData) {
     return;
   }
 
+  recordPenCapabilityEvent(e);
   const penEraser = isPenEraser(e);
 
   if (penEraser || state.activeTool === 'eraser') {
@@ -244,6 +245,7 @@ export function handlePointerMove(e, pageData) {
   if (!isTextToolGesture && !isLassoTouchGesture && palmCheck && !isPenLike) return;
   if (viewport.isPanning || viewport.isPinching) return;
 
+  recordPenCapabilityEvent(e);
   // Fix A.1: ignora hover durante stroke attivo secondo il profilo dispositivo
   const profile = getDeviceProfile(state.platform?.family);
   if (state.isDrawing && profile.input.shouldIgnoreUnpressedPenMove(e, state)) return;

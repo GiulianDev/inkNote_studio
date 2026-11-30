@@ -12,7 +12,12 @@ import {
   SHAPE_CAPABLE_TOOLS, isPaperDark, sliderToBaseSize
 } from '../render/canvas-helpers.js';
 import { fastHypot } from '../../shared/core/helpers.js';
-import { getDeviceProfile } from '../platform/profiles/index.js';
+import {
+  getDeviceProfile,
+  getPenCapabilities,
+  getAdaptivePressureTauMs,
+  recordDisplayFrameInterval
+} from '../platform/profiles/index.js';
 import { checkForScribble, drawScribbleSegment } from './scribble.js';
 import { trySnapLineDuringDraw, trySnapGeometricShapeDuringDraw } from './shapes/shapes.js';
 import {
@@ -101,7 +106,13 @@ function _processPointerPoint(rawPoint, pageData) {
 
   if (!stroke._stabilizer) {
     const firstPt = stroke.points[0] || rawPoint;
-    stroke._stabilizer = createStrokeStabilizer(firstPt, { platform: state.platform.family });
+    const caps = getPenCapabilities();
+    const profile = getDeviceProfile(state.platform?.family);
+    stroke._stabilizer = createStrokeStabilizer(firstPt, {
+      platform: state.platform.family,
+      dtMsHint: caps.pointerMedianDtMs || caps.frameMedianDtMs,
+      pressureTauMs: getAdaptivePressureTauMs(profile, caps)
+    });
   }
 
   if (rawPoint.pointerType === 'pen' && !rawPoint._pressureFallback) {
@@ -320,8 +331,16 @@ export function scheduleFlush(pageData) {
   _flushState.rafId = requestAnimationFrame(_doFlush);
 }
 
-function _doFlush() {
+let _lastRafFrameTs = 0;
+
+function _doFlush(rafTs = 0) {
   _flushState.rafId = null;
+  if (Number.isFinite(rafTs) && rafTs > 0) {
+    if (_lastRafFrameTs > 0) {
+      recordDisplayFrameInterval(rafTs - _lastRafFrameTs);
+    }
+    _lastRafFrameTs = rafTs;
+  }
   const pageData = _flushState.pageData;
   const batch = _takeBuffer();
   _flushState.pageData = null;

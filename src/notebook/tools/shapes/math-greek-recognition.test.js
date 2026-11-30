@@ -274,3 +274,99 @@ test('curly braces render with sleek Word/LaTeX proportions and vertical stems, 
   assert.ok(pw <= 18.5, `Expected restrained paren width <= 18.5px, got ${pw}`);
 });
 
+test('recognizeGreekSingleStroke supports alternate stroke orders/directions (α, β, θ, φ, μ, π, λ)', () => {
+  // α variante alto-sinistra / pancia antioraria + gamba destra
+  const alphaAlt = [
+    ...cubicPts({ x: 140, y: 106 }, { x: 103, y: 103 }, { x: 98, y: 162 }, { x: 124, y: 168 }, 14),
+    ...cubicPts({ x: 124, y: 168 }, { x: 146, y: 168 }, { x: 160, y: 126 }, { x: 162, y: 108 }, 12).slice(1),
+    ...cubicPts({ x: 162, y: 108 }, { x: 160, y: 140 }, { x: 162, y: 162 }, { x: 168, y: 167 }, 10).slice(1)
+  ];
+  assert.equal(recognizeGreekSingleStroke(addJitter(alphaAlt, 0.8))?.symbol, 'α');
+
+  // β variante disegnata dall'alto al basso sullo stelo, poi risale e fa le due gobbe
+  const betaTopDown = [
+    ...sampleLine(112, 104, 105, 195, 10),
+    ...sampleLine(105, 195, 118, 120, 8).slice(1),
+    ...cubicPts({ x: 118, y: 120 }, { x: 122, y: 100 }, { x: 162, y: 100 }, { x: 158, y: 124 }, 12).slice(1),
+    ...cubicPts({ x: 158, y: 124 }, { x: 154, y: 140 }, { x: 128, y: 143 }, { x: 126, y: 144 }, 8).slice(1),
+    ...cubicPts({ x: 126, y: 144 }, { x: 168, y: 146 }, { x: 168, y: 186 }, { x: 116, y: 178 }, 14).slice(1)
+  ];
+  assert.equal(recognizeGreekSingleStroke(addJitter(betaTopDown, 0.8))?.symbol, 'β');
+
+  // θ a 1 tratto con ovale partito dall'alto (-π/2) e chiuso fino alla barra centrale
+  const thetaTop = [];
+  for (let i = 0; i <= 32; i++) {
+    const a = -Math.PI * 0.5 + (i / 32) * Math.PI * 2;
+    thetaTop.push({ x: 200 + Math.cos(a) * 24, y: 200 + Math.sin(a) * 30 });
+  }
+  thetaTop.push(...sampleLine(200, 170, 176, 200, 5).slice(1));
+  thetaTop.push(...sampleLine(176, 200, 224, 200, 8).slice(1));
+  assert.equal(recognizeGreekSingleStroke(addJitter(thetaTop, 0.8))?.symbol, 'θ');
+
+  // φ a 1 tratto partendo dall'ovale e finendo con la barra verticale
+  const phiOvalFirst = [];
+  for (let i = 0; i <= 32; i++) {
+    const a = -Math.PI * 0.5 + (i / 32) * Math.PI * 2;
+    phiOvalFirst.push({ x: 200 + Math.cos(a) * 28, y: 200 + Math.sin(a) * 18 });
+  }
+  phiOvalFirst.push(...sampleLine(200, 182, 200, 165, 4).slice(1));
+  phiOvalFirst.push(...sampleLine(200, 165, 200, 238, 12).slice(1));
+  assert.equal(recognizeGreekSingleStroke(addJitter(phiOvalFirst, 0.8))?.symbol, 'φ');
+
+  // μ disegnato partendo dall'alto dello stelo sinistro
+  const muTopDown = [
+    ...sampleLine(110, 108, 106, 170, 10),
+    ...sampleLine(106, 170, 114, 112, 8).slice(1),
+    ...cubicPts({ x: 114, y: 112 }, { x: 112, y: 158 }, { x: 140, y: 162 }, { x: 154, y: 110 }, 16).slice(1),
+    ...cubicPts({ x: 154, y: 110 }, { x: 150, y: 148 }, { x: 156, y: 158 }, { x: 170, y: 150 }, 10).slice(1)
+  ];
+  assert.equal(recognizeGreekSingleStroke(addJitter(muTopDown, 0.8))?.symbol, 'μ');
+
+  // λ a 1 tratto partendo dalla gamba in basso a sinistra
+  const lambdaFromLeft = samplePolyline([
+    { x: 106, y: 168 },
+    { x: 135, y: 134 },
+    { x: 116, y: 102 },
+    { x: 136, y: 134 },
+    { x: 164, y: 168 }
+  ], 8);
+  assert.equal(recognizeGreekSingleStroke(addJitter(lambdaFromLeft, 0.8))?.symbol, 'λ');
+});
+
+test('recognizeGreekMultiStroke is order-independent for θ, φ, ψ, π, λ', () => {
+  const oval = [];
+  for (let i = 0; i <= 32; i++) {
+    const a = (i / 32) * Math.PI * 2;
+    oval.push({ x: 200 + Math.cos(a) * 22, y: 200 + Math.sin(a) * 28 });
+  }
+
+  // θ: barra orizzontale PRIMA, ovale DOPO
+  const thetaBarFirst = { points: sampleLine(176, 200, 224, 200, 10) };
+  assert.equal(recognizeGreekMultiStroke(oval, [thetaBarFirst])?.symbol, 'θ');
+
+  // φ: barra verticale PRIMA, ovale DOPO
+  const phiBarFirst = { points: sampleLine(200, 160, 200, 240, 10) };
+  assert.equal(recognizeGreekMultiStroke(oval, [phiBarFirst])?.symbol, 'φ');
+
+  // ψ: asta verticale PRIMA, coppa U DOPO
+  const psiStemFirst = { points: sampleLine(305, 165, 305, 248, 12) };
+  const uCup = cubicPts({ x: 280, y: 180 }, { x: 282, y: 230 }, { x: 328, y: 230 }, { x: 330, y: 180 }, 20);
+  assert.equal(recognizeGreekMultiStroke(uCup, [psiStemFirst])?.symbol, 'ψ');
+
+  // π: tetto PRIMA, gamba1, poi gamba2 per ultima
+  const roof = { points: sampleLine(400, 190, 456, 190, 12) };
+  const leg1 = { points: sampleLine(410, 190, 410, 245, 10) };
+  const leg2 = sampleLine(445, 190, 445, 245, 10);
+  assert.equal(recognizeGreekMultiStroke(leg2, [roof, leg1])?.symbol, 'π');
+
+  // λ: gamba `/` PRIMA, diagonale `\` DOPO
+  const legSlashFirst = { points: sampleLine(528, 200, 505, 235, 10) };
+  const mainDiagSecond = sampleLine(510, 170, 550, 235, 12);
+  assert.equal(recognizeGreekMultiStroke(mainDiagSecond, [legSlashFirst])?.symbol, 'λ');
+
+  // "X" resta rifiutata anche in ordine inverso
+  const crossTopLeftToBotRight = sampleLine(505, 170, 550, 235, 12);
+  const crossTopRightToBotLeft = { points: sampleLine(550, 170, 505, 235, 12) };
+  assert.equal(recognizeGreekMultiStroke(crossTopLeftToBotRight, [crossTopRightToBotLeft]), null);
+});
+

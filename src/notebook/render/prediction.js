@@ -7,13 +7,23 @@
 
 import { state } from '../../shared/core/state.js';
 import { PAGE_WIDTH, PAGE_HEIGHT, sliderToBaseSize, getEffectiveColor, isPaperDark } from './canvas-helpers.js';
-import { getDeviceProfile } from '../platform/profiles/index.js';
+import {
+  getDeviceProfile,
+  getPenCapabilities,
+  getAdaptivePredictionDpr
+} from '../platform/profiles/index.js';
 import { getPressureParams, computePredictionWidth } from '../tools/ink-calibration.js';
 
 const PREDICTION_ALPHA = 0.40;
 
 function _getPredictionDpr() {
-  return getDeviceProfile(state.platform?.family).rendering.predictionDpr || 1;
+  const profile = getDeviceProfile(state.platform?.family);
+  const caps = getPenCapabilities();
+  const deviceDpr = state.platform?.dpr || (typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1;
+  return getAdaptivePredictionDpr(profile, {
+    deviceDpr,
+    refreshTier: caps.refreshTier
+  });
 }
 
 export function ensurePredictionCanvas(pageData) {
@@ -114,6 +124,7 @@ export function drawPredictions(pageData, events, rect) {
   const last = stroke.points[stroke.points.length - 1];
   const pressureParams = getPressureParams();
   const baseSize = sliderToBaseSize(stroke.size != null ? stroke.size : state.strokeWidth);
+  const caps = getPenCapabilities();
   const strokeW = computePredictionWidth({
     tool: stroke.tool || state.activeTool,
     baseSize,
@@ -121,7 +132,10 @@ export function drawPredictions(pageData, events, rect) {
     predictedEvents: events,
     inkParams: stroke.inkParams || pressureParams,
     platform: state.platform.family,
-    sensitivity: pressureParams.sensitivity
+    sensitivity: pressureParams.sensitivity,
+    hasDynamicPressure: caps.hasDynamicPressure,
+    observedPressureMin: caps.pressureMin,
+    observedPressureMax: caps.pressureMax
   });
   const inkDark = isPaperDark(state.isDarkMode, state.paperColor);
   const strokeOpacity = stroke.opacity != null ? stroke.opacity : 1.0;

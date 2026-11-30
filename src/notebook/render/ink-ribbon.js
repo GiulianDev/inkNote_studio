@@ -11,6 +11,7 @@ import {
   prepareSegmentCurve,
   evalSegmentCurveInto
 } from './stroke-geometry.js';
+import { getPenCapabilities } from '../platform/profiles/index.js';
 import { fastHypot } from '../../shared/core/helpers.js';
 
 const _ribbonPtB = { x: 0, y: 0 };
@@ -121,6 +122,7 @@ export function buildContinuousInkRibbonGeometry(renderPts, widths, smoothness, 
     spine.push({ x, y, r });
   };
 
+  const caps = getPenCapabilities();
   pushNode(renderPts[0].x, renderPts[0].y, widths[0]);
   for (let i = 1; i < n; i++) {
     const p0 = renderPts[i >= 2 ? i - 2 : 0];
@@ -130,7 +132,7 @@ export function buildContinuousInkRibbonGeometry(renderPts, widths, smoothness, 
     const w1 = widths[i - 1];
     const w2 = widths[i];
     const segLen = fastHypot(p2.x - p1.x, p2.y - p1.y);
-    const steps = computePlatformSegmentSteps(segLen, smoothness, platform);
+    const steps = computePlatformSegmentSteps(segLen, smoothness, platform, caps);
     if (steps === 1) {
       pushNode(p2.x, p2.y, w2);
       continue;

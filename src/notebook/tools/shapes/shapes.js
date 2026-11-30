@@ -26,6 +26,7 @@ import { pushHistory } from '../../history/history.js';
 import { scheduleSave } from '../../../shared/persistence/autosave.js';
 import {
   findArrowTipTarget,
+  findThreeStrokeArrowTarget,
   findImplicationArrowTarget,
   buildImplicationArrowGeometry,
   analyzeSingleStrokeArrow
@@ -239,7 +240,7 @@ function buildOpenPolylineStrokePoints(vertices, step = 8) {
   return out;
 }
 
-function buildSymmetricArrowHeadPoints(tip, dirX, dirY, wingLen, halfAngleDeg = 28) {
+function _computeSymmetricArrowWingTips(tip, dirX, dirY, wingLen, halfAngleDeg = 28) {
   const halfAngle = halfAngleDeg * Math.PI / 180;
   const cosA = Math.cos(halfAngle);
   const sinA = Math.sin(halfAngle);
@@ -253,6 +254,11 @@ function buildSymmetricArrowHeadPoints(tip, dirX, dirY, wingLen, halfAngleDeg = 
     x: tip.x - dirX * wingLen * cosA - px * wingLen * sinA,
     y: tip.y - dirY * wingLen * cosA - py * wingLen * sinA
   };
+  return { w1, w2 };
+}
+
+function buildSymmetricArrowHeadPoints(tip, dirX, dirY, wingLen, halfAngleDeg = 28) {
+  const { w1, w2 } = _computeSymmetricArrowWingTips(tip, dirX, dirY, wingLen, halfAngleDeg);
   return buildOpenPolylineStrokePoints([w1, tip, w2], 6);
 }
 
@@ -335,6 +341,55 @@ function detectArrowTipOnLine(stroke, pageData, cleanPts) {
   );
   _invalidateStrokeCaches(stroke);
   showToast('Forma: Punta freccia', '➡️');
+  triggerSnapAnimation(pageData);
+  return true;
+}
+
+function detectThreeStrokeArrow(stroke, pageData, cleanPts) {
+  if (!pageData || !Array.isArray(pageData.strokes) || pageData.strokes.length < 2) return false;
+  const match = findThreeStrokeArrowTarget(cleanPts || stroke.points, pageData.strokes);
+  if (!match) return false;
+
+  const shaftStroke = pageData.strokes[match.shaftIndex];
+  const wing1Stroke = pageData.strokes[match.wing1Index];
+  const tail = match.target.tail;
+  let finalEnd = { x: match.target.end.x, y: match.target.end.y };
+  let dirX = match.target.dirX;
+  let dirY = match.target.dirY;
+
+  if (shaftStroke) {
+    if (match.isStraight) {
+      if (state.snapLines) {
+        const snapped = applyAngleSnap(tail, finalEnd, null, false);
+        finalEnd = { x: snapped.x, y: snapped.y };
+      }
+      const dx = finalEnd.x - tail.x;
+      const dy = finalEnd.y - tail.y;
+      const len = Math.hypot(dx, dy);
+      if (len > 1) {
+        dirX = dx / len;
+        dirY = dy / len;
+      }
+      shaftStroke.points = buildOpenPolylineStrokePoints([{ x: tail.x, y: tail.y }, finalEnd], 4);
+      _invalidateStrokeCaches(shaftStroke);
+    } else if (Array.isArray(match.target.smoothedPoints) && match.target.smoothedPoints.length >= 2) {
+      shaftStroke.points = match.target.smoothedPoints;
+      _invalidateStrokeCaches(shaftStroke);
+    }
+  }
+
+  const { w1, w2 } = _computeSymmetricArrowWingTips(finalEnd, dirX, dirY, match.wingLen);
+  if (wing1Stroke) {
+    wing1Stroke.points = buildOpenPolylineStrokePoints([w1, finalEnd], 6);
+    _invalidateStrokeCaches(wing1Stroke);
+  }
+  stroke.points = buildOpenPolylineStrokePoints([finalEnd, w2], 6);
+  _invalidateStrokeCaches(stroke);
+
+  if (pageData.canvas && pageData.ctx) {
+    redrawPageCanvas(pageData);
+  }
+  showToast('Forma: Freccia', '➡️');
   triggerSnapAnimation(pageData);
   return true;
 }
@@ -430,6 +485,11 @@ export function detectReleaseShapeOrSymbol(stroke, pageData, extraStrokes = []) 
     return true;
   }
 
+  // 2b. Freccia 3 tratti: asta + due alette disegnate separatamente
+  if (allowArrow && pts.length >= 2 && detectThreeStrokeArrow(stroke, pageData, pts)) {
+    return true;
+  }
+
   // 3. Lettere greche multi-tratto (θ, φ, ψ, π, λ)
   if (allowGreek && pageData && Array.isArray(pageData.strokes) && pageData.strokes.length > 0) {
     const greekMulti = recognizeGreekMultiStroke(pts, pageData.strokes);
@@ -463,7 +523,7 @@ export function detectReleaseShapeOrSymbol(stroke, pageData, extraStrokes = []) 
   const bboxDiag = Math.hypot(maxX - minX, maxY - minY);
 
   // 4. Freccia 1 tratto continuo (asta dritta o curva + 2 alette alla fine)
-  if (allowArrow && pts.length >= 8 && bboxDiag >= 42 && detectSingleStrokeArrow(stroke, pageData, extraStrokes, pts)) {
+  if (allowArrow && pts.length >= 7 && bboxDiag >= 30 && detectSingleStrokeArrow(stroke, pageData, extraStrokes, pts)) {
     return true;
   }
 
@@ -475,7 +535,7 @@ export function detectReleaseShapeOrSymbol(stroke, pageData, extraStrokes = []) 
     return true;
   }
 
-  if (pts.length < 6 || bboxDiag < 22) return false;
+  if (pts.length < 5 || bboxDiag < 18) return false;
 
   // 6. Simboli matematici a 1 tratto: (), [], {}, ∑
   if (allowMath) {

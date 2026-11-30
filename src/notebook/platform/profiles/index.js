@@ -56,4 +56,41 @@ export function getActiveDeviceProfile(familyOrPlatform) {
   return _activeProfile;
 }
 
-export { desktopProfile, iosProfile, androidProfile };
+import {
+  createPenCapabilityTracker,
+  classifyPressureResolution,
+  getAdaptiveDedupMinDistPx,
+  getAdaptivePressureTauMs,
+  getAdaptivePredictionDpr,
+  getAdaptiveSegmentSteps
+} from './capabilities.js';
+
+const _penCapabilityTracker = createPenCapabilityTracker();
+
+export function recordPenCapabilityEvent(e) {
+  return _penCapabilityTracker.recordPointerEvent(e);
+}
+
+export function recordDisplayFrameInterval(dtMs) {
+  _penCapabilityTracker.recordFrameInterval(dtMs);
+}
+
+export function getPenCapabilities() {
+  return _penCapabilityTracker.getSnapshot();
+}
+
+export function resetPenCapabilities() {
+  _penCapabilityTracker.reset();
+}
+
+export {
+  desktopProfile,
+  iosProfile,
+  androidProfile,
+  createPenCapabilityTracker,
+  classifyPressureResolution,
+  getAdaptiveDedupMinDistPx,
+  getAdaptivePressureTauMs,
+  getAdaptivePredictionDpr,
+  getAdaptiveSegmentSteps
+};

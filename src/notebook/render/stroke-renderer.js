@@ -30,7 +30,7 @@ import {
   computeTiltNorm,
   LEGACY_PRESSURE_PARAMS
 } from '../tools/ink-calibration.js';
-import { getDeviceProfile } from '../platform/profiles/index.js';
+import { getDeviceProfile, getPenCapabilities } from '../platform/profiles/index.js';
 import {
   getInkCircleBuffer,
   acquireClearedStrokeScratch,
@@ -451,6 +451,7 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
       let buf = getInkCircleBuffer();
       let prevDx = 0, prevDy = 0, prevLen = 0;
 
+      const caps = getPenCapabilities();
       targetCtx.beginPath();
       for (let i = 1; i < n; i++) {
         const p0 = renderPts[i >= 2 ? i - 2 : 0];
@@ -459,7 +460,7 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
         const p3 = renderPts[i + 1 < n ? i + 1 : n - 1];
         const w1 = widths[i - 1], w2 = widths[i];
         const segLen = fastHypot(p2.x - p1.x, p2.y - p1.y);
-        const steps = computePlatformSegmentSteps(segLen, smoothness, state.platform.family);
+        const steps = computePlatformSegmentSteps(segLen, smoothness, state.platform.family, caps);
         if (cIdx + steps * 3 + 3 > buf.length) {
           buf = getInkCircleBuffer(cIdx + steps * 3 + 3);
         }
@@ -565,6 +566,7 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
     return;
   }
 
+  const renderCaps = getPenCapabilities();
   for (let i = 1; i < n; i++) {
     const p0 = renderPts[i >= 2 ? i - 2 : 0];
     const p1 = renderPts[i - 1];
@@ -572,7 +574,7 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
     const p3 = renderPts[i + 1 < n ? i + 1 : n - 1];
     const w1 = widths[i - 1], w2 = widths[i];
     const segLen = fastHypot(p2.x - p1.x, p2.y - p1.y);
-    const steps = computePlatformSegmentSteps(segLen, smoothness, state.platform.family);
+    const steps = computePlatformSegmentSteps(segLen, smoothness, state.platform.family, renderCaps);
     _ptA.x = p1.x;
     _ptA.y = p1.y;
     let wa = w1;
@@ -698,6 +700,7 @@ export function drawIncrementalBatch(ctx, stroke, fromIdx, dpr = 1) {
     let cIdx = 0;
     let buf = getInkCircleBuffer();
     let prevDx = 0, prevDy = 0, prevLen = 0;
+    const batchCaps = getPenCapabilities();
 
     ctx.beginPath();
     for (let i = firstSegEnd; i < n; i++) {
@@ -712,7 +715,7 @@ export function drawIncrementalBatch(ctx, stroke, fromIdx, dpr = 1) {
         getTiltNorm(p2), getSpeedNorm(p2), getTaper(i, n, stroke.tool, false), baseSize, inkParams) *
         getPointNibFactor(pts, i, stroke.tool, nibMinSpan));
       const segLen = fastHypot(p2.x - p1.x, p2.y - p1.y);
-      const steps = computePlatformSegmentSteps(segLen, smoothness, state.platform.family);
+      const steps = computePlatformSegmentSteps(segLen, smoothness, state.platform.family, batchCaps);
       if (cIdx + steps * 3 > buf.length) {
         buf = getInkCircleBuffer(cIdx + steps * 3);
       }
@@ -778,6 +781,7 @@ export function drawIncrementalBatch(ctx, stroke, fromIdx, dpr = 1) {
       ctx.fill();
     }
   } else {
+    const batchCaps = getPenCapabilities();
     for (let i = firstSegEnd; i < n; i++) {
       const p0 = pts[i >= 2 ? i - 2 : 0];
       const p1 = pts[i - 1];
@@ -790,7 +794,7 @@ export function drawIncrementalBatch(ctx, stroke, fromIdx, dpr = 1) {
         getTiltNorm(p2), getSpeedNorm(p2), getTaper(i, n, stroke.tool, false), baseSize, inkParams) *
         getPointNibFactor(pts, i, stroke.tool, nibMinSpan));
       const segLen = fastHypot(p2.x - p1.x, p2.y - p1.y);
-      const steps = computePlatformSegmentSteps(segLen, smoothness, state.platform.family);
+      const steps = computePlatformSegmentSteps(segLen, smoothness, state.platform.family, batchCaps);
       _ptA.x = p1.x;
       _ptA.y = p1.y;
       let wa = w1;

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   findArrowTipTarget,
+  findThreeStrokeArrowTarget,
   findImplicationArrowTarget,
   buildImplicationArrowGeometry,
   analyzeSingleStrokeArrow
@@ -277,4 +278,55 @@ test('handles 120/240Hz sub-pixel backward jitter near tip in 1-stroke arrow wit
   assert.ok(Math.abs(single.rawTip.x - 252) <= 2, `Expected tip near x=252, got x=${single.rawTip.x}`);
 });
 
+test('recognizes 3-stroke arrow (shaft + wing1 + wing2) on straight and curved shafts', () => {
+  const shaft = { points: sampleLine(100, 200, 260, 200, 14) };
+  const wing1 = { points: sampleLine(260, 200, 240, 184, 5) };
+  const wing2 = sampleLine(242, 215, 259, 201, 5); // disegnata anche dall'esterno verso la punta
 
+  const match = findThreeStrokeArrowTarget(wing2, [shaft, wing1]);
+  assert.ok(match, 'Expected 3-stroke straight arrow to match');
+  assert.equal(match.shaftIndex, 0);
+  assert.equal(match.wing1Index, 1);
+  assert.equal(match.isStraight, true);
+  assert.ok(match.target.dirX > 0.99);
+
+  // Anche con asta curva
+  const curved = [];
+  for (let i = 0; i <= 18; i++) {
+    const a = Math.PI - (i / 18) * (Math.PI * 0.5);
+    curved.push({ x: 220 + Math.cos(a) * 100, y: 120 + Math.sin(a) * 100 });
+  }
+  const cWing1 = { points: sampleLine(220, 220, 204, 206, 5) };
+  const cWing2 = sampleLine(221, 221, 203, 234, 5);
+  const cMatch = findThreeStrokeArrowTarget(cWing2, [{ points: curved }, cWing1]);
+  assert.ok(cMatch, 'Expected 3-stroke curved arrow to match');
+  assert.equal(cMatch.isStraight, false);
+  assert.ok(cMatch.target.dirX > 0.85);
+});
+
+test('recognizes compact/fast arrows and U-curved 1-stroke arrows', () => {
+  // Freccia compatta 2-tratti (asta 34px, punta 3 punti veloce leggermente inclinata)
+  const shortShaft = { points: sampleLine(100, 200, 134, 200, 8) };
+  const angledChevron = [
+    { x: 122, y: 192 },
+    { x: 136, y: 199 },
+    { x: 123, y: 210 }
+  ];
+  const match2 = findArrowTipTarget(angledChevron, [shortShaft]);
+  assert.ok(match2, 'Expected compact angled 2-stroke arrow to match');
+
+  // Arco a U quasi semicircolare in 1 tratto (punta finale ha maxDist vicino al vertice alto o laterale)
+  const uArc = [];
+  for (let i = 0; i <= 20; i++) {
+    const t = i / 20;
+    const angle = Math.PI * (1 - t); // da sinistra (100, 200) scende a (160, 260) e risale a (220, 200)
+    uArc.push({ x: 160 + Math.cos(angle) * 60, y: 200 + Math.sin(angle) * 60 });
+  }
+  const wing1 = sampleLine(220, 200, 210, 214, 3).slice(1);
+  const back = sampleLine(210, 214, 220, 200, 3).slice(1);
+  const wing2 = sampleLine(220, 200, 230, 214, 3).slice(1);
+  const resU = analyzeSingleStrokeArrow([...uArc, ...wing1, ...back, ...wing2]);
+  assert.ok(resU, 'Expected U-curved 1-stroke arrow to match via turn fallback');
+  assert.equal(resU.isStraight, false);
+  assert.ok(resU.dirY < -0.7, `Expected upward exit tangent, got dirY=${resU.dirY}`);
+});

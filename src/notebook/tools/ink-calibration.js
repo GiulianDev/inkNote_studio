@@ -122,17 +122,57 @@ export function normalizePenPressure(rawPressure, {
   platform = 'desktop',
   sensitivity = DEFAULT_PRESSURE_SENSITIVITY,
   isDrawing = false,
-  lastValidPressure = 0
+  lastValidPressure = 0,
+  hasDynamicPressure = null,
+  observedPressureMin = null,
+  observedPressureMax = null
 } = {}) {
   const sens = _clamp(Number.isFinite(sensitivity) ? sensitivity : DEFAULT_PRESSURE_SENSITIVITY, 0, 100);
   const userGain = Math.pow(2.2, (sens - 50) / 50); // 0 -> ~0.45x, 50 -> 1.0x, 100 -> 2.2x
   const profile = getDeviceProfile(platform);
-  const platformBaseGain = profile.pressure.baseGain;
+  const raw = Number.isFinite(rawPressure) ? rawPressure : 0;
+
+  // Stilo a pressione costante (es. Apple Pencil USB-C / capacitivo senza sensore):
+  // evita di moltiplicare 0.5 costante per baseGain ottenendo tratti sempre troppo spessi.
+  if (hasDynamicPressure === false && raw > 0) {
+    const neutral = _clamp(0.38 * Math.pow(userGain, 0.35), 0.16, 0.72);
+    return neutral;
+  }
+
+  let effectiveRaw = raw;
+  let platformBaseGain = profile.pressure.baseGain;
+
+  if (hasDynamicPressure === true && raw > 0) {
+    const minObs = Number.isFinite(observedPressureMin) ? observedPressureMin : null;
+    const maxObs = Number.isFinite(observedPressureMax) ? observedPressureMax : null;
+    const validSpan = maxObs === null || minObs === null || (maxObs - minObs) >= 0.22;
+    const effectiveFloor = (minObs !== null && minObs >= 0.035 && minObs <= 0.24 && validSpan)
+      ? (minObs * 0.75)
+      : 0;
+    if (effectiveFloor > 0) {
+      effectiveRaw = Math.max(raw * 0.35, raw - effectiveFloor);
+    }
+
+    const effectiveMax = maxObs !== null ? Math.max(0.25, maxObs - effectiveFloor) : 1.0;
+
+    if (profile.family === 'ios') {
+      if (maxObs !== null && maxObs >= 0.25 && maxObs <= 0.95) {
+        const adaptiveGain = _clamp(0.82 / Math.max(0.32, effectiveMax), 1.05, 1.85);
+        platformBaseGain = platformBaseGain * 0.55 + adaptiveGain * 0.45;
+      }
+    } else if ((maxObs !== null && maxObs >= 0.28 && maxObs <= 0.93) || effectiveFloor > 0) {
+      // Surface/Desktop e Android: se lo stilo ha tetto basso (es. 0.65) o base alta,
+      // espandiamo dolcemente verso il range completo; se già 0..1 nativo resta 1:1.
+      const maxGain = profile.family === 'android' ? 1.55 : 1.45;
+      const adaptiveGain = _clamp(0.90 / Math.max(0.32, effectiveMax), profile.pressure.baseGain, maxGain);
+      platformBaseGain = platformBaseGain * 0.50 + adaptiveGain * 0.50;
+    }
+  }
+
   const totalGain = platformBaseGain * userGain;
 
-  const raw = Number.isFinite(rawPressure) ? rawPressure : 0;
-  if (raw > 0) {
-    const scaled = raw * totalGain;
+  if (effectiveRaw > 0) {
+    const scaled = effectiveRaw * totalGain;
     // Soft-knee sopra 0.80 per preservare dinamica anche con guadagno alto
     let shaped = scaled <= 0.80
       ? scaled
@@ -272,7 +312,10 @@ export function computePredictionWidth({
   predictedEvents = null,
   inkParams = null,
   platform = 'desktop',
-  sensitivity = DEFAULT_PRESSURE_SENSITIVITY
+  sensitivity = DEFAULT_PRESSURE_SENSITIVITY,
+  hasDynamicPressure = null,
+  observedPressureMin = null,
+  observedPressureMax = null
 } = {}) {
   const bSize = Math.max(0.5, Number.isFinite(baseSize) ? baseSize : 3);
   if (tool === 'highlighter') {
@@ -300,7 +343,10 @@ export function computePredictionWidth({
       platform,
       sensitivity,
       isDrawing: true,
-      lastValidPressure: lastP
+      lastValidPressure: lastP,
+      hasDynamicPressure,
+      observedPressureMin,
+      observedPressureMax
     });
     const evTilt = extractEventTilt(latestPred);
     const predTilt = (evTilt.tiltX !== 0 || evTilt.tiltY !== 0) ? computeTiltNorm(evTilt) : lastTilt;
@@ -432,9 +478,14 @@ export function getStabilizerParams(smoothing = 0.5, scale = 1.0, platform = 'de
 /**
  * Crea uno stabilizzatore stateful per un singolo tratto, indipendente dallo strumento.
  */
-export function createStrokeStabilizer(initialPoint = null, { platform = 'desktop' } = {}) {
+export function createStrokeStabilizer(initialPoint = null, {
+  platform = 'desktop',
+  dtMsHint = null,
+  pressureTauMs = null
+} = {}) {
   const defaultProfile = getDeviceProfile(platform);
   const defaultPlatform = defaultProfile.family;
+  const customPressureTauMs = (Number.isFinite(pressureTauMs) && pressureTauMs >= 0) ? pressureTauMs : null;
   let hasInit = false;
   let rawCount = 0;
   let r0x = 0, r0y = 0; // più recente
@@ -448,7 +499,9 @@ export function createStrokeStabilizer(initialPoint = null, { platform = 'deskto
   let lastAcceptY = 0;
   let lastPressure = 0.5;
   let lastTs = 0;
-  let observedDtMs = defaultProfile.stabilizer.defaultDtMs;
+  let observedDtMs = (Number.isFinite(dtMsHint) && dtMsHint >= 3 && dtMsHint <= 34)
+    ? dtMsHint
+    : defaultProfile.stabilizer.defaultDtMs;
 
   if (initialPoint) {
     hasInit = true;
@@ -466,8 +519,9 @@ export function createStrokeStabilizer(initialPoint = null, { platform = 'deskto
   const _blendPressure = (rawPoint, cfg, dtMs = 16.67) => {
     if (!rawPoint || rawPoint._pressureFallback) return;
     if (Number.isFinite(rawPoint.pressure)) {
-      const w = cfg.pressureTauMs > 0
-        ? (1 - Math.exp(-Math.max(1, dtMs) / cfg.pressureTauMs))
+      const effectiveTau = customPressureTauMs !== null ? customPressureTauMs : cfg.pressureTauMs;
+      const w = effectiveTau > 0
+        ? (1 - Math.exp(-Math.max(1, dtMs) / effectiveTau))
         : cfg.pressureNewWeight;
       lastPressure = _clamp(
         lastPressure * (1 - w) + rawPoint.pressure * w,

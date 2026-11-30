@@ -5,7 +5,7 @@
  * per tratti (strokes), selezione lazo e hit-testing broad-phase.
  */
 
-import { getDeviceProfile } from '../platform/profiles/index.js';
+import { getDeviceProfile, getAdaptiveSegmentSteps } from '../platform/profiles/index.js';
 import { setNonEnumerable } from '../../shared/core/helpers.js';
 
 export { setNonEnumerable };
@@ -369,9 +369,9 @@ export function computeSegmentSteps(segLen, smoothness) {
  * su Surface Go 1 (`'desktop'`) limita a 3 step i segmenti standard per risparmiare CPU/GPU;
  * su iOS/Android consente 5 step sui lanci lunghi ad alto smoothing.
  */
-export function computePlatformSegmentSteps(segLen, smoothness, platform = 'desktop') {
+export function computePlatformSegmentSteps(segLen, smoothness, platform = 'desktop', caps = null) {
   const base = computeSegmentSteps(segLen, smoothness);
-  return getDeviceProfile(platform).rendering.adjustSegmentSteps(base, segLen, smoothness);
+  return getAdaptiveSegmentSteps(base, getDeviceProfile(platform), segLen, smoothness, caps);
 }
 
 /**

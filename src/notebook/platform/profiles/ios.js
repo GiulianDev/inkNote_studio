@@ -115,9 +115,11 @@ function _trimLandingHook(points, maxHookPx = 14, minDot = 0.55) {
  */
 export function cleanIosReleasePoints(rawPoints, tailTrimRadius = 6.5) {
   if (!Array.isArray(rawPoints) || rawPoints.length < 5) return rawPoints;
-  let pts = _trimLiftOffHook(rawPoints, 11, 0.58);
+  // Evita di tagliare alette di frecce o codine di lettere greche (> ~8px):
+  // elimina solo il micro-uncino finale <= 8px di stacco Apple Pencil.
+  let pts = _trimLiftOffHook(rawPoints, 8.2, 0.58);
   pts = _trimClusterTail(pts, tailTrimRadius);
-  pts = _trimLandingHook(pts, 10, 0.50);
+  pts = _trimLandingHook(pts, 8.2, 0.50);
   pts = _trimClusterHead(pts, 4.5);
   return pts;
 }
