@@ -142,6 +142,17 @@ describe('platform profiles registry & Surface/iPadOS/Android separation', () =>
     releaseArr.push({ x: 204, y: 106, pressure: 0.01 });
     const cleanedRelease = cleanIosReleasePoints(releaseArr, 6.5);
     assert.ok(cleanedRelease.length < releaseArr.length);
+
+    // Su tratti piccoli e curvi (es. β su rigo da 16x26px), non tronca pance né codine
+    const smallBeta = [
+      ...makeLine(101, 125, 103, 105, 8, 0),
+      ...makeLine(103, 105, 112, 108, 6, 0).slice(1),
+      ...makeLine(112, 108, 106, 113, 6, 0).slice(1),
+      ...makeLine(106, 113, 113, 121, 6, 0).slice(1),
+      ...makeLine(113, 121, 103, 120, 6, 0).slice(1)
+    ];
+    const cleanedSmallBeta = cleanIosReleasePoints(smallBeta, 6.5);
+    assert.ok(cleanedSmallBeta.length >= smallBeta.length - 4);
   });
 
   it('recognizes 120/240Hz iPadOS straight lines with landing/lift-off micro-hooks without mutating input', () => {

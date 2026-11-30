@@ -1,7 +1,7 @@
 # InkNote Studio — Changelog
 
 ## v0.2.19 — 2026-11-30
-- **Miglioramento riconoscimento `α` e `β` (`shapes/math-greek-recognition.js`, `math-greek-recognition.test.js`)**: aggiunte nuove varianti naturali (`alphaCompactFish`, `alphaUpperCross`, `betaUpright`, `betaOpenQuick`), peso fase/Chamfer specifico per compensare lo scorrimento lungo tratti multi-curva mantenendo intatto il rifiuto di `a`/`b`/`3`/`8`, e verifica topologica di stelo sinistro + doppia pancia con strozzatura centrale per `β`.
+- **Riconoscimento `α` e `β` con scheletri di riferimento `$P`, 2 tratti e scala iOS (`shapes/math-greek-recognition.js`, `shapes/shapes.js`, `platform/profiles/ios.js`, `math-greek-recognition.test.js`, `profiles.test.js`)**: integrata normalizzazione con rapporto d'aspetto reale e nuvola di punti di riferimento bidirezionale stile `$P` (`normalizeAspectCloud`, `symPointCloudDistance`) con nuovi archetipi naturali (`alphaCloseTails`, `alphaKissRibbon`, `betaMidStart`, `betaSoftWaist`), aggiunto supporto **`β` a 2 tratti** in qualsiasi ordine (`recognizeGreekMultiStroke`, scartando `"1 3"`), abbassata la soglia minima per minuscole curve da rigo (`>= 14 px`), scalata la pulizia `cleanIosReleasePoints` sui tratti piccoli per non mozzare codine/pance su iPadOS e mantenuto il rifiuto sicuro di `a` corsiva, `B` maiuscola, `3`, `8` e cerchi.
 - **Larghezza fissa badge stato salvataggio nella toolbar (`toolbar.css`)**: impostata larghezza fissa (`6.75rem`, `white-space: nowrap`, `overflow: hidden`, `text-overflow: ellipsis`) su `#statusBadge` per impedire lo spostamento orizzontale delle icone in `#mainMenuBar` durante la transizione tra `"Salvato"` e `"Salvataggio..."`.
 
 ## v0.2.18 — 2026-11-30

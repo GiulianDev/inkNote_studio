@@ -115,12 +115,34 @@ function _trimLandingHook(points, maxHookPx = 14, minDot = 0.55) {
  */
 export function cleanIosReleasePoints(rawPoints, tailTrimRadius = 6.5) {
   if (!Array.isArray(rawPoints) || rawPoints.length < 5) return rawPoints;
-  // Evita di tagliare alette di frecce o codine di lettere greche (> ~8px):
-  // elimina solo il micro-uncino finale <= 8px di stacco Apple Pencil.
-  let pts = _trimLiftOffHook(rawPoints, 8.2, 0.58);
-  pts = _trimClusterTail(pts, tailTrimRadius);
-  pts = _trimLandingHook(pts, 8.2, 0.50);
-  pts = _trimClusterHead(pts, 4.5);
+
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  let pathLen = 0;
+  for (let i = 0; i < rawPoints.length; i++) {
+    const p = rawPoints[i];
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+    if (i > 0) pathLen += Math.hypot(p.x - rawPoints[i - 1].x, p.y - rawPoints[i - 1].y);
+  }
+  const diag = Math.hypot(maxX - minX, maxY - minY);
+
+  // Su tratti compatti o ad alta curvatura (es. lettere greche minuscole su rigo/quadretti),
+  // scala i raggi di taglio per rimuovere solo il micro-jitter di stacco senza troncare code o occhielli.
+  const isCompactCurved = diag < 58 && pathLen > diag * 1.75;
+  const scale = diag >= 58
+    ? 1
+    : Math.max(0.20, (diag - 10) / 48) * (isCompactCurved ? 0.45 : 1);
+
+  const hookMax = Math.min(8.2, Math.max(1.5, 8.2 * scale));
+  const tailRadius = Math.min(tailTrimRadius, Math.max(1.4, tailTrimRadius * scale));
+  const headRadius = Math.min(4.5, Math.max(1.2, 4.5 * scale));
+
+  let pts = _trimLiftOffHook(rawPoints, hookMax, 0.58);
+  pts = _trimClusterTail(pts, tailRadius);
+  pts = _trimLandingHook(pts, hookMax, 0.50);
+  pts = _trimClusterHead(pts, headRadius);
   return pts;
 }
 

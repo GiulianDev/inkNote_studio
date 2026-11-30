@@ -575,4 +575,76 @@ test('recognizeGreekSingleStroke handles natural handwritten α and β styles re
     ...cubicPts({ x: 0.28, y: 0.43 }, { x: 0.88, y: 0.46 }, { x: 0.92, y: 0.82 }, { x: 0.42, y: 0.80 }, 12).slice(1)
   ], 42, 74);
   assert.equal(recognizeGreekSingleStroke(addJitter(betaQuick, 0.9))?.symbol, 'β');
+
+  // α compatta su singolo rigo (16x14 px) e con codine destre ravvicinate
+  const alphaRuledSmall = box([
+    ...cubicPts({ x: 0.94, y: 0.16 }, { x: 0.72, y: 0.55 }, { x: 0.46, y: 0.98 }, { x: 0.18, y: 0.96 }, 14),
+    ...cubicPts({ x: 0.18, y: 0.96 }, { x: -0.02, y: 0.92 }, { x: -0.02, y: 0.12 }, { x: 0.24, y: 0.04 }, 14).slice(1),
+    ...cubicPts({ x: 0.24, y: 0.04 }, { x: 0.52, y: -0.04 }, { x: 0.72, y: 0.88 }, { x: 0.96, y: 0.94 }, 14).slice(1)
+  ], 16, 14);
+  assert.equal(recognizeGreekSingleStroke(alphaRuledSmall)?.symbol, 'α');
+
+  const alphaCloseTails = box([
+    ...cubicPts({ x: 0.92, y: 0.35 }, { x: 0.72, y: 0.65 }, { x: 0.42, y: 0.98 }, { x: 0.16, y: 0.92 }, 14),
+    ...cubicPts({ x: 0.16, y: 0.92 }, { x: -0.02, y: 0.82 }, { x: 0.02, y: 0.08 }, { x: 0.32, y: 0.04 }, 14).slice(1),
+    ...cubicPts({ x: 0.32, y: 0.04 }, { x: 0.62, y: 0.04 }, { x: 0.78, y: 0.44 }, { x: 0.92, y: 0.48 }, 14).slice(1)
+  ], 36, 30);
+  assert.equal(recognizeGreekSingleStroke(addJitter(alphaCloseTails, 0.7))?.symbol, 'α');
+
+  // β partita a metà stelo e β con strozzatura centrale morbida
+  const betaMidStem = box([
+    ...sampleLine(0.12, 0.48, 0.06, 0.96, 8),
+    ...sampleLine(0.06, 0.96, 0.22, 0.14, 12).slice(1),
+    ...cubicPts({ x: 0.22, y: 0.14 }, { x: 0.32, y: 0.00 }, { x: 0.80, y: 0.02 }, { x: 0.76, y: 0.24 }, 12).slice(1),
+    ...cubicPts({ x: 0.76, y: 0.24 }, { x: 0.70, y: 0.38 }, { x: 0.40, y: 0.42 }, { x: 0.34, y: 0.43 }, 8).slice(1),
+    ...cubicPts({ x: 0.34, y: 0.43 }, { x: 0.92, y: 0.46 }, { x: 0.90, y: 0.84 }, { x: 0.18, y: 0.78 }, 14).slice(1)
+  ], 28, 48);
+  assert.equal(recognizeGreekSingleStroke(addJitter(betaMidStem, 0.7))?.symbol, 'β');
+
+  const betaSoftWaist = box([
+    ...sampleLine(0.08, 0.98, 0.20, 0.16, 12),
+    ...cubicPts({ x: 0.20, y: 0.16 }, { x: 0.28, y: 0.00 }, { x: 0.84, y: 0.04 }, { x: 0.76, y: 0.26 }, 12).slice(1),
+    ...cubicPts({ x: 0.76, y: 0.26 }, { x: 0.72, y: 0.36 }, { x: 0.60, y: 0.40 }, { x: 0.64, y: 0.43 }, 8).slice(1),
+    ...cubicPts({ x: 0.64, y: 0.43 }, { x: 0.94, y: 0.50 }, { x: 0.92, y: 0.84 }, { x: 0.20, y: 0.78 }, 14).slice(1)
+  ], 28, 48);
+  assert.equal(recognizeGreekSingleStroke(addJitter(betaSoftWaist, 0.7))?.symbol, 'β');
+
+  // Non deve catturare una 'a' corsiva senza incrocio né una 'B' maiuscola a base piatta sullo stelo
+  const latinACursive = box([
+    ...cubicPts({ x: 0.82, y: 0.26 }, { x: 0.18, y: 0.02 }, { x: 0.02, y: 0.96 }, { x: 0.68, y: 0.88 }, 14),
+    ...cubicPts({ x: 0.68, y: 0.88 }, { x: 0.82, y: 0.74 }, { x: 0.84, y: 0.32 }, { x: 0.82, y: 0.20 }, 10).slice(1),
+    ...sampleLine(0.82, 0.20, 0.88, 0.94, 8).slice(1)
+  ], 28, 28);
+  assert.equal(recognizeGreekSingleStroke(latinACursive), null);
+
+  const latinUpperB = box([
+    ...sampleLine(0.10, 0.04, 0.10, 0.96, 10),
+    ...cubicPts({ x: 0.10, y: 0.04 }, { x: 0.84, y: 0.04 }, { x: 0.84, y: 0.46 }, { x: 0.10, y: 0.48 }, 12).slice(1),
+    ...cubicPts({ x: 0.10, y: 0.48 }, { x: 0.90, y: 0.50 }, { x: 0.90, y: 0.96 }, { x: 0.10, y: 0.96 }, 12).slice(1)
+  ], 30, 52);
+  assert.equal(recognizeGreekSingleStroke(latinUpperB), null);
 });
+
+test('recognizeGreekMultiStroke detects 2-stroke β in either draw order and rejects separated "1 3"', () => {
+  const stem = sampleLine(112, 105, 106, 175, 10);
+  const bellies = [
+    ...cubicPts({ x: 112, y: 112 }, { x: 148, y: 102 }, { x: 150, y: 134 }, { x: 120, y: 136 }, 12),
+    ...cubicPts({ x: 120, y: 136 }, { x: 156, y: 138 }, { x: 154, y: 166 }, { x: 112, y: 162 }, 12).slice(1)
+  ];
+
+  const fwd = recognizeGreekMultiStroke(bellies, [{ points: stem }]);
+  assert.equal(fwd?.symbol, 'β');
+  assert.equal(fwd?.updates?.length, 1);
+
+  const rev = recognizeGreekMultiStroke(stem, [{ points: bellies }]);
+  assert.equal(rev?.symbol, 'β');
+  assert.equal(rev?.updates?.length, 1);
+
+  const digit1 = { points: sampleLine(100, 110, 100, 170, 10) };
+  const digit3 = [
+    ...cubicPts({ x: 126, y: 114 }, { x: 158, y: 106 }, { x: 158, y: 138 }, { x: 132, y: 140 }, 12),
+    ...cubicPts({ x: 132, y: 140 }, { x: 162, y: 142 }, { x: 162, y: 170 }, { x: 124, y: 166 }, 12).slice(1)
+  ];
+  assert.equal(recognizeGreekMultiStroke(digit3, [digit1]), null);
+});
+

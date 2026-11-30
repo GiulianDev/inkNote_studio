@@ -515,10 +515,12 @@ export function detectReleaseShapeOrSymbol(stroke, pageData, extraStrokes = []) 
   }
 
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  let pathLen = 0;
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i];
     if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
     if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+    if (i > 0) pathLen += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y);
   }
   const bboxDiag = Math.hypot(maxX - minX, maxY - minY);
 
@@ -535,10 +537,11 @@ export function detectReleaseShapeOrSymbol(stroke, pageData, extraStrokes = []) 
     return true;
   }
 
-  if (pts.length < 5 || bboxDiag < 18) return false;
+  const isCompactLoopedGreek = allowGreek && bboxDiag >= 14 && pathLen >= bboxDiag * 1.85;
+  if (pts.length < 5 || (bboxDiag < 18 && !isCompactLoopedGreek)) return false;
 
   // 6. Simboli matematici a 1 tratto: (), [], {}, ∑
-  if (allowMath) {
+  if (allowMath && bboxDiag >= 18) {
     const mathMatch = recognizeMathSymbolSingleStroke(pts);
     if (mathMatch) {
       stroke.points = mathMatch.points;

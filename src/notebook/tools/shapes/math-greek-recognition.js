@@ -149,6 +149,49 @@ function chamferBoxDistance(aNorm, bNorm) {
   return (dAB + dBA) * 0.5;
 }
 
+const CLOUD_SAMPLES = 28;
+
+function normalizeAspectCloud(pts, n = CLOUD_SAMPLES) {
+  const res = resamplePath(pts, n);
+  const m = computeMetrics(res);
+  const span = Math.max(1e-6, m.w, m.h);
+  return res.map(p => ({
+    x: (p.x - m.cx) / span,
+    y: (p.y - m.cy) / span
+  }));
+}
+
+function symPointCloudDistance(cloudA, cloudB) {
+  const na = cloudA.length;
+  const nb = cloudB.length;
+  if (!na || !nb) return Infinity;
+  let sumA = 0;
+  for (let i = 0; i < na; i++) {
+    const a = cloudA[i];
+    let minD2 = Infinity;
+    for (let j = 0; j < nb; j++) {
+      const dx = a.x - cloudB[j].x;
+      const dy = a.y - cloudB[j].y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < minD2) minD2 = d2;
+    }
+    sumA += minD2;
+  }
+  let sumB = 0;
+  for (let j = 0; j < nb; j++) {
+    const b = cloudB[j];
+    let minD2 = Infinity;
+    for (let i = 0; i < na; i++) {
+      const dx = b.x - cloudA[i].x;
+      const dy = b.y - cloudA[i].y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < minD2) minD2 = d2;
+    }
+    sumB += minD2;
+  }
+  return (Math.sqrt(sumA / na) + Math.sqrt(sumB / nb)) * 0.5;
+}
+
 function evalUnitCurve(unitPts, x0, y0, w, h) {
   return unitPts.map(p => ({
     x: x0 + p.x * w,
@@ -839,6 +882,126 @@ function buildPsiStemFirstUnit() {
   ], TEMPLATE_SAMPLES);
 }
 
+function buildAlphaCloseTailsUnit() {
+  // α variante 5: codine destre ravvicinate con incrocio netto a metà altezza
+  const p1 = sampleCubicBezier(
+    { x: 0.92, y: 0.34 },
+    { x: 0.72, y: 0.64 },
+    { x: 0.42, y: 0.98 },
+    { x: 0.16, y: 0.92 },
+    14
+  );
+  const p2 = sampleCubicBezier(
+    { x: 0.16, y: 0.92 },
+    { x: -0.02, y: 0.82 },
+    { x: 0.02, y: 0.08 },
+    { x: 0.32, y: 0.04 },
+    14
+  );
+  const p3 = sampleCubicBezier(
+    { x: 0.32, y: 0.04 },
+    { x: 0.62, y: 0.04 },
+    { x: 0.78, y: 0.44 },
+    { x: 0.92, y: 0.48 },
+    14
+  );
+  return normalizeUnitBox([...p1, ...p2.slice(1), ...p3.slice(1)], TEMPLATE_SAMPLES);
+}
+
+function buildAlphaKissRibbonUnit() {
+  // α variante 6: occhiello corsivo veloce con incrocio alto a destra e codina inclinata
+  const p1 = sampleCubicBezier(
+    { x: 0.92, y: 0.14 },
+    { x: 0.68, y: 0.34 },
+    { x: 0.44, y: 0.04 },
+    { x: 0.20, y: 0.10 },
+    12
+  );
+  const p2 = sampleCubicBezier(
+    { x: 0.20, y: 0.10 },
+    { x: -0.02, y: 0.22 },
+    { x: -0.02, y: 0.88 },
+    { x: 0.28, y: 0.96 },
+    16
+  );
+  const p3 = sampleCubicBezier(
+    { x: 0.28, y: 0.96 },
+    { x: 0.58, y: 0.96 },
+    { x: 0.72, y: 0.44 },
+    { x: 0.74, y: 0.16 },
+    14
+  );
+  const p4 = sampleCubicBezier(
+    { x: 0.74, y: 0.16 },
+    { x: 0.74, y: 0.54 },
+    { x: 0.80, y: 0.86 },
+    { x: 0.98, y: 0.94 },
+    10
+  );
+  return normalizeUnitBox([...p1, ...p2.slice(1), ...p3.slice(1), ...p4.slice(1)], TEMPLATE_SAMPLES);
+}
+
+function buildBetaMidStartUnit() {
+  // β variante 5: parte a metà stelo, scende in coda inferiore, risale in cima e chiude le due pance
+  const stem = [
+    { x: 0.14, y: 0.48 },
+    { x: 0.06, y: 0.98 },
+    { x: 0.22, y: 0.14 }
+  ];
+  const s2 = sampleCubicBezier(
+    { x: 0.22, y: 0.14 },
+    { x: 0.32, y: 0.00 },
+    { x: 0.82, y: 0.02 },
+    { x: 0.76, y: 0.25 },
+    14
+  );
+  const s3 = sampleCubicBezier(
+    { x: 0.76, y: 0.25 },
+    { x: 0.70, y: 0.38 },
+    { x: 0.38, y: 0.42 },
+    { x: 0.32, y: 0.43 },
+    8
+  );
+  const s4 = sampleCubicBezier(
+    { x: 0.32, y: 0.43 },
+    { x: 0.92, y: 0.46 },
+    { x: 0.90, y: 0.84 },
+    { x: 0.18, y: 0.78 },
+    14
+  );
+  return normalizeUnitBox([...stem, ...s2.slice(1), ...s3.slice(1), ...s4.slice(1)], TEMPLATE_SAMPLES);
+}
+
+function buildBetaSoftWaistUnit() {
+  // β variante 6: tracciato veloce con strozzatura centrale morbida
+  const stem = [
+    { x: 0.08, y: 0.98 },
+    { x: 0.20, y: 0.16 }
+  ];
+  const s2 = sampleCubicBezier(
+    { x: 0.20, y: 0.16 },
+    { x: 0.28, y: 0.02 },
+    { x: 0.82, y: 0.04 },
+    { x: 0.74, y: 0.26 },
+    14
+  );
+  const s3 = sampleCubicBezier(
+    { x: 0.74, y: 0.26 },
+    { x: 0.70, y: 0.36 },
+    { x: 0.56, y: 0.40 },
+    { x: 0.58, y: 0.44 },
+    8
+  );
+  const s4 = sampleCubicBezier(
+    { x: 0.58, y: 0.44 },
+    { x: 0.94, y: 0.50 },
+    { x: 0.94, y: 0.84 },
+    { x: 0.20, y: 0.78 },
+    14
+  );
+  return normalizeUnitBox([...stem, ...s2.slice(1), ...s3.slice(1), ...s4.slice(1)], TEMPLATE_SAMPLES);
+}
+
 const GREEK_UNIT_TEMPLATES = {
   alpha: buildAlphaUnit(),
   beta: buildBetaUnit(),
@@ -862,13 +1025,17 @@ const GREEK_UNIT_TEMPLATE_VARIANTS = {
     GREEK_UNIT_TEMPLATES.alpha,
     buildAlphaLeftLoopUnit(),
     buildAlphaCompactFishUnit(),
-    buildAlphaUpperCrossUnit()
+    buildAlphaUpperCrossUnit(),
+    buildAlphaCloseTailsUnit(),
+    buildAlphaKissRibbonUnit()
   ],
   beta: [
     GREEK_UNIT_TEMPLATES.beta,
     buildBetaTopDownUnit(),
     buildBetaUprightUnit(),
-    buildBetaOpenQuickUnit()
+    buildBetaOpenQuickUnit(),
+    buildBetaMidStartUnit(),
+    buildBetaSoftWaistUnit()
   ],
   gamma: [GREEK_UNIT_TEMPLATES.gamma],
   deltaLower: [GREEK_UNIT_TEMPLATES.deltaLower],
@@ -905,6 +1072,28 @@ function _buildLatinADistractor() {
     { x: 0.96, y: 0.96 }
   ];
   return normalizeUnitBox([...belly, ...stem], TEMPLATE_SAMPLES);
+}
+
+function _buildLatinACursiveDistractor() {
+  const belly = sampleCubicBezier(
+    { x: 0.82, y: 0.26 },
+    { x: 0.18, y: 0.02 },
+    { x: 0.02, y: 0.96 },
+    { x: 0.68, y: 0.88 },
+    14
+  );
+  const up = sampleCubicBezier(
+    { x: 0.68, y: 0.88 },
+    { x: 0.82, y: 0.74 },
+    { x: 0.84, y: 0.32 },
+    { x: 0.82, y: 0.20 },
+    10
+  );
+  const leg = [
+    { x: 0.82, y: 0.20 },
+    { x: 0.88, y: 0.94 }
+  ];
+  return normalizeUnitBox([...belly, ...up.slice(1), ...leg.slice(1)], TEMPLATE_SAMPLES);
 }
 
 function _buildLatinEDistractor() {
@@ -1168,6 +1357,7 @@ function _buildDigit5Distractor() {
 
 const LATIN_DIGIT_DISTRACTORS = [
   { id: 'latin_a', pts: _buildLatinADistractor() },
+  { id: 'latin_a_cursive', pts: _buildLatinACursiveDistractor() },
   { id: 'latin_b', pts: _buildLatinBDistractor() },
   { id: 'latin_d', pts: _buildLatinDDistractor() },
   { id: 'latin_e', pts: _buildLatinEDistractor() },
@@ -1186,6 +1376,33 @@ const LATIN_DIGIT_DISTRACTORS = [
   { id: 'digit_6', pts: _buildDigit6Distractor() },
   { id: 'digit_8', pts: _buildDigit8Distractor() },
   { id: 'digit_9', pts: _buildDigit9Distractor() }
+];
+
+// Archetipi di riferimento con proporzioni naturali (preservando il rapporto d'aspetto reale:
+// α leggermente più larga che alta ~1.18:1, β slanciata con gambo ~0.58:1) per il matching $P.
+function _scaleUnitToAspect(unitPts, w, h) {
+  return normalizeAspectCloud(unitPts.map(p => ({ x: p.x * w, y: p.y * h })), CLOUD_SAMPLES);
+}
+
+const GREEK_REFERENCE_CLOUDS = {
+  alpha: [
+    ...GREEK_UNIT_TEMPLATE_VARIANTS.alpha.map(t => _scaleUnitToAspect(t, 1.18, 1.0)),
+    _scaleUnitToAspect(GREEK_UNIT_TEMPLATES.alpha, 1.0, 1.0)
+  ],
+  beta: [
+    ...GREEK_UNIT_TEMPLATE_VARIANTS.beta.map(t => _scaleUnitToAspect(t, 0.58, 1.0)),
+    _scaleUnitToAspect(GREEK_UNIT_TEMPLATES.beta, 0.72, 1.0)
+  ]
+};
+
+const REFERENCE_DISTRACTOR_CLOUDS = [
+  _scaleUnitToAspect(_buildLatinADistractor(), 0.78, 1.0),
+  _scaleUnitToAspect(_buildLatinADistractor(), 1.0, 1.0),
+  _scaleUnitToAspect(_buildLatinACursiveDistractor(), 1.0, 1.0),
+  _scaleUnitToAspect(_buildLatinBDistractor(), 0.74, 1.0),
+  _scaleUnitToAspect(_buildLatinDDistractor(), 0.74, 1.0),
+  _scaleUnitToAspect(_buildDigit3Distractor(), 0.72, 1.0),
+  _scaleUnitToAspect(_buildDigit8Distractor(), 0.68, 1.0)
 ];
 
 // ------------------------------------------------------------
@@ -1466,14 +1683,17 @@ function _bestDistractorScore(normUser, normRev) {
 export function recognizeGreekSingleStroke(pts) {
   if (!Array.isArray(pts) || pts.length < 6) return null;
   const m = computeMetrics(pts);
-  if (m.diag < 20 || m.diag > 280) return null;
-  if (m.w < 9 || m.h < 9) return null;
+  if (m.diag < 14 || m.diag > 280) return null;
+  if (m.diag < 20 && m.pathLen < m.diag * 1.85) return null;
+  if (m.w < 7 || m.h < 7) return null;
 
   const aspectWH = m.w / Math.max(m.h, 1);
   const res = resamplePath(pts, TEMPLATE_SAMPLES);
   const normUser = normalizeUnitBox(res, TEMPLATE_SAMPLES);
   const normRev = [...normUser].reverse();
-  const selfCross = hasSelfIntersection(res) || hasNearSelfTouch(normUser, 12, 0.12);
+  const aspectUser = normalizeAspectCloud(pts, CLOUD_SAMPLES);
+  const hasRealCross = hasSelfIntersection(res);
+  const selfCross = hasRealCross || hasNearSelfTouch(normUser, 12, 0.12);
 
   const p0 = pts[0];
   const pEnd = pts[pts.length - 1];
@@ -1484,11 +1704,16 @@ export function recognizeGreekSingleStroke(pts) {
 
   // Calcola una sola volta lo score contro tutti i distrattori latini/cifre
   const distractorBest = _bestDistractorScore(normUser, normRev);
+  let refDistractorBest = Infinity;
+  for (let i = 0; i < REFERENCE_DISTRACTOR_CLOUDS.length; i++) {
+    const dc = symPointCloudDistance(aspectUser, REFERENCE_DISTRACTOR_CLOUDS[i]);
+    if (dc < refDistractorBest) refDistractorBest = dc;
+  }
 
   const candidates = [];
 
   // 1. Δ (Delta maiuscola a base orizzontale)
-  if (aspectWH >= 0.55 && aspectWH <= 1.85 && closureRatio <= 0.18) {
+  if (m.diag >= 20 && aspectWH >= 0.55 && aspectWH <= 1.85 && closureRatio <= 0.18) {
     const basePts = pts.filter(p => p.y >= m.maxY - m.h * 0.18);
     const apexPts = pts.filter(p => p.y <= m.minY + m.h * 0.20);
     if (basePts.length >= 2 && apexPts.length >= 1) {
@@ -1528,8 +1753,9 @@ export function recognizeGreekSingleStroke(pts) {
     }
   }
 
-  // Helper stile $Q con peso direzione + Chamfer e margine sui distrattori latini
+  // Helper stile $Q/$P con peso direzione + Chamfer + nuvola di punti di riferimento e margine sui distrattori latini
   const tryTemplate = (key, maxDist, cfg) => {
+    if (m.diag < (cfg.minDiag || 20)) return;
     if (aspectWH < cfg.minAspect || aspectWH > cfg.maxAspect) return;
     if (cfg.check && !cfg.check()) return;
     const variants = GREEK_UNIT_TEMPLATE_VARIANTS[key] || [GREEK_UNIT_TEMPLATES[key]];
@@ -1545,46 +1771,71 @@ export function recognizeGreekSingleStroke(pts) {
       if (score < bestDist) bestDist = score;
     }
 
-    if (bestDist <= maxDist) {
+    let bestCloud = Infinity;
+    const refClouds = GREEK_REFERENCE_CLOUDS[key];
+    if (refClouds && refClouds.length > 0) {
+      for (let i = 0; i < refClouds.length; i++) {
+        const dCloud = symPointCloudDistance(aspectUser, refClouds[i]);
+        if (dCloud < bestCloud) bestCloud = dCloud;
+      }
+      // Se la geometria topologica è confermata e la nuvola di riferimento $P matcha bene,
+      // attenua lievemente penalità di sfasamento temporale lungo la sequenza.
+      if (bestCloud < 0.095) {
+        bestDist = Math.min(bestDist, bestDist * 0.62 + bestCloud * 0.42);
+      }
+    }
+
+    if (bestDist <= maxDist || (cfg.maxCloud && bestCloud <= cfg.maxCloud)) {
+      const effectiveScore = cfg.chamferOnly ? bestDist * 1.25 : Math.min(bestDist, bestCloud <= (cfg.maxCloud || 0) ? bestCloud * 1.35 : bestDist);
+      const refCloudBeatsDistractors = Number.isFinite(bestCloud) && (refDistractorBest - bestCloud >= 0.012);
       candidates.push({
         id: key,
         symbol: cfg.symbol,
         label: `Lettera greca: ${cfg.symbol}`,
         icon: cfg.symbol,
-        score: cfg.chamferOnly ? bestDist * 1.25 : bestDist,
+        score: effectiveScore,
         chamferOnly: Boolean(cfg.chamferOnly),
+        refCloudBeatsDistractors,
         points: cfg.build ? cfg.build() : evalUnitCurve(renderTpl, m.minX, m.minY, m.w, m.h)
       });
     }
   };
 
-  // α: ansa aperta a destra con incrocio reale o ripiegamento stretto
-  const alphaCrossOrRetrace = selfCross || hasNearSelfTouch(normUser, 8, 0.12);
-  tryTemplate('alpha', 0.136, {
+  // α: ansa aperta a destra con incrocio reale o strettoia netta interna (rifiuta 'a' corsiva non incrociata e cerchi)
+  const hasRightPinch = hasNearSelfTouch(normUser.slice(5, -5), 8, 0.085);
+  const alphaCrossOrPinch = hasRealCross || (closureRatio >= 0.14 && hasRightPinch);
+  const alphaCloseWithRealCross = hasRealCross && closureRatio >= 0.025 && rel0.x >= 0.44 && relEnd.x >= 0.44;
+  tryTemplate('alpha', 0.145, {
     symbol: 'α',
-    minAspect: 0.55,
-    maxAspect: 1.95,
+    minDiag: 14,
+    minAspect: 0.52,
+    maxAspect: 2.05,
     allowReverse: true,
-    seqWeight: 0.42,
-    check: () => alphaCrossOrRetrace && closureRatio >= 0.08 && (
-      (rel0.x >= 0.42 && relEnd.x >= 0.44) ||
-      (relEnd.x >= 0.55 && relEnd.y >= 0.52)
+    seqWeight: 0.40,
+    maxCloud: 0.072,
+    check: () => alphaCrossOrPinch && (
+      alphaCloseWithRealCross ||
+      (closureRatio >= 0.08 && (
+        (rel0.x >= 0.40 && relEnd.x >= 0.42) ||
+        (relEnd.x >= 0.52 && relEnd.y >= 0.50)
+      ))
     )
   });
 
-  // β: stelo verticale/inclinato a sinistra + due pance a destra separate da rientranza centrale
-  tryTemplate('beta', 0.140, {
+  // β: stelo verticale/inclinato a sinistra (dal basso, dall'alto o da metà) + due pance a destra con strozzatura centrale
+  tryTemplate('beta', 0.148, {
     symbol: 'β',
-    minAspect: 0.30,
-    maxAspect: 1.05,
+    minDiag: 16,
+    minAspect: 0.28,
+    maxAspect: 1.15,
     allowReverse: false,
-    seqWeight: 0.34,
+    seqWeight: 0.30,
+    maxCloud: 0.078,
     check: () => {
-      if (m.h < m.w * 0.92 || rel0.x > 0.42) return false;
-      if (rel0.y < 0.60 && rel0.y > 0.36) return false;
+      if (m.h < m.w * 0.85 || rel0.x > 0.45) return false;
       // Verifica spina dorsale continua sul lato sinistro
-      const hasStemUpper = normUser.some(p => p.x <= 0.32 && p.y >= 0.12 && p.y <= 0.44);
-      const hasStemLower = normUser.some(p => p.x <= 0.32 && p.y >= 0.56 && p.y <= 0.92);
+      const hasStemUpper = normUser.some(p => p.x <= 0.34 && p.y >= 0.10 && p.y <= 0.46);
+      const hasStemLower = normUser.some(p => p.x <= 0.34 && p.y >= 0.54 && p.y <= 0.94);
       if (!hasStemUpper || !hasStemLower) return false;
       // Verifica due pance distinte (superiore poi inferiore) e strozzatura intermedia
       let upperMaxX = -1, upperIdx = -1;
@@ -1600,12 +1851,14 @@ export function recognizeGreekSingleStroke(pts) {
           lowerIdx = i;
         }
       }
-      if (upperMaxX < 0.58 || lowerMaxX < 0.58 || upperIdx < 0 || lowerIdx <= upperIdx) return false;
+      if (upperMaxX < 0.56 || lowerMaxX < 0.56 || upperIdx < 0 || lowerIdx <= upperIdx) return false;
       let minWaistX = Infinity;
       for (let i = upperIdx; i <= lowerIdx; i++) {
         if (normUser[i].x < minWaistX) minWaistX = normUser[i].x;
       }
-      return minWaistX <= 0.58 && minWaistX <= Math.min(upperMaxX, lowerMaxX) - 0.14;
+      // Distingue la 'B' maiuscola a base piatta sullo stelo (senza codino/gambo inferiore della β)
+      if (rel0.y <= 0.24 && relEnd.y >= 0.88 && relEnd.x <= 0.28 && minWaistX <= 0.24) return false;
+      return minWaistX <= 0.80 && minWaistX <= Math.min(upperMaxX, lowerMaxX) - 0.10;
     }
   });
 
@@ -1812,7 +2065,7 @@ export function recognizeGreekSingleStroke(pts) {
 
   // Rifiuto per competizione: se il tratto assomiglia quanto o più a un carattere latino / cifra
   // (margine richiesto >= 0.012 rispetto al miglior distrattore), lascia intatto il testo libero.
-  if (!best.skipDistractorMargin && Number.isFinite(distractorBest)) {
+  if (!best.skipDistractorMargin && !best.refCloudBeatsDistractors && Number.isFinite(distractorBest)) {
     const margin = distractorBest - best.score;
     if (margin < 0.012 || best.score > distractorBest * 0.89) {
       return null;
@@ -1978,6 +2231,123 @@ function _matchLambdaGeometry(mainBar, slashBar) {
   };
 }
 
+function isBetaDoubleBelliesStroke(pts) {
+  if (!Array.isArray(pts) || pts.length < 8) return null;
+  const m = computeMetrics(pts);
+  if (m.diag < 16 || m.diag > 280 || m.w < 7 || m.h < 14) return null;
+  const aspect = m.w / Math.max(m.h, 1);
+  if (aspect < 0.22 || aspect > 1.08) return null;
+
+  const res = resamplePath(pts, 36);
+  const norm = normalizeUnitBox(res, 36);
+  const p0 = norm[0];
+  const pEnd = norm[norm.length - 1];
+  // La curva a doppia pancia inizia in alto e finisce in basso a sinistra/centro (oppure inversa)
+  const topToBot = p0.y <= 0.34 && pEnd.y >= 0.64;
+  const botToTop = p0.y >= 0.64 && pEnd.y <= 0.34;
+  if (!topToBot && !botToTop) return null;
+  const ordered = topToBot ? norm : [...norm].reverse();
+  if (ordered[0].x > 0.56) return null;
+
+  let upperMaxX = -1, upperIdx = -1;
+  let lowerMaxX = -1, lowerIdx = -1;
+  for (let i = 0; i < ordered.length; i++) {
+    const p = ordered[i];
+    if (p.y >= 0.05 && p.y <= 0.48 && p.x > upperMaxX) {
+      upperMaxX = p.x;
+      upperIdx = i;
+    }
+    if (p.y >= 0.52 && p.y <= 0.95 && p.x > lowerMaxX) {
+      lowerMaxX = p.x;
+      lowerIdx = i;
+    }
+  }
+  if (upperMaxX < 0.65 || lowerMaxX < 0.65 || upperIdx < 0 || lowerIdx <= upperIdx) return null;
+  let minWaistX = Infinity;
+  let waistPt = ordered[upperIdx];
+  for (let i = upperIdx; i <= lowerIdx; i++) {
+    if (ordered[i].x < minWaistX) {
+      minWaistX = ordered[i].x;
+      waistPt = ordered[i];
+    }
+  }
+  if (minWaistX > 0.62 || minWaistX > Math.min(upperMaxX, lowerMaxX) - 0.14) return null;
+
+  const rawOrdered = topToBot ? pts : [...pts].reverse();
+  return {
+    ...m,
+    startPt: rawOrdered[0],
+    endPt: rawOrdered[rawOrdered.length - 1],
+    waistX: m.minX + waistPt.x * m.w,
+    waistY: m.minY + waistPt.y * m.h
+  };
+}
+
+function _matchBetaTwoStroke(stemBar, bellies) {
+  if (!stemBar || !bellies || stemBar.angleDeg < 60) return null;
+  if (stemBar.h < 18 || bellies.h < stemBar.h * 0.52 || bellies.h > stemBar.h * 1.25) return null;
+
+  // Stelo sul lato sinistro e attaccato/adiacente alle pance (rifiuta cifre separate come "1 3")
+  const stemTopY = Math.min(stemBar.a.y, stemBar.b.y);
+  const stemBotY = Math.max(stemBar.a.y, stemBar.b.y);
+  const stemTopX = stemBar.a.y <= stemBar.b.y ? stemBar.a.x : stemBar.b.x;
+  const stemBotX = stemBar.a.y <= stemBar.b.y ? stemBar.b.x : stemBar.a.x;
+  const stemXAtY = (y) => {
+    const span = Math.max(1, stemBotY - stemTopY);
+    const t = Math.max(0, Math.min(1, (y - stemTopY) / span));
+    return stemTopX + (stemBotX - stemTopX) * t;
+  };
+
+  if (bellies.maxX <= stemBar.cx + Math.max(10, stemBar.h * 0.24)) return null;
+  if (bellies.minY < stemTopY - stemBar.h * 0.22) return null;
+  if (bellies.maxY > stemBotY + stemBar.h * 0.20) return null;
+
+  const attachTol = Math.max(10, bellies.w * 0.42);
+  const distStart = Math.abs(bellies.startPt.x - stemXAtY(bellies.startPt.y));
+  const distEnd = Math.abs(bellies.endPt.x - stemXAtY(bellies.endPt.y));
+  const distWaist = Math.abs(bellies.waistX - stemXAtY(bellies.waistY));
+  // Almeno la partenza in alto e o la vita o il ritorno in basso devono appoggiarsi allo stelo
+  if (distStart > attachTol) return null;
+  if (distEnd > attachTol * 1.35 && distWaist > attachTol * 1.25) return null;
+
+  const topY = Math.min(stemTopY, bellies.minY);
+  const botY = stemBotY;
+  const xLeft = Math.min(stemTopX, stemBotX);
+  const xRight = bellies.maxX;
+  const boxW = Math.max(10, xRight - xLeft);
+  const boxH = Math.max(18, botY - topY);
+
+  const stemPoints = buildCornerPolyline([
+    { x: xLeft + boxW * 0.04, y: botY },
+    { x: xLeft + boxW * 0.18, y: topY + boxH * 0.18 }
+  ], 5);
+  const topBelly = sampleCubicBezier(
+    { x: xLeft + boxW * 0.18, y: topY + boxH * 0.18 },
+    { x: xLeft + boxW * 0.24, y: topY },
+    { x: xLeft + boxW * 0.88, y: topY },
+    { x: xLeft + boxW * 0.84, y: topY + boxH * 0.24 },
+    14
+  );
+  const midWaist = sampleCubicBezier(
+    { x: xLeft + boxW * 0.84, y: topY + boxH * 0.24 },
+    { x: xLeft + boxW * 0.80, y: topY + boxH * 0.40 },
+    { x: xLeft + boxW * 0.40, y: topY + boxH * 0.43 },
+    { x: xLeft + boxW * 0.36, y: topY + boxH * 0.44 },
+    8
+  );
+  const botBelly = sampleCubicBezier(
+    { x: xLeft + boxW * 0.36, y: topY + boxH * 0.44 },
+    { x: xLeft + boxW * 0.98, y: topY + boxH * 0.46 },
+    { x: xLeft + boxW * 0.98, y: topY + boxH * 0.86 },
+    { x: xLeft + boxW * 0.18, y: topY + boxH * 0.78 },
+    16
+  );
+  const bellyPoints = [...topBelly, ...midWaist.slice(1), ...botBelly.slice(1)]
+    .map(p => ({ x: p.x, y: p.y, pressure: 0.5 }));
+
+  return { stemPoints, bellyPoints };
+}
+
 export function recognizeGreekMultiStroke(newPts, existingStrokes) {
   if (!Array.isArray(newPts) || !Array.isArray(existingStrokes) || existingStrokes.length === 0) {
     return null;
@@ -1987,6 +2357,7 @@ export function recognizeGreekMultiStroke(newPts, existingStrokes) {
   const bar = isStraightBar(newPts, { minLen: 12 });
   const newOval = !bar ? isClosedOvalStroke(newPts) : null;
   const newCup = (!bar && !newOval) ? isUCupStroke(newPts) : null;
+  const newBetaBellies = (!bar && !newOval && !newCup) ? isBetaDoubleBelliesStroke(newPts) : null;
 
   const buildPhiClean = (oval, vBar) => {
     const padY = Math.max(oval.h * 0.22, 6);
@@ -2013,6 +2384,23 @@ export function recognizeGreekMultiStroke(newPts, existingStrokes) {
       barPts: buildCornerPolyline([{ x: ucup.cx, y: topY }, { x: ucup.cx, y: botY }], 5)
     };
   };
+
+  // --- Ordine standard β in 2 tratti: stelo esistente + doppia pancia nuova ---
+  if (newBetaBellies) {
+    for (let i = existingStrokes.length - 1; i >= lookbackStart; i--) {
+      const oldBar = isStraightBar(existingStrokes[i]?.points, { minLen: 16 });
+      const betaMatch = _matchBetaTwoStroke(oldBar, newBetaBellies);
+      if (!betaMatch) continue;
+      return {
+        id: 'beta_2stroke',
+        symbol: 'β',
+        label: 'Lettera greca: β',
+        icon: 'β',
+        updates: [{ strokeIndex: i, points: betaMatch.stemPoints }],
+        points: betaMatch.bellyPoints
+      };
+    }
+  }
 
   // --- Ordine inverso: il tratto appena disegnato è l'ovale o la U ---
   if (newOval) {
@@ -2066,6 +2454,23 @@ export function recognizeGreekMultiStroke(newPts, existingStrokes) {
   }
 
   if (!bar) return null;
+
+  // --- Ordine inverso β in 2 tratti: doppia pancia esistente + stelo verticale nuovo ---
+  if (bar.angleDeg >= 60 && bar.h >= 18) {
+    for (let i = existingStrokes.length - 1; i >= lookbackStart; i--) {
+      const oldBellies = isBetaDoubleBelliesStroke(existingStrokes[i]?.points);
+      const betaMatch = _matchBetaTwoStroke(bar, oldBellies);
+      if (!betaMatch) continue;
+      return {
+        id: 'beta_2stroke',
+        symbol: 'β',
+        label: 'Lettera greca: β',
+        icon: 'β',
+        updates: [{ strokeIndex: i, points: betaMatch.bellyPoints }],
+        points: betaMatch.stemPoints
+      };
+    }
+  }
 
   // --- Ordine standard con barra nuova: θ, φ, ψ ---
   if (bar.angleDeg <= 26) {
