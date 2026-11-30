@@ -575,7 +575,7 @@ function restorePageFromSnapshot(snap) {
   page.textBoxes = normalizeTextBoxes(snap.textBoxes || []);
   markPageDirty(page.pageId);
 
-  if (snap.patternChanged) {
+  if (snap.patternChanged || snap.paperAppearanceChanged) {
     state.pages.forEach(p => {
       if (p.canvas) redrawPageCanvas(p);
     });

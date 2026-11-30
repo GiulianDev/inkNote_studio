@@ -70,5 +70,17 @@ test('normalizeTextBoxes filters invalid entries and preserves valid font/alignm
   assert.equal(result[0].fontFamily, 'mono');
   assert.equal(result[0].align, 'center');
   assert.equal(result[0].color, '#ef4444');
+  assert.equal(result[0].angle, 0);
   assert.deepEqual(normalizeTextBoxes(null), []);
+});
+
+test('normalizeTextBox normalizes finite rotation angles and ignores invalid values', () => {
+  const rot = normalizeTextBox({ id: 'r1', angle: Math.PI / 2 });
+  assert.ok(Math.abs(rot.angle - Math.PI / 2) < 1e-6);
+
+  const wrapped = normalizeTextBox({ id: 'r2', angle: Math.PI * 2 });
+  assert.equal(wrapped.angle, 0);
+
+  const invalid = normalizeTextBox({ id: 'r3', angle: 'bad' });
+  assert.equal(invalid.angle, 0);
 });

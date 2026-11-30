@@ -10,6 +10,7 @@ import { scheduleSave } from '../../shared/persistence/autosave.js';
 import { packStroke } from '../../shared/persistence/serialization.js';
 import { normalizeTextBoxes } from '../tools/text-helpers.js';
 import { isAnyModalOpen } from '../../shared/ui-components/modal.js';
+import { computeHistoryStateHash } from './history-helpers.js';
 
 let _commitActiveTextBox = () => false;
 let _resetTextToolState = () => {};
@@ -20,7 +21,7 @@ export function registerHistoryTextAdapters({ commitActiveTextBox, resetTextTool
 }
 
 const MAX_HISTORY_STEPS = 20;
-const MAX_CACHED_PAGES = 6;
+const MAX_CACHED_PAGES = 64;
 const _pageHistories = new Map(); // pageId -> { stack: Snapshot[], index: number }
 let _activeHistoryPageId = null;
 
@@ -47,13 +48,6 @@ function _cancelIdlePush() {
 }
 
 
-function _hashString(h, str) {
-  for (let j = 0; j < str.length; j++) {
-    h = ((h * 31) + str.charCodeAt(j)) | 0;
-  }
-  return h;
-}
-
 function _resolveHistoryPage(targetPageId = _activeHistoryPageId) {
   if (targetPageId) {
     const found = state.pages.find(p => p && p.pageId === targetPageId);
@@ -74,48 +68,11 @@ function _touchPageEntry(pageId, entry) {
 }
 
 function _computeStateHash(page = _resolveHistoryPage()) {
-  const pattern = state.bgPattern || '';
-  if (!page) {
-    return _hashString(-1, pattern) | 0;
-  }
-  const strokes = page.strokes;
-  let h = strokes.length | 0;
-  for (let i = 0; i < strokes.length; i++) {
-    const s = strokes[i];
-    h = ((h * 31) + (s.points.length | 0)) | 0;
-    h = ((h * 31) + (s.size | 0)) | 0;
-    h = ((h * 31) + (((s.opacity != null ? s.opacity : 1.0) * 1000) | 0)) | 0;
-    h = _hashString(h, s.style || 'solid');
-    h = _hashString(h, s.color || '#000000');
-    const first = s.points[0];
-    const last = s.points[s.points.length - 1];
-    if (first) {
-      h = ((h * 31) + ((first.x * 100) | 0)) | 0;
-      h = ((h * 31) + ((first.y * 100) | 0)) | 0;
-    }
-    if (last && last !== first) {
-      h = ((h * 31) + ((last.x * 100) | 0)) | 0;
-      h = ((h * 31) + ((last.y * 100) | 0)) | 0;
-    }
-  }
-  const textBoxes = Array.isArray(page.textBoxes) ? page.textBoxes : [];
-  h = ((h * 31) + (textBoxes.length | 0)) | 0;
-  for (let i = 0; i < textBoxes.length; i++) {
-    const tb = textBoxes[i];
-    if (!tb) continue;
-    h = _hashString(h, tb.id || '');
-    h = _hashString(h, tb.text || '');
-    h = ((h * 31) + Math.round(tb.x || 0)) | 0;
-    h = ((h * 31) + Math.round(tb.y || 0)) | 0;
-    h = ((h * 31) + Math.round(tb.width || 0)) | 0;
-    h = ((h * 31) + Math.round(tb.fontSize || 18)) | 0;
-    h = ((h * 31) + (tb.bold ? 1 : 0) + (tb.italic ? 2 : 0)) | 0;
-    h = _hashString(h, tb.fontFamily || 'sans');
-    h = _hashString(h, tb.align || 'left');
-    h = _hashString(h, tb.color || '#000000');
-  }
-  h = _hashString(h, pattern);
-  return h | 0;
+  return computeHistoryStateHash(page, {
+    bgPattern: state.bgPattern,
+    paperColor: state.paperColor || null,
+    patternColor: state.patternColor || null
+  });
 }
 
 function captureSnapshot(page = _resolveHistoryPage()) {
@@ -127,7 +84,9 @@ function captureSnapshot(page = _resolveHistoryPage()) {
     pageIndex: page.index,
     strokes: strokesClone,
     textBoxes: textBoxesClone,
-    bgPattern: state.bgPattern
+    bgPattern: state.bgPattern,
+    paperColor: state.paperColor || null,
+    patternColor: state.patternColor || null
   };
 }
 
@@ -338,12 +297,22 @@ function _applySnapshot(snap) {
   _resetTextToolState();
 
   const prevPattern = state.bgPattern;
+  const prevPaperColor = state.paperColor || null;
+  const prevPatternColor = state.patternColor || null;
   const patternChanged = !!(snap.bgPattern && snap.bgPattern !== prevPattern);
   if (snap.bgPattern) {
     state.bgPattern = snap.bgPattern;
   }
+  const nextPaperColor = snap.paperColor !== undefined ? (snap.paperColor || null) : prevPaperColor;
+  const nextPatternColor = snap.patternColor !== undefined ? (snap.patternColor || null) : prevPatternColor;
+  state.paperColor = nextPaperColor;
+  state.patternColor = nextPatternColor;
+  const paperAppearanceChanged =
+    patternChanged ||
+    nextPaperColor !== prevPaperColor ||
+    nextPatternColor !== prevPatternColor;
 
-  emit('history:restore', { ...snap, patternChanged });
+  emit('history:restore', { ...snap, patternChanged, paperAppearanceChanged });
 
   historyState.isRestoring = false;
   _lastSnapshotTime = performance.now();

@@ -4,7 +4,7 @@
 
 import { state } from '../core/state.js';
 import { generatePageId } from '../core/helpers.js';
-import { saveNotebookToDB } from './db.js';
+import { saveNotebookToDB, getActiveLibraryOwnerUid } from './db.js';
 import { packStrokes } from './serialization.js';
 import { broadcastTabEvent } from '../core/tab-sync.js';
 
@@ -124,6 +124,7 @@ export function saveCurrentNotebook() {
     }).then(() => {
       if (dirtyIds.length > 0 || deletedIds.length > 0 || orderChanged) {
         broadcastTabEvent('notebook:saved', {
+          ownerUid: targetNb.ownerUid ?? getActiveLibraryOwnerUid(),
           notebookId: targetNb.id,
           updatedAt: targetNb.updatedAt
         });

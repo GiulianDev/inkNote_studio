@@ -6,6 +6,7 @@
  */
 
 import { PAGE_WIDTH } from '../render/canvas-helpers.js';
+import { normalizeTextBoxAngle } from '../render/stroke-geometry.js';
 import {
   TEXT_FONTS,
   TEXT_LINE_HEIGHT_MULT,
@@ -40,6 +41,7 @@ export function normalizeTextBox(raw) {
     y,
     width,
     height,
+    angle: normalizeTextBoxAngle(raw.angle),
     text,
     fontFamily: TEXT_FONTS[raw.fontFamily] ? raw.fontFamily : 'sans',
     fontSize,

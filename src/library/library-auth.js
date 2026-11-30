@@ -218,7 +218,11 @@ async function _maybePromptClaimGuestItems(accountUser, { isInitial = false } = 
     try {
       const res = await assignGuestLibraryItemsToOwner(uid);
       setDismissedGuestClaimSignature(uid, '');
-      broadcastTabEvent('library:mutated', { source: 'claim-guest', ownerUid: uid });
+      broadcastTabEvent('library:mutated', {
+        source: 'claim-guest',
+        ownerUid: uid,
+        affectedOwnerUids: [null, uid]
+      });
       await _lifecycleHandlers.onAccountChanged?.({
         uid,
         user: accountUser,

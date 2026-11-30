@@ -7,7 +7,7 @@
 
 import { state, viewport } from '../../../shared/core/state.js';
 import { isPaperDark, roundRect } from '../../render/canvas-helpers.js';
-import { getSelectionBBoxFromItems } from '../../render/stroke-geometry.js';
+import { getSelectionBBoxFromItems, getTextBoxCorners } from '../../render/stroke-geometry.js';
 import { clearOverlay } from '../../render/canvas-overlay.js';
 import { drawTextBoxOnCanvas } from '../../render/text-box-render.js';
 import { drawStrokeWithCache } from '../../render/render.js';
@@ -85,14 +85,7 @@ export function findClosestPointInItems(target, strokes = [], textBoxes = []) {
     for (let tIdx = 0; tIdx < textBoxes.length; tIdx++) {
       const tb = textBoxes[tIdx];
       if (!tb) continue;
-      const w = Math.max(80, tb.width || 240);
-      const h = Math.max(24, tb.height || 32);
-      const corners = [
-        { x: tb.x, y: tb.y },
-        { x: tb.x + w, y: tb.y },
-        { x: tb.x, y: tb.y + h },
-        { x: tb.x + w, y: tb.y + h }
-      ];
+      const corners = getTextBoxCorners(tb);
       for (let i = 0; i < corners.length; i++) {
         const c = corners[i];
         const d = Math.hypot(c.x - target.x, c.y - target.y);

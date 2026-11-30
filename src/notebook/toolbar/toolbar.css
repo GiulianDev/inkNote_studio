@@ -49,6 +49,15 @@ body[data-dock-size="large"] {
   cursor: text;
 }
 
+#statusBadge {
+  display: inline-block;
+  width: 6.75rem;
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ============================================================
    MAIN MENU BAR — 5 pulsanti contestuali
    ============================================================ */

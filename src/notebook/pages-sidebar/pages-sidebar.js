@@ -185,7 +185,7 @@ export function mountPagesSidebar() {
 
   on('history:restore', (detail) => {
     queueMicrotask(() => {
-      if (detail?.patternChanged) {
+      if (detail?.patternChanged || detail?.paperAppearanceChanged) {
         if (_isOpen) _redrawAllThumbCanvases();
         else _thumbsNeedFullRedraw = true;
         return;

@@ -106,7 +106,7 @@ export function drawTaperedSegment(ctx, p0, p1, w0, w1) {
   ctx.beginPath(); ctx.arc(p0.x, p0.y, hw0, 0, Math.PI * 2); ctx.fill();
 }
 
-export function fillContinuousInkRibbon(targetCtx, renderPts, widths, smoothness, platform, minRenderWidth = 0.45) {
+export function buildContinuousInkRibbonGeometry(renderPts, widths, smoothness, platform, minRenderWidth = 0.45) {
   const n = renderPts.length;
   const minR = Math.max(0.2, minRenderWidth * 0.5);
   const spine = [];
@@ -161,10 +161,11 @@ export function fillContinuousInkRibbon(targetCtx, renderPts, widths, smoothness
   const m = spine.length;
   if (m < 2) {
     const c = spine[0] || { x: renderPts[0].x, y: renderPts[0].y, r: Math.max(minR, widths[0] * 0.5) };
-    targetCtx.beginPath();
-    targetCtx.arc(c.x, c.y, Math.max(c.r, 0.45), 0, Math.PI * 2);
-    targetCtx.fill();
-    return;
+    return {
+      dot: { x: c.x, y: c.y, r: Math.max(c.r, 0.45) },
+      outline: null,
+      sharpCaps: []
+    };
   }
 
   const segTx = new Float64Array(m - 1);
@@ -243,10 +244,9 @@ export function fillContinuousInkRibbon(targetCtx, renderPts, widths, smoothness
   leftPts.push({ x: endP.x + nLx * endP.r, y: endP.y + nLy * endP.r });
   rightPts.push({ x: endP.x - nLx * endP.r, y: endP.y - nLy * endP.r });
 
-  targetCtx.beginPath();
-  targetCtx.moveTo(leftPts[0].x, leftPts[0].y);
-  for (let i = 1; i < leftPts.length; i++) {
-    targetCtx.lineTo(leftPts[i].x, leftPts[i].y);
+  const outline = [];
+  for (let i = 0; i < leftPts.length; i++) {
+    outline.push(leftPts[i]);
   }
 
   const capSteps = 5;
@@ -254,14 +254,14 @@ export function fillContinuousInkRibbon(targetCtx, renderPts, widths, smoothness
     const a = (k / capSteps) * Math.PI;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
-    targetCtx.lineTo(
-      endP.x + (nLx * ca + endTx * sa) * endP.r,
-      endP.y + (nLy * ca + endTy * sa) * endP.r
-    );
+    outline.push({
+      x: endP.x + (nLx * ca + endTx * sa) * endP.r,
+      y: endP.y + (nLy * ca + endTy * sa) * endP.r
+    });
   }
 
   for (let i = rightPts.length - 1; i >= 0; i--) {
-    targetCtx.lineTo(rightPts[i].x, rightPts[i].y);
+    outline.push(rightPts[i]);
   }
 
   const startP = spine[0];
@@ -271,12 +271,32 @@ export function fillContinuousInkRibbon(targetCtx, renderPts, widths, smoothness
     const a = (k / capSteps) * Math.PI;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
-    targetCtx.lineTo(
-      startP.x + (-n0x * ca - startTx * sa) * startP.r,
-      startP.y + (-n0y * ca - startTy * sa) * startP.r
-    );
+    outline.push({
+      x: startP.x + (-n0x * ca - startTx * sa) * startP.r,
+      y: startP.y + (-n0y * ca - startTy * sa) * startP.r
+    });
   }
 
+  return { dot: null, outline, sharpCaps };
+}
+
+export function fillContinuousInkRibbon(targetCtx, renderPts, widths, smoothness, platform, minRenderWidth = 0.45) {
+  const geom = buildContinuousInkRibbonGeometry(renderPts, widths, smoothness, platform, minRenderWidth);
+  if (geom.dot) {
+    targetCtx.beginPath();
+    targetCtx.arc(geom.dot.x, geom.dot.y, geom.dot.r, 0, Math.PI * 2);
+    targetCtx.fill();
+    return;
+  }
+
+  const { outline, sharpCaps } = geom;
+  if (!outline || outline.length < 2) return;
+
+  targetCtx.beginPath();
+  targetCtx.moveTo(outline[0].x, outline[0].y);
+  for (let i = 1; i < outline.length; i++) {
+    targetCtx.lineTo(outline[i].x, outline[i].y);
+  }
   targetCtx.closePath();
   targetCtx.fill();
 

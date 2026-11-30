@@ -195,6 +195,105 @@ export function isPointInPolygon(point, vs) {
   return inside;
 }
 
+export function normalizeTextBoxAngle(angle) {
+  if (typeof angle !== 'number' || !Number.isFinite(angle)) return 0;
+  let a = angle % (Math.PI * 2);
+  if (a > Math.PI) a -= Math.PI * 2;
+  if (a <= -Math.PI) a += Math.PI * 2;
+  return Math.abs(a) < 1e-6 ? 0 : a;
+}
+
+export function getTextBoxDimensions(tb) {
+  const w = Math.max(80, tb?.width || 240);
+  const h = Math.max(24, tb?.height || 32);
+  return { w, h };
+}
+
+export function toTextBoxLocalPoint(point, tb) {
+  if (!point || !tb) return point;
+  const angle = normalizeTextBoxAngle(tb.angle);
+  if (angle === 0) return { x: point.x, y: point.y };
+  const { w, h } = getTextBoxDimensions(tb);
+  const cx = tb.x + w * 0.5;
+  const cy = tb.y + h * 0.5;
+  const dx = point.x - cx;
+  const dy = point.y - cy;
+  const cos = Math.cos(-angle);
+  const sin = Math.sin(-angle);
+  return {
+    x: cx + dx * cos - dy * sin,
+    y: cy + dx * sin + dy * cos
+  };
+}
+
+export function isPointInRotatedTextBox(point, tb, pad = 0) {
+  if (!point || !tb) return false;
+  const { w, h } = getTextBoxDimensions(tb);
+  const local = toTextBoxLocalPoint(point, tb);
+  return (
+    local.x >= tb.x - pad &&
+    local.x <= tb.x + w + pad &&
+    local.y >= tb.y - pad &&
+    local.y <= tb.y + h + pad
+  );
+}
+
+export function getTextBoxCorners(tb) {
+  if (!tb) return [];
+  const { w, h } = getTextBoxDimensions(tb);
+  const x0 = tb.x;
+  const y0 = tb.y;
+  const angle = normalizeTextBoxAngle(tb.angle);
+  if (angle === 0) {
+    return [
+      { x: x0, y: y0 },
+      { x: x0 + w, y: y0 },
+      { x: x0, y: y0 + h },
+      { x: x0 + w, y: y0 + h }
+    ];
+  }
+  const cx = x0 + w * 0.5;
+  const cy = y0 + h * 0.5;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const hw = w * 0.5;
+  const hh = h * 0.5;
+  const offsets = [
+    [-hw, -hh],
+    [hw, -hh],
+    [-hw, hh],
+    [hw, hh]
+  ];
+  return offsets.map(([ox, oy]) => ({
+    x: cx + ox * cos - oy * sin,
+    y: cy + ox * sin + oy * cos
+  }));
+}
+
+export function getTextBoxAABB(tb) {
+  if (!tb) return null;
+  const corners = getTextBoxCorners(tb);
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < corners.length; i++) {
+    const c = corners[i];
+    if (c.x < minX) minX = c.x;
+    if (c.x > maxX) maxX = c.x;
+    if (c.y < minY) minY = c.y;
+    if (c.y > maxY) maxY = c.y;
+  }
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY,
+    width: maxX - minX,
+    height: maxY - minY
+  };
+}
+
 export function getSelectionBBoxFromItems(strokes, textBoxes, pad = 0) {
   const hasStrokes = Array.isArray(strokes) && strokes.length > 0;
   const hasText = Array.isArray(textBoxes) && textBoxes.length > 0;
@@ -220,12 +319,12 @@ export function getSelectionBBoxFromItems(strokes, textBoxes, pad = 0) {
     for (let i = 0; i < textBoxes.length; i++) {
       const tb = textBoxes[i];
       if (!tb) continue;
-      const w = Math.max(80, tb.width || 240);
-      const h = Math.max(24, tb.height || 32);
-      if (tb.x < minX) minX = tb.x;
-      if (tb.x + w > maxX) maxX = tb.x + w;
-      if (tb.y < minY) minY = tb.y;
-      if (tb.y + h > maxY) maxY = tb.y + h;
+      const box = getTextBoxAABB(tb);
+      if (!box) continue;
+      if (box.minX < minX) minX = box.minX;
+      if (box.maxX > maxX) maxX = box.maxX;
+      if (box.minY < minY) minY = box.minY;
+      if (box.maxY > maxY) maxY = box.maxY;
     }
   }
 

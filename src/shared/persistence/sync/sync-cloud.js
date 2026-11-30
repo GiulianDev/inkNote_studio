@@ -1193,6 +1193,7 @@ export async function runManualCloudSync({ onProgress, onConflicts, signal = nul
 
       if (syncSucceeded || hasPartialMutations) {
         broadcastTabEvent('cloud:sync-completed', {
+          ownerUid: uid,
           updatedOpenNotebook: stats.updatedOpenNotebook,
           deletedOpenNotebook: stats.deletedOpenNotebook,
           openNotebookId: stats.openNotebookId,

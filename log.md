@@ -1,5 +1,15 @@
 # InkNote Studio — Changelog
 
+## v0.2.19 — 2026-11-30
+- **Larghezza fissa badge stato salvataggio nella toolbar (`toolbar.css`)**: impostata larghezza fissa (`6.75rem`, `white-space: nowrap`, `overflow: hidden`, `text-overflow: ellipsis`) su `#statusBadge` per impedire lo spostamento orizzontale delle icone in `#mainMenuBar` durante la transizione tra `"Salvato"` e `"Salvataggio..."`.
+
+## v0.2.17 — 2026-11-29
+- **Chiusura interventi di Priorità Media (Multi-tab `BroadcastChannel`, History Undo/Redo, Rotazione Lazo su caselle di testo, Coerenza Export PDF)**:
+  - **Filtro account sugli eventi multi-tab (`tab-sync.js`, `main.js`, `library-auth.js`, `session.js`, `sync-cloud.js`)**: introdotti `normalizeTabOwnerUid`, `shouldAcceptTabEventForOwner` e resolver globale `setTabSyncOwnerResolver` per ignorare eventi cross-account in `library:mutated`, `notebook:deleted`, `notebook:saved` e `cloud:sync-completed` (supportando `claim-guest` tramite `affectedOwnerUids: [null, uid]`).
+  - **Cronologia Undo/Redo completa (`history-helpers.js`, `history.js`, `toolbar.js`, `pages.js`, `pages-sidebar.js`)**: sostituito l'hash parziale con `computeHistoryStateHash()` su tutti i punti/pressioni, `tool`, `tb.angle`, `bgPattern`, `paperColor` e `patternColor`; innalzato `MAX_CACHED_PAGES` da `6` a `64` e registrati in cronologia i cambi di `paperColor`, `patternColor` e `resetPageColors()` con sincronizzazione UI su Undo/Redo.
+  - **Rotazione Lazo e interazione completa su caselle di testo (`stroke-geometry.js`, `text-helpers.js`, `text-box-render.js`, `render.js`, `lasso-overlay.js`, `lazo.js`, `text.js`)**: aggiunta proprietà `angle` alle `textBoxes` con rotazione attorno al pivot nel resize/rotate del Lazo, hit-testing e maniglie in coordinate locali ruotate, editor `<textarea>` ruotato, clamping AABB nei margini foglio e selezione overlay coerente.
+  - **Coerenza Export PDF (`paper-pattern-spec.js`, `paper-background.js`, `stroke-pdf-vector.js`, `pdf-text-layout.js`, `export-pdf.js`, `ink-ribbon.js`, `stroke-renderer.js`)**: unificate le coordinate di righe/quadretti/punti con l'editor, esportati i tratti (`pen`, `marker`, `highlighter`) come path vettoriali PDF nativi (mantenendo in raster HD in ordine Z solo la matita grafite `pencil`), aggiunto supporto alla rotazione delle caselle di testo in PDF e preservato l'aspetto visivo del font `'hand'` via raster HD con layer testo ricercabile sottostante.
+
 ## v0.2.16 — 2026-11-29
 - **Eliminazione cicli in `src/notebook/` e pulizia completa warning ESLint**:
   - Estratti i moduli puri `notebook/render/stroke-renderer.js`, `notebook/tools/text-helpers.js` e `notebook/tools/pointer-utils.js` (con suite di unit test `text-helpers.test.js` e `pointer-utils.test.js`), rimuovendo il ciclo di rendering `render.js ↔ stroke-cache.js`.

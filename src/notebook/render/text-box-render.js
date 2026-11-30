@@ -109,10 +109,12 @@ export function layoutTextBox(ctx, tb) {
 export function drawTextBoxOnCanvas(ctx, tb, forceTargetDark = state.isDarkMode) {
   if (!tb || !ctx) return;
   const layout = layoutTextBox(ctx, tb);
-  const { lines, lineHeight } = layout;
+  const { lines, lineHeight, height } = layout;
   const fontSize = Math.max(10, Math.min(72, tb.fontSize || 18));
   const align = tb.align === 'center' || tb.align === 'right' ? tb.align : 'left';
   const width = Math.max(80, tb.width || 240);
+  const boxH = tb.height || height;
+  const angle = typeof tb.angle === 'number' && Number.isFinite(tb.angle) ? tb.angle : 0;
 
   let drawX = tb.x + TEXT_PAD_X;
   if (align === 'center') drawX = tb.x + width / 2;
@@ -121,6 +123,13 @@ export function drawTextBoxOnCanvas(ctx, tb, forceTargetDark = state.isDarkMode)
   const topOffset = (lineHeight - fontSize) * 0.5;
 
   ctx.save();
+  if (angle !== 0) {
+    const cx = tb.x + width * 0.5;
+    const cy = tb.y + boxH * 0.5;
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.translate(-cx, -cy);
+  }
   ctx.font = buildTextCanvasFont(tb);
   ctx.fillStyle = getEffectiveColor(tb.color || '#000000', forceTargetDark);
   ctx.textBaseline = 'top';
@@ -143,6 +152,7 @@ export function drawTextBoxSelectionOnOverlay(pageData, tb, opts = {}) {
   const w = Math.max(80, tb.width || 240);
   const layout = layoutTextBox(octx, tb);
   const h = tb.height || layout.height;
+  const angle = typeof tb.angle === 'number' && Number.isFinite(tb.angle) ? tb.angle : 0;
   const strokeCol = state.isDarkMode ? 'rgba(129, 140, 248, 0.78)' : 'rgba(79, 70, 229, 0.65)';
   const fillCol = state.isDarkMode ? 'rgba(129, 140, 248, 0.045)' : 'rgba(79, 70, 229, 0.028)';
   const handleAccent = state.isDarkMode ? '#818cf8' : '#4f46e5';
@@ -152,6 +162,14 @@ export function drawTextBoxSelectionOnOverlay(pageData, tb, opts = {}) {
 
   if (opts.drawBox) {
     drawTextBoxOnCanvas(octx, tb, isPaperDark(state.isDarkMode, state.paperColor));
+  }
+
+  if (angle !== 0) {
+    const cx = tb.x + w * 0.5;
+    const cy = tb.y + h * 0.5;
+    octx.translate(cx, cy);
+    octx.rotate(angle);
+    octx.translate(-cx, -cy);
   }
 
   octx.fillStyle = fillCol;

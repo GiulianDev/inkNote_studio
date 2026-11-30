@@ -21,7 +21,11 @@ import {
   bboxesOverlap,
   computePolygonBBox,
   isPointInPolygon as _isPointInPolygonGeom,
-  getSelectionBBoxFromItems
+  getSelectionBBoxFromItems,
+  normalizeTextBoxAngle,
+  getTextBoxCorners,
+  getTextBoxAABB,
+  isPointInRotatedTextBox
 } from '../../render/stroke-geometry.js';
 import { state, viewport } from '../../../shared/core/state.js';
 import { PAGE_WIDTH, PAGE_HEIGHT, sliderToBaseSize } from '../../render/canvas-helpers.js';
@@ -120,6 +124,7 @@ function _cloneTextBoxData(tb, freshId = false) {
     y: tb.y,
     width: Math.max(80, tb.width || 240),
     height: Math.max(24, tb.height || 32),
+    angle: normalizeTextBoxAngle(tb.angle),
     text: typeof tb.text === 'string' ? tb.text : '',
     fontFamily: tb.fontFamily || 'sans',
     fontSize: Math.max(10, Math.min(72, tb.fontSize || 18)),
@@ -142,22 +147,24 @@ function _isTextBoxInPolygon(tb, polygon, ctx) {
   const layout = layoutTextBox(ctx, tb);
   const w = Math.max(80, tb.width || 240);
   const h = Math.max(24, tb.height || layout.height || 32);
-  const x0 = tb.x, x1 = tb.x + w, xm = tb.x + w * 0.5;
-  const y0 = tb.y, y1 = tb.y + h, ym = tb.y + h * 0.5;
+  const box = { ...tb, width: w, height: h };
+  const corners = getTextBoxCorners(box); // [nw, ne, sw, se]
+  const center = { x: tb.x + w * 0.5, y: tb.y + h * 0.5 };
+  const mid = (a, b) => ({ x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 });
 
   const samples = [
-    { x: xm, y: ym },
-    { x: x0, y: y0 }, { x: x1, y: y0 },
-    { x: x0, y: y1 }, { x: x1, y: y1 },
-    { x: xm, y: y0 }, { x: xm, y: y1 },
-    { x: x0, y: ym }, { x: x1, y: ym }
+    center,
+    corners[0], corners[1], corners[2], corners[3],
+    mid(corners[0], corners[1]),
+    mid(corners[2], corners[3]),
+    mid(corners[0], corners[2]),
+    mid(corners[1], corners[3])
   ];
   for (let i = 0; i < samples.length; i++) {
     if (_isPointInPolygonGeom(samples[i], polygon)) return true;
   }
   for (let i = 0; i < polygon.length; i++) {
-    const p = polygon[i];
-    if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) return true;
+    if (isPointInRotatedTextBox(polygon[i], box)) return true;
   }
   return false;
 }
@@ -167,8 +174,31 @@ function _isTextBoxInRect(tb, rect, ctx) {
   const layout = layoutTextBox(ctx, tb);
   const w = Math.max(80, tb.width || 240);
   const h = Math.max(24, tb.height || layout.height || 32);
-  return tb.x <= rect.maxX && tb.x + w >= rect.minX &&
-    tb.y <= rect.maxY && tb.y + h >= rect.minY;
+  const box = { ...tb, width: w, height: h };
+  const aabb = getTextBoxAABB(box);
+  if (!aabb || !bboxesOverlap(aabb, rect)) return false;
+  if (normalizeTextBoxAngle(tb.angle) === 0) return true;
+
+  const corners = getTextBoxCorners(box);
+  const center = { x: tb.x + w * 0.5, y: tb.y + h * 0.5 };
+  if (center.x >= rect.minX && center.x <= rect.maxX && center.y >= rect.minY && center.y <= rect.maxY) {
+    return true;
+  }
+  for (let i = 0; i < corners.length; i++) {
+    const c = corners[i];
+    if (c.x >= rect.minX && c.x <= rect.maxX && c.y >= rect.minY && c.y <= rect.maxY) return true;
+  }
+  const rectPts = [
+    { x: rect.minX, y: rect.minY },
+    { x: rect.maxX, y: rect.minY },
+    { x: rect.minX, y: rect.maxY },
+    { x: rect.maxX, y: rect.maxY },
+    { x: (rect.minX + rect.maxX) * 0.5, y: (rect.minY + rect.maxY) * 0.5 }
+  ];
+  for (let i = 0; i < rectPts.length; i++) {
+    if (isPointInRotatedTextBox(rectPts[i], box)) return true;
+  }
+  return false;
 }
 
 // ============================================================
@@ -309,6 +339,7 @@ function snapshotSelectedTextBoxes() {
     y: tb.y,
     width: Math.max(80, tb.width || 240),
     height: Math.max(24, tb.height || 32),
+    angle: normalizeTextBoxAngle(tb.angle),
     fontSize: Math.max(10, Math.min(72, tb.fontSize || 18))
   }));
 }
@@ -405,12 +436,7 @@ function _applyResizeNow(point, targetPage = null) {
   for (let i = 0; i < state.selectedTextBoxes.length; i++) {
     const stb = textSnap[i];
     if (!stb) continue;
-    const corners = [
-      { x: stb.x, y: stb.y },
-      { x: stb.x + stb.width, y: stb.y },
-      { x: stb.x, y: stb.y + stb.height },
-      { x: stb.x + stb.width, y: stb.y + stb.height }
-    ];
+    const corners = getTextBoxCorners(stb);
     for (let c = 0; c < corners.length; c++) {
       const px = corners[c].x - pivot.x, py = corners[c].y - pivot.y;
       const rx = px * cos - py * sin;
@@ -474,18 +500,26 @@ function _applyResizeNow(point, targetPage = null) {
     const tb = state.selectedTextBoxes[i];
     const stb = textSnap[i];
     if (!tb || !stb) continue;
+    const nextAngle = normalizeTextBoxAngle((stb.angle || 0) + effectiveAngle);
     const origCx = stb.x + stb.width * 0.5;
     const origCy = stb.y + stb.height * 0.5;
     const px = origCx - pivot.x, py = origCy - pivot.y;
     const newCx = pivot.x + (px * cos - py * sin) * effectiveScale + shiftX;
     const newCy = pivot.y + (px * sin + py * cos) * effectiveScale + shiftY;
+    tb.angle = nextAngle;
     tb.width = Math.max(80, Math.min(PAGE_WIDTH - 16, Math.round(stb.width * effectiveScale)));
     tb.fontSize = Math.max(10, Math.min(72, Math.round(stb.fontSize * effectiveScale)));
     tb._layoutCache = null;
     const layout = layoutTextBox(mCtx, tb);
     const h = Math.max(24, tb.height || layout.height || 32);
-    tb.x = Math.max(0, Math.min(PAGE_WIDTH - tb.width, Math.round(newCx - tb.width * 0.5)));
-    tb.y = Math.max(0, Math.min(PAGE_HEIGHT - h, Math.round(newCy - h * 0.5)));
+    const absCos = Math.abs(Math.cos(nextAngle));
+    const absSin = Math.abs(Math.sin(nextAngle));
+    const halfSpanX = Math.min(PAGE_WIDTH * 0.5, (absCos * tb.width + absSin * h) * 0.5);
+    const halfSpanY = Math.min(PAGE_HEIGHT * 0.5, (absSin * tb.width + absCos * h) * 0.5);
+    const clampedCx = Math.max(halfSpanX, Math.min(PAGE_WIDTH - halfSpanX, newCx));
+    const clampedCy = Math.max(halfSpanY, Math.min(PAGE_HEIGHT - halfSpanY, newCy));
+    tb.x = Math.round(clampedCx - tb.width * 0.5);
+    tb.y = Math.round(clampedCy - h * 0.5);
   }
 
   state.selectionMoved = true;
@@ -903,8 +937,18 @@ function _pasteItemsIntoPage(pageData, items, dx, dy) {
   for (let i = 0; i < clonedTexts.length; i++) {
     const tb = clonedTexts[i];
     const h = Math.max(24, tb.height || 32);
-    tb.x = Math.max(8, Math.min(PAGE_WIDTH - tb.width - 8, tb.x + clampedDx));
-    tb.y = Math.max(8, Math.min(PAGE_HEIGHT - h - 8, tb.y + clampedDy));
+    const angle = normalizeTextBoxAngle(tb.angle);
+    tb.angle = angle;
+    const absCos = Math.abs(Math.cos(angle));
+    const absSin = Math.abs(Math.sin(angle));
+    const halfSpanX = Math.min(PAGE_WIDTH * 0.5 - 8, (absCos * tb.width + absSin * h) * 0.5);
+    const halfSpanY = Math.min(PAGE_HEIGHT * 0.5 - 8, (absSin * tb.width + absCos * h) * 0.5);
+    const nextCx = tb.x + tb.width * 0.5 + clampedDx;
+    const nextCy = tb.y + h * 0.5 + clampedDy;
+    const clampedCx = Math.max(8 + halfSpanX, Math.min(PAGE_WIDTH - 8 - halfSpanX, nextCx));
+    const clampedCy = Math.max(8 + halfSpanY, Math.min(PAGE_HEIGHT - 8 - halfSpanY, nextCy));
+    tb.x = Math.round(clampedCx - tb.width * 0.5);
+    tb.y = Math.round(clampedCy - h * 0.5);
     pageData.textBoxes.push(tb);
   }
 

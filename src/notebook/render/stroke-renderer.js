@@ -273,6 +273,85 @@ export function drawDotOnly(pageData, stroke) {
   ctx.restore();
 }
 
+export function computeStrokePointWidth(stroke, pt) {
+  const baseSize = sliderToBaseSize(stroke.size);
+  const inkParams = stroke.inkParams || LEGACY_PRESSURE_PARAMS;
+  return computeStrokeWidth(
+    stroke.tool,
+    stroke.size,
+    pt.pressure,
+    getTiltNorm(pt),
+    getSpeedNorm(pt),
+    1.0,
+    baseSize,
+    inkParams
+  );
+}
+
+export function computeAverageStrokeWidth(stroke) {
+  const pts = stroke?.points || [];
+  const n = pts.length;
+  if (n === 0) return 0.6;
+  const baseSize = sliderToBaseSize(stroke.size);
+  const inkParams = stroke.inkParams || LEGACY_PRESSURE_PARAMS;
+  let sumW = 0;
+  for (let i = 0; i < n; i++) {
+    const pt = pts[i];
+    sumW += computeStrokeWidth(
+      stroke.tool,
+      stroke.size,
+      pt.pressure,
+      getTiltNorm(pt),
+      getSpeedNorm(pt),
+      1.0,
+      baseSize,
+      inkParams
+    );
+  }
+  return Math.max(0.6, sumW / n);
+}
+
+export function computeFullStrokePointsAndWidths(
+  stroke,
+  platformFamily = state.platform?.family,
+  defaultSmoothing = state.smoothing
+) {
+  const pts = stroke?.points || [];
+  const n = pts.length;
+  const profile = getDeviceProfile(platformFamily);
+  const minRenderWidth = profile.pressure.minRenderWidthPx;
+  const nibMinSpan = profile.rendering.nibTangentMinSpanPx || 0;
+  const smoothness = (stroke && Number.isFinite(stroke.smoothing)) ? stroke.smoothing : defaultSmoothing;
+  const renderPts = buildGaussianSmoothedPoints(pts, smoothness, platformFamily);
+  const baseSize = sliderToBaseSize(stroke.size);
+  const inkParams = stroke.inkParams || LEGACY_PRESSURE_PARAMS;
+  const widths = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const pt = renderPts[i];
+    const wRaw = computeStrokeWidth(
+      stroke.tool,
+      stroke.size,
+      pt.pressure,
+      getTiltNorm(pt),
+      getSpeedNorm(pt),
+      getTaper(i, n, stroke.tool, true),
+      baseSize,
+      inkParams
+    );
+    widths[i] = Math.max(minRenderWidth, wRaw * getPointNibFactor(renderPts, i, stroke.tool, nibMinSpan));
+  }
+  return {
+    profile,
+    minRenderWidth,
+    nibMinSpan,
+    smoothness,
+    renderPts,
+    widths,
+    baseSize,
+    inkParams
+  };
+}
+
 export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = null, opts = null) {
   const pts = stroke.points;
   const n = pts.length;
@@ -313,10 +392,8 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
   }
 
   if (n === 1) {
-    const baseSize = sliderToBaseSize(stroke.size);
-    const inkParams = stroke.inkParams || LEGACY_PRESSURE_PARAMS;
     const pt = pts[0];
-    const w = computeStrokeWidth(stroke.tool, stroke.size, pt.pressure, getTiltNorm(pt), getSpeedNorm(pt), 1.0, baseSize, inkParams);
+    const w = computeStrokePointWidth(stroke, pt);
     if (stroke.tool === 'pencil' && !overrideColor) {
       _renderPencilDot(ctx, pt, w, getEffectiveColor(stroke.color, forceTargetDark), opacity, _strokeSeed(stroke));
       return;
@@ -335,23 +412,16 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
     return;
   }
 
-  const profile = getDeviceProfile(state.platform?.family);
-  const minRenderWidth = profile.pressure.minRenderWidthPx;
+  const {
+    profile,
+    minRenderWidth,
+    smoothness,
+    renderPts,
+    widths
+  } = computeFullStrokePointsAndWidths(stroke);
   const alwaysJoinThin = Boolean(profile.rendering.alwaysJoinThinSegments);
   const jointThreshold = profile.rendering.jointMinWidthThresholdPx;
   const useContinuousRibbon = Boolean(profile.rendering.useContinuousRibbon);
-  const nibMinSpan = profile.rendering.nibTangentMinSpanPx || 0;
-  const smoothness = getStrokeSmoothness(stroke);
-  const renderPts = buildGaussianSmoothedPoints(pts, smoothness, state.platform?.family);
-  const baseSize = sliderToBaseSize(stroke.size);
-  const inkParams = stroke.inkParams || LEGACY_PRESSURE_PARAMS;
-  const widths = new Array(n);
-  for (let i = 0; i < n; i++) {
-    const pt = renderPts[i];
-    const wRaw = computeStrokeWidth(stroke.tool, stroke.size, pt.pressure,
-      getTiltNorm(pt), getSpeedNorm(pt), getTaper(i, n, stroke.tool, true), baseSize, inkParams);
-    widths[i] = Math.max(minRenderWidth, wRaw * getPointNibFactor(renderPts, i, stroke.tool, nibMinSpan));
-  }
 
   if (stroke.tool === 'pencil' && !overrideColor) {
     _renderPencilGraphiteStroke(ctx, stroke, renderPts, widths, smoothness, getEffectiveColor(stroke.color, forceTargetDark), opacity);

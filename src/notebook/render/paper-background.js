@@ -7,6 +7,7 @@
 
 import { state } from '../../shared/core/state.js';
 import { PAGE_WIDTH, PAGE_HEIGHT } from './canvas-helpers.js';
+import { buildPaperPatternPrimitives } from './paper-pattern-spec.js';
 
 const BACKGROUND_DPR = 2;
 
@@ -28,26 +29,26 @@ export function getBackgroundCanvas(patternName, isDark, paperColor, patternColo
 
   bctx.fillStyle = bgFill;
   bctx.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
-  bctx.strokeStyle = lineColor;
-  bctx.lineWidth = 1;
 
-  if (patternName === 'ruled') {
-    for (let y = 60; y < PAGE_HEIGHT; y += 32) {
-      bctx.beginPath(); bctx.moveTo(0, y); bctx.lineTo(PAGE_WIDTH, y); bctx.stroke();
+  const spec = buildPaperPatternPrimitives(patternName, PAGE_WIDTH, PAGE_HEIGHT);
+  if (spec.lines.length > 0) {
+    bctx.strokeStyle = lineColor;
+    bctx.lineWidth = spec.lineWidth || 1;
+    for (let i = 0; i < spec.lines.length; i++) {
+      const ln = spec.lines[i];
+      bctx.beginPath();
+      bctx.moveTo(ln.x1, ln.y1);
+      bctx.lineTo(ln.x2, ln.y2);
+      bctx.stroke();
     }
-  } else if (patternName === 'grid') {
-    for (let x = 0; x < PAGE_WIDTH; x += 25) {
-      bctx.beginPath(); bctx.moveTo(x, 0); bctx.lineTo(x, PAGE_HEIGHT); bctx.stroke();
-    }
-    for (let y = 0; y < PAGE_HEIGHT; y += 25) {
-      bctx.beginPath(); bctx.moveTo(0, y); bctx.lineTo(PAGE_WIDTH, y); bctx.stroke();
-    }
-  } else if (patternName === 'dots') {
+  }
+  if (spec.dots.length > 0) {
     bctx.fillStyle = dotColor;
-    for (let x = 20; x < PAGE_WIDTH; x += 20) {
-      for (let y = 20; y < PAGE_HEIGHT; y += 24) {
-        bctx.beginPath(); bctx.arc(x, y, 1.2, 0, Math.PI * 2); bctx.fill();
-      }
+    for (let i = 0; i < spec.dots.length; i++) {
+      const dt = spec.dots[i];
+      bctx.beginPath();
+      bctx.arc(dt.x, dt.y, dt.r, 0, Math.PI * 2);
+      bctx.fill();
     }
   }
 

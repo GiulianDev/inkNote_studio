@@ -30,7 +30,7 @@
  */
 
 import './shared/ui-components/ui-overlays.css';
-import { initDB } from './shared/persistence/db.js';
+import { initDB, getActiveLibraryOwnerUid } from './shared/persistence/db.js';
 import { initPlatform } from './shared/core/platform.js';
 import { initDeviceProfile } from './notebook/platform/profiles/index.js';
 import { initSettings, onSettingsChanged, getSettings, updateSettings } from './shared/core/app-settings.js';
@@ -107,7 +107,11 @@ import { showToast, showStatusBadge } from './shared/ui-components/toast.js';
 import { initBackNavigation } from './shared/core/back-navigation.js';
 import { setupSystemMenuSuppression } from './shared/core/system-menu-guard.js';
 import { closeTopModal } from './shared/ui-components/modal.js';
-import { initTabSync } from './shared/core/tab-sync.js';
+import {
+  initTabSync,
+  setTabSyncOwnerResolver,
+  shouldAcceptTabEventForOwner
+} from './shared/core/tab-sync.js';
 import { initPWA } from './shared/pwa/pwa.js';
 
 window.addEventListener('load', async () => {
@@ -276,8 +280,10 @@ window.addEventListener('load', async () => {
   renderRecentColors();
 
   // 9. Coordinamento multi-tab (BroadcastChannel) e supporto PWA offline/installabile.
+  setTabSyncOwnerResolver(getActiveLibraryOwnerUid);
   initTabSync({
     'library:mutated': (payload) => {
+      if (!shouldAcceptTabEventForOwner(payload, getActiveLibraryOwnerUid())) return;
       const activeId = getActiveOrOpeningNotebookId();
       if (activeId && Array.isArray(payload?.overwrittenIds) && payload.overwrittenIds.includes(activeId)) {
         closeNotebookIfOpen(activeId);
@@ -288,6 +294,7 @@ window.addEventListener('load', async () => {
       }
     },
     'notebook:deleted': (payload) => {
+      if (!shouldAcceptTabEventForOwner(payload, getActiveLibraryOwnerUid())) return;
       const deletedIds = Array.isArray(payload?.notebookIds) ? payload.notebookIds : [];
       const activeId = getActiveOrOpeningNotebookId();
       if (activeId && deletedIds.includes(activeId)) {
@@ -299,6 +306,7 @@ window.addEventListener('load', async () => {
       }
     },
     'notebook:saved': (payload) => {
+      if (!shouldAcceptTabEventForOwner(payload, getActiveLibraryOwnerUid())) return;
       const current = getCurrentNotebook();
       if (current && payload?.notebookId === current.id) {
         showToast('Attenzione: questo quaderno è stato modificato anche in un’altra scheda.', '⚠️', 5000);
@@ -307,6 +315,7 @@ window.addEventListener('load', async () => {
       }
     },
     'cloud:sync-completed': (payload) => {
+      if (!shouldAcceptTabEventForOwner(payload, getActiveLibraryOwnerUid())) return;
       const activeId = getActiveOrOpeningNotebookId();
       if (activeId && payload?.openNotebookId && payload.openNotebookId === activeId) {
         if (payload.deletedOpenNotebook) {

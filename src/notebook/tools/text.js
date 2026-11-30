@@ -22,6 +22,12 @@ import {
   TEXT_FONTS, TEXT_LINE_HEIGHT_MULT, TEXT_PAD_X, TEXT_PAD_Y,
   drawTextBoxSelectionOnOverlay, layoutTextBox
 } from '../render/text-box-render.js';
+import {
+  normalizeTextBoxAngle,
+  toTextBoxLocalPoint,
+  isPointInRotatedTextBox,
+  getTextBoxAABB
+} from '../render/stroke-geometry.js';
 import { getCanvasCoords, getCanvasRect } from './pointer-utils.js';
 import { DEFAULT_BOX_WIDTH, MIN_BOX_WIDTH, generateTextBoxId } from './text-helpers.js';
 import { updateToolbarSettings } from '../toolbar/toolbar-settings.js';
@@ -125,7 +131,7 @@ export function hitTestTextBox(pageData, point) {
     const layout = layoutTextBox(ctx, tb);
     const w = Math.max(MIN_BOX_WIDTH, tb.width || DEFAULT_BOX_WIDTH);
     const h = tb.height || layout.height;
-    if (point.x >= tb.x && point.x <= tb.x + w && point.y >= tb.y && point.y <= tb.y + h) {
+    if (isPointInRotatedTextBox(point, { ...tb, width: w, height: h })) {
       return tb;
     }
   }
@@ -138,6 +144,7 @@ export function hitTestTextBoxHandle(pageData, tb, point) {
   const layout = layoutTextBox(ctx, tb);
   const w = Math.max(MIN_BOX_WIDTH, tb.width || DEFAULT_BOX_WIDTH);
   const h = tb.height || layout.height;
+  const local = toTextBoxLocalPoint(point, { ...tb, width: w, height: h });
   const scale = viewport.scale || 1;
   const midY = tb.y + h / 2;
   const hitR = 16 / scale;
@@ -145,15 +152,15 @@ export function hitTestTextBoxHandle(pageData, tb, point) {
   const edgeOut = 12 / scale;
   const edgeIn = Math.min(8 / scale, w * 0.2);
   const edgePadY = 4 / scale;
-  const inYRange = point.y >= tb.y - edgePadY && point.y <= tb.y + h + edgePadY;
-  const inHandleY = Math.abs(point.y - midY) <= halfH;
+  const inYRange = local.y >= tb.y - edgePadY && local.y <= tb.y + h + edgePadY;
+  const inHandleY = Math.abs(local.y - midY) <= halfH;
 
-  if ((inHandleY && Math.abs(point.x - tb.x) <= hitR) ||
-      (inYRange && point.x >= tb.x - edgeOut && point.x <= tb.x + edgeIn)) {
+  if ((inHandleY && Math.abs(local.x - tb.x) <= hitR) ||
+      (inYRange && local.x >= tb.x - edgeOut && local.x <= tb.x + edgeIn)) {
     return 'resize-w';
   }
-  if ((inHandleY && Math.abs(point.x - (tb.x + w)) <= hitR) ||
-      (inYRange && point.x >= tb.x + w - edgeIn && point.x <= tb.x + w + edgeOut)) {
+  if ((inHandleY && Math.abs(local.x - (tb.x + w)) <= hitR) ||
+      (inYRange && local.x >= tb.x + w - edgeIn && local.x <= tb.x + w + edgeOut)) {
     return 'resize-e';
   }
   return null;
@@ -215,7 +222,7 @@ export function canStartTextDragOnTouch(e) {
   const tb = found.textBox;
   const w = Math.max(MIN_BOX_WIDTH, tb.width || DEFAULT_BOX_WIDTH);
   const h = tb.height || layout.height;
-  return point.x >= tb.x && point.x <= tb.x + w && point.y >= tb.y && point.y <= tb.y + h;
+  return isPointInRotatedTextBox(point, { ...tb, width: w, height: h });
 }
 
 // ============================================================
@@ -282,12 +289,13 @@ export function updateTextSelectionMenuPosition() {
   const scaleRatio = rect.width / PAGE_WIDTH;
   const w = Math.max(MIN_BOX_WIDTH, tb.width || DEFAULT_BOX_WIDTH);
   const h = Math.max(24, tb.height || 32);
+  const aabb = getTextBoxAABB({ ...tb, width: w, height: h });
   const triggerRect = {
-    left: rect.left + tb.x * scaleRatio,
-    right: rect.left + (tb.x + w) * scaleRatio,
-    top: rect.top + tb.y * scaleRatio,
-    bottom: rect.top + (tb.y + h) * scaleRatio,
-    width: w * scaleRatio
+    left: rect.left + aabb.minX * scaleRatio,
+    right: rect.left + aabb.maxX * scaleRatio,
+    top: rect.top + aabb.minY * scaleRatio,
+    bottom: rect.top + aabb.maxY * scaleRatio,
+    width: aabb.width * scaleRatio
   };
   const menuW = _cachedTextMenuW || _selectionMenuEl.offsetWidth || 180;
   if (!_cachedTextMenuW && menuW) _cachedTextMenuW = menuW;
@@ -381,8 +389,20 @@ function _clampBoxToPage(tb, measuredHeight = tb?.height) {
   if (!tb) return;
   const w = Math.max(MIN_BOX_WIDTH, tb.width || DEFAULT_BOX_WIDTH);
   const h = Math.max(20, measuredHeight || tb.height || 32);
-  tb.x = Math.max(8, Math.min(PAGE_WIDTH - w - 8, tb.x || 0));
-  tb.y = Math.max(8, Math.min(PAGE_HEIGHT - h - 8, tb.y || 0));
+  const angle = normalizeTextBoxAngle(tb.angle);
+  if (angle === 0) {
+    tb.x = Math.max(8, Math.min(PAGE_WIDTH - w - 8, tb.x || 0));
+    tb.y = Math.max(8, Math.min(PAGE_HEIGHT - h - 8, tb.y || 0));
+    return;
+  }
+  const absCos = Math.abs(Math.cos(angle));
+  const absSin = Math.abs(Math.sin(angle));
+  const halfSpanX = Math.min((PAGE_WIDTH - 16) * 0.5, (w * absCos + h * absSin) * 0.5);
+  const halfSpanY = Math.min((PAGE_HEIGHT - 16) * 0.5, (w * absSin + h * absCos) * 0.5);
+  const cx = Math.max(8 + halfSpanX, Math.min(PAGE_WIDTH - 8 - halfSpanX, (tb.x || 0) + w * 0.5));
+  const cy = Math.max(8 + halfSpanY, Math.min(PAGE_HEIGHT - 8 - halfSpanY, (tb.y || 0) + h * 0.5));
+  tb.x = cx - w * 0.5;
+  tb.y = cy - h * 0.5;
 }
 
 function _syncTextareaAutoHeight() {
@@ -394,11 +414,15 @@ function _syncTextareaAutoHeight() {
   const nextH = Math.max(minH, _editorTextarea.scrollHeight);
   _editorTextarea.style.height = `${nextH}px`;
   if (found && found.textBox) {
+    const prevX = found.textBox.x;
+    const prevY = found.textBox.y;
     found.textBox.height = nextH;
-    const clampedY = Math.max(8, Math.min(PAGE_HEIGHT - nextH - 8, found.textBox.y || 0));
-    if (clampedY !== found.textBox.y) {
-      found.textBox.y = clampedY;
-      _editorWrap.style.top = `${clampedY}px`;
+    _clampBoxToPage(found.textBox, nextH);
+    if (found.textBox.x !== prevX) {
+      _editorWrap.style.left = `${found.textBox.x}px`;
+    }
+    if (found.textBox.y !== prevY) {
+      _editorWrap.style.top = `${found.textBox.y}px`;
     }
   }
 }
@@ -409,10 +433,13 @@ function _syncEditorAppearance(tb) {
   const fontSize = Math.max(10, Math.min(72, tb.fontSize || 18));
   const family = TEXT_FONTS[tb.fontFamily] || TEXT_FONTS.sans;
   const color = getEffectiveColor(tb.color || '#000000', isPaperDark(state.isDarkMode, state.paperColor));
+  const angle = normalizeTextBoxAngle(tb.angle);
 
   _editorWrap.style.left = `${tb.x}px`;
   _editorWrap.style.top = `${tb.y}px`;
   _editorWrap.style.width = `${w}px`;
+  _editorWrap.style.transformOrigin = 'center center';
+  _editorWrap.style.transform = angle !== 0 ? `rotate(${angle}rad)` : '';
 
   _editorTextarea.style.fontFamily = family;
   _editorTextarea.style.fontSize = `${fontSize}px`;
@@ -699,6 +726,7 @@ export function createTextBoxAt(pageData, point) {
     y,
     width,
     height: Math.ceil((style.fontSize || 18) * TEXT_LINE_HEIGHT_MULT + TEXT_PAD_Y * 2),
+    angle: 0,
     text: '',
     fontFamily: style.fontFamily || 'sans',
     fontSize: style.fontSize || 18,
@@ -794,7 +822,13 @@ export function beginTextPointer(pageData, point) {
         _interactionPage = pageData;
         _interactionBox = sel;
         _startPoint = { x: point.x, y: point.y };
-        _origBox = { x: sel.x, y: sel.y, width: sel.width, height: sel.height };
+        _origBox = {
+          x: sel.x,
+          y: sel.y,
+          width: Math.max(MIN_BOX_WIDTH, sel.width || DEFAULT_BOX_WIDTH),
+          height: Math.max(24, sel.height || 32),
+          angle: normalizeTextBoxAngle(sel.angle)
+        };
         _hasMoved = false;
         state.isDrawing = true;
         if (pageData.canvas) pageData.canvas.style.cursor = 'ew-resize';
@@ -828,7 +862,13 @@ export function beginTextPointer(pageData, point) {
     _interactionPage = pageData;
     _interactionBox = hitBox;
     _startPoint = { x: point.x, y: point.y };
-    _origBox = { x: hitBox.x, y: hitBox.y, width: hitBox.width, height: hitBox.height };
+    _origBox = {
+      x: hitBox.x,
+      y: hitBox.y,
+      width: Math.max(MIN_BOX_WIDTH, hitBox.width || DEFAULT_BOX_WIDTH),
+      height: Math.max(24, hitBox.height || 32),
+      angle: normalizeTextBoxAngle(hitBox.angle)
+    };
     _hasMoved = false;
     state.isDrawing = true;
     return;
@@ -874,28 +914,67 @@ export function moveTextPointer(pageData, e) {
   }
 
   const tb = _interactionBox;
+  const angle = _origBox.angle || 0;
   if (_interactionMode === 'drag') {
     targetPage.canvas.style.cursor = 'grabbing';
-    const w = Math.max(MIN_BOX_WIDTH, tb.width || DEFAULT_BOX_WIDTH);
-    const h = tb.height || 32;
-    tb.x = Math.max(8, Math.min(PAGE_WIDTH - w - 8, Math.round(_origBox.x + dx)));
-    tb.y = Math.max(8, Math.min(PAGE_HEIGHT - h - 8, Math.round(_origBox.y + dy)));
-  } else if (_interactionMode === 'resize-e') {
+    tb.x = Math.round(_origBox.x + dx);
+    tb.y = Math.round(_origBox.y + dy);
+    _clampBoxToPage(tb);
+    tb.x = Math.round(tb.x);
+    tb.y = Math.round(tb.y);
+  } else if (_interactionMode === 'resize-e' || _interactionMode === 'resize-w') {
     targetPage.canvas.style.cursor = 'ew-resize';
-    const maxW = PAGE_WIDTH - _origBox.x - 8;
-    tb.width = Math.max(MIN_BOX_WIDTH, Math.min(maxW, Math.round(_origBox.width + dx)));
-    tb._layoutCache = null;
-    const layout = layoutTextBox(_measureCanvasCtx(targetPage), tb);
-    tb.y = Math.max(8, Math.min(PAGE_HEIGHT - layout.height - 8, _origBox.y));
-  } else if (_interactionMode === 'resize-w') {
-    targetPage.canvas.style.cursor = 'ew-resize';
-    const right = _origBox.x + _origBox.width;
-    const nextX = Math.max(8, Math.min(right - MIN_BOX_WIDTH, Math.round(_origBox.x + dx)));
-    tb.x = nextX;
-    tb.width = right - nextX;
-    tb._layoutCache = null;
-    const layout = layoutTextBox(_measureCanvasCtx(targetPage), tb);
-    tb.y = Math.max(8, Math.min(PAGE_HEIGHT - layout.height - 8, _origBox.y));
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const localDx = angle === 0 ? dx : (dx * cos + dy * sin);
+
+    if (angle === 0) {
+      if (_interactionMode === 'resize-e') {
+        const maxW = PAGE_WIDTH - _origBox.x - 8;
+        tb.width = Math.max(MIN_BOX_WIDTH, Math.min(maxW, Math.round(_origBox.width + localDx)));
+      } else {
+        const right = _origBox.x + _origBox.width;
+        const nextX = Math.max(8, Math.min(right - MIN_BOX_WIDTH, Math.round(_origBox.x + localDx)));
+        tb.x = nextX;
+        tb.width = right - nextX;
+      }
+      tb._layoutCache = null;
+      const layout = layoutTextBox(_measureCanvasCtx(targetPage), tb);
+      tb.y = Math.max(8, Math.min(PAGE_HEIGHT - layout.height - 8, _origBox.y));
+    } else {
+      const origW = _origBox.width;
+      const origH = _origBox.height;
+      const origCx = _origBox.x + origW * 0.5;
+      const origCy = _origBox.y + origH * 0.5;
+      const maxW = PAGE_WIDTH - 16;
+      const newW = Math.max(
+        MIN_BOX_WIDTH,
+        Math.min(maxW, Math.round(_interactionMode === 'resize-e' ? origW + localDx : origW - localDx))
+      );
+      tb.width = newW;
+      tb._layoutCache = null;
+      const layout = layoutTextBox(_measureCanvasCtx(targetPage), tb);
+      const newH = Math.max(24, tb.height || layout.height || origH);
+
+      if (_interactionMode === 'resize-e') {
+        const tlX = origCx + cos * (-origW * 0.5) - sin * (-origH * 0.5);
+        const tlY = origCy + sin * (-origW * 0.5) + cos * (-origH * 0.5);
+        const newCx = tlX - (cos * (-newW * 0.5) - sin * (-newH * 0.5));
+        const newCy = tlY - (sin * (-newW * 0.5) + cos * (-newH * 0.5));
+        tb.x = newCx - newW * 0.5;
+        tb.y = newCy - newH * 0.5;
+      } else {
+        const trX = origCx + cos * (origW * 0.5) - sin * (-origH * 0.5);
+        const trY = origCy + sin * (origW * 0.5) + cos * (-origH * 0.5);
+        const newCx = trX - (cos * (newW * 0.5) - sin * (-newH * 0.5));
+        const newCy = trY - (sin * (newW * 0.5) + cos * (-newH * 0.5));
+        tb.x = newCx - newW * 0.5;
+        tb.y = newCy - newH * 0.5;
+      }
+      _clampBoxToPage(tb, newH);
+      tb.x = Math.round(tb.x);
+      tb.y = Math.round(tb.y);
+    }
   }
 
   drawTextBoxSelectionOnOverlay(targetPage, tb, { drawBox: true });

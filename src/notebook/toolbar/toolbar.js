@@ -42,6 +42,8 @@ import {
 } from './color-palette.js';
 import { createColorPopoverController } from './color-popover.js';
 import { changeBackgroundPattern } from '../editor/pages.js';
+import { pushHistory } from '../history/history.js';
+import { scheduleSave } from '../../shared/persistence/autosave.js';
 import { redrawPageCanvas } from '../render/render.js';
 import {
   clearSelection, hasLassoSelection, hasLassoClipboard,
@@ -204,8 +206,16 @@ export function mountToolbar() {
     setDockDrawingHidden(false, { immediate: true });
   });
 
-  on('history:restore', () => {
+  on('history:restore', (detail) => {
+    if (detail && ('paperColor' in detail || 'patternColor' in detail)) {
+      updateToolbarSettings({
+        paperColor: detail.paperColor ?? null,
+        patternColor: detail.patternColor ?? null
+      }, { silent: true });
+    }
     applyBgPatternToUI();
+    applyPageColorsToUI();
+    refreshActiveTextEditorTheme();
   });
 
   on('ink:color-used', ({ color, tool }) => {
@@ -1003,20 +1013,31 @@ function _setupPagePopover() {
 
 export function updatePaperColor(hex) {
   const color = (typeof hex === 'string' && /^#[0-9a-fA-F]{6}$/.test(hex)) ? hex.toLowerCase() : null;
+  if ((state.paperColor || null) === color) return;
   updateToolbarSettings({ paperColor: color });
   _redrawAllPagesThrottled();
+  pushHistory();
+  scheduleSave({ markDirty: false });
 }
 
 export function updatePatternColor(hex) {
   const color = (typeof hex === 'string' && /^#[0-9a-fA-F]{6}$/.test(hex)) ? hex.toLowerCase() : null;
+  if ((state.patternColor || null) === color) return;
   updateToolbarSettings({ patternColor: color });
   _redrawAllPagesThrottled();
+  pushHistory();
+  scheduleSave({ markDirty: false });
 }
 
 export function resetPageColors() {
+  const hadCustom = state.paperColor !== null || state.patternColor !== null;
   updateToolbarSettings({ paperColor: null, patternColor: null });
   applyPageColorsToUI();
   _redrawAllPagesThrottled();
+  if (hadCustom) {
+    pushHistory();
+    scheduleSave({ markDirty: false });
+  }
   showToast('Colori foglio: predefiniti del tema', '↺');
 }
 

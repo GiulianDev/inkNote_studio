@@ -1,22 +1,30 @@
 // ============================================================
-// EXPORT PDF (Livello 2: vettoriale + raster HD via pdf-lib) + FULLSCREEN
+// EXPORT PDF (Vettoriale nativo A4 via pdf-lib + fallback raster HD)
 //
 // Caratteristiche:
 //   - Modale opzioni: Tutte le pagine / Solo pagina corrente,
 //     Tema chiaro/scuro, toggle "Includi colore sfondo",
 //     toggle "Includi righe / quadretti / punti".
-//   - Sfondo e pattern (righe/quadretti/punti) disegnati come
-//     vettori nativi PDF A4 (595.28 × 841.89 pt).
-//   - Caselle di testo esportate come testo PDF vettoriale
-//     selezionabile e ricercabile (fallback automatico a raster
-//     trasparente per singoli box con emoji/caratteri non-WinAnsi).
-//   - Inchiostro renderizzato in alta risoluzione (DPR 2) su un
-//     singolo canvas offscreen trasparente riusato pagina per
-//     pagina (memoria costante per Surface Go 1), senza mutare
-//     lo stato o le cache live degli stroke.
+//   - Sfondo e pattern (righe/quadretti/punti) condivisi con
+//     `paper-pattern-spec.js` per allineamento 1:1 con l'editor.
+//   - Tratti (penna, pennarello, evidenziatore) esportati come path
+//     vettoriali PDF (mantenendo in raster HD solo la matita grafite
+//     e i testi non-WinAnsi o font 'hand', preservando l'ordine Z).
+//   - Caselle di testo esportate come testo PDF vettoriale ruotabile
+//     selezionabile e ricercabile (font 'hand' preservato via raster HD
+//     con layer di testo invisibile ricercabile sottostante).
 // ============================================================
 
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import {
+  PDFDocument,
+  StandardFonts,
+  rgb,
+  degrees,
+  BlendMode,
+  LineCapStyle,
+  LineJoinStyle,
+  setLineJoin
+} from 'pdf-lib';
 import { state } from '../../shared/core/state.js';
 import { getSettings } from '../../shared/core/app-settings.js';
 import { getCurrentNotebook } from '../../shared/persistence/session.js';
@@ -24,11 +32,10 @@ import { finalizePendingShape } from '../tools/shapes/shapes.js';
 import { commitActiveTextBox } from '../tools/text.js';
 import { closeAllEditorMenus } from '../toolbar/toolbar.js';
 import { redrawPageCanvas } from '../render/render.js';
-import {
-  TEXT_PAD_X,
-  TEXT_PAD_Y,
-  TEXT_LINE_HEIGHT_MULT
-} from '../render/text-box-render.js';
+import { buildPaperPatternPrimitives } from '../render/paper-pattern-spec.js';
+import { partitionStrokesForPdfExport, computeStrokePdfVector } from './stroke-pdf-vector.js';
+import { computePdfTextBoxPlacements } from './pdf-text-layout.js';
+import { TEXT_PAD_X } from '../render/text-box-render.js';
 import {
   PAGE_WIDTH,
   PAGE_HEIGHT,
@@ -203,67 +210,74 @@ function _drawVectorPageBackground(pdfPage, options) {
   const lineHex = safeCustomPattern || (useDarkPalette ? '#334155' : '#E2E8F0');
   const dotHex  = safeCustomPattern || (useDarkPalette ? '#475569' : '#94A3B8');
 
-  const ruledMarginX = 44;
-  const ruledMaxY = PAGE_HEIGHT - 48;
-
-  if (state.bgPattern === 'ruled') {
+  const spec = buildPaperPatternPrimitives(state.bgPattern, PAGE_WIDTH, PAGE_HEIGHT);
+  if (spec.lines.length > 0) {
     const color = _rgbFromHex(lineHex, '#E2E8F0');
-    const thickness = Math.max(0.5, 1 * sy);
-    const startX = ruledMarginX * sx;
-    const endX = (PAGE_WIDTH - ruledMarginX) * sx;
-    for (let y = 60; y <= ruledMaxY; y += 32) {
-      const py = PDF_HEIGHT - y * sy;
+    const thickness = Math.max(0.5, (spec.lineWidth || 1) * ((sx + sy) * 0.5));
+    for (let i = 0; i < spec.lines.length; i++) {
+      const ln = spec.lines[i];
       pdfPage.drawLine({
-        start: { x: startX, y: py },
-        end: { x: endX, y: py },
+        start: { x: ln.x1 * sx, y: PDF_HEIGHT - ln.y1 * sy },
+        end: { x: ln.x2 * sx, y: PDF_HEIGHT - ln.y2 * sy },
         thickness,
         color
       });
     }
-  } else if (state.bgPattern === 'grid') {
-    const color = _rgbFromHex(lineHex, '#E2E8F0');
-    const thickX = Math.max(0.5, 1 * sx);
-    const thickY = Math.max(0.5, 1 * sy);
-    const gridMinX = 50;
-    const gridMaxX = 750;
-    const gridMinY = 50;
-    const gridMaxY = 1075;
-    const pdfGridMinX = gridMinX * sx;
-    const pdfGridMaxX = gridMaxX * sx;
-    const pdfGridTopY = PDF_HEIGHT - gridMinY * sy;
-    const pdfGridBotY = PDF_HEIGHT - gridMaxY * sy;
-    for (let x = gridMinX; x <= gridMaxX; x += 25) {
-      const px = x * sx;
-      pdfPage.drawLine({
-        start: { x: px, y: pdfGridBotY },
-        end: { x: px, y: pdfGridTopY },
-        thickness: thickX,
-        color
-      });
-    }
-    for (let y = gridMinY; y <= gridMaxY; y += 25) {
-      const py = PDF_HEIGHT - y * sy;
-      pdfPage.drawLine({
-        start: { x: pdfGridMinX, y: py },
-        end: { x: pdfGridMaxX, y: py },
-        thickness: thickY,
-        color
-      });
-    }
-  } else if (state.bgPattern === 'dots') {
+  }
+  if (spec.dots.length > 0) {
     const color = _rgbFromHex(dotHex, '#94A3B8');
-    const r = 1.2 * sx;
-    for (let x = 40; x <= PAGE_WIDTH - 34; x += 20) {
-      const px = x * sx;
-      for (let y = 44; y <= PAGE_HEIGHT - 47; y += 24) {
-        pdfPage.drawCircle({
-          x: px,
-          y: PDF_HEIGHT - y * sy,
-          size: r,
-          color
-        });
-      }
+    const radiusScale = (sx + sy) * 0.5;
+    for (let i = 0; i < spec.dots.length; i++) {
+      const dt = spec.dots[i];
+      pdfPage.drawCircle({
+        x: dt.x * sx,
+        y: PDF_HEIGHT - dt.y * sy,
+        size: dt.r * radiusScale,
+        color
+      });
     }
+  }
+}
+
+function _mapPdfBlendMode(blendMode) {
+  if (blendMode === 'multiply') return BlendMode.Multiply;
+  if (blendMode === 'screen') return BlendMode.Screen;
+  return undefined;
+}
+
+function _drawVectorTextBox(pdfPage, entry, { sx, sy, effectiveInkDark, opacityOverride = null }) {
+  const { tb, pdfFont } = entry;
+  const width = Math.max(80, tb.width || 240);
+  const fontSize = Math.max(10, Math.min(72, tb.fontSize || 18));
+  const pdfFontSize = fontSize * sy;
+  const maxPdfW = Math.max(10, (width - TEXT_PAD_X * 2) * sx);
+  const lines = _wrapTextForPdfFont(tb.text, pdfFont, pdfFontSize, maxPdfW);
+  const placements = computePdfTextBoxPlacements(tb, {
+    lines,
+    sx,
+    sy,
+    pdfHeight: PDF_HEIGHT,
+    measureLineWidth: (line, sz) => pdfFont.widthOfTextAtSize(line, sz)
+  });
+  const effectiveHex = getEffectiveColor(tb.color || '#000000', effectiveInkDark);
+  const color = _rgbFromHex(effectiveHex, effectiveInkDark ? '#FFFFFF' : '#000000');
+
+  for (let l = 0; l < placements.length; l++) {
+    const item = placements[l];
+    const drawOpts = {
+      x: item.x,
+      y: item.y,
+      size: item.size,
+      font: pdfFont,
+      color
+    };
+    if (opacityOverride !== null) {
+      drawOpts.opacity = opacityOverride;
+    }
+    if (item.rotateDeg !== 0) {
+      drawOpts.rotate = degrees(item.rotateDeg);
+    }
+    pdfPage.drawText(item.line, drawOpts);
   }
 }
 
@@ -272,6 +286,8 @@ async function _buildPdfDocument(pagesToExport, options, onProgress) {
   const effectiveInkDark = includeBackground ? isPaperDark(themeDark, state.paperColor) : false;
   const sx = PDF_WIDTH / PAGE_WIDTH;
   const sy = PDF_HEIGHT / PAGE_HEIGHT;
+  const platformFamily = state.platform?.family || 'desktop';
+  const defaultSmoothing = state.smoothing;
 
   const pdfDoc = await PDFDocument.create();
   const nb = getCurrentNotebook();
@@ -291,11 +307,49 @@ async function _buildPdfDocument(pagesToExport, options, onProgress) {
     return font;
   };
 
-  // Un solo canvas offscreen riusato su tutte le pagine per contenere la RAM (Surface Go 1)
-  const offCanvas = document.createElement('canvas');
-  offCanvas.width = Math.floor(PAGE_WIDTH * EXPORT_DPR);
-  offCanvas.height = Math.floor(PAGE_HEIGHT * EXPORT_DPR);
-  const offCtx = offCanvas.getContext('2d');
+  // Un solo canvas offscreen inizializzato solo se servono batch raster (matita, font 'hand', non-WinAnsi)
+  let offCanvas = null;
+  let offCtx = null;
+  const ensureRasterSurface = () => {
+    if (!offCanvas) {
+      offCanvas = document.createElement('canvas');
+      offCanvas.width = Math.floor(PAGE_WIDTH * EXPORT_DPR);
+      offCanvas.height = Math.floor(PAGE_HEIGHT * EXPORT_DPR);
+      offCtx = offCanvas.getContext('2d');
+    }
+    return { offCanvas, offCtx };
+  };
+
+  const rasterizeToPdfPage = async (pdfPage, pageData, { strokes = [], textBoxes = [], textBoxFilter = null, skipTextBoxes = true }) => {
+    const { offCanvas: canvas, offCtx: ctx } = ensureRasterSurface();
+    const fake = {
+      canvas,
+      ctx,
+      dpr: EXPORT_DPR,
+      overlayCanvas: null,
+      overlayCtx: null,
+      overlayDpr: 0,
+      strokes,
+      textBoxes,
+      _isExport: true,
+      index: pageData.index,
+      wrapper: pageData.wrapper
+    };
+    redrawPageCanvas(fake, themeDark, {
+      skipBackground: true,
+      skipTextBoxes,
+      textBoxFilter,
+      inkDark: effectiveInkDark
+    });
+    const pngBytes = await _canvasToPngBytes(canvas);
+    const pngImage = await pdfDoc.embedPng(pngBytes);
+    pdfPage.drawImage(pngImage, {
+      x: 0,
+      y: 0,
+      width: PDF_WIDTH,
+      height: PDF_HEIGHT
+    });
+  };
 
   try {
     for (let idx = 0; idx < pagesToExport.length; idx++) {
@@ -305,96 +359,119 @@ async function _buildPdfDocument(pagesToExport, options, onProgress) {
       const pdfPage = pdfDoc.addPage([PDF_WIDTH, PDF_HEIGHT]);
       _drawVectorPageBackground(pdfPage, options);
 
+      // 1. Tratti: esportazione vettoriale nativa + batch raster HD solo per la matita (in ordine Z)
+      const strokeBatches = partitionStrokesForPdfExport(pageData.strokes || []);
+      let setRoundJoinOnPage = false;
+
+      for (let b = 0; b < strokeBatches.length; b++) {
+        const batch = strokeBatches[b];
+        if (batch.type === 'raster') {
+          await rasterizeToPdfPage(pdfPage, pageData, {
+            strokes: batch.strokes,
+            textBoxes: [],
+            skipTextBoxes: true
+          });
+          continue;
+        }
+
+        for (let sIdx = 0; sIdx < batch.strokes.length; sIdx++) {
+          const stroke = batch.strokes[sIdx];
+          const vec = computeStrokePdfVector(stroke, {
+            effectiveInkDark,
+            sx,
+            sy,
+            platformFamily,
+            defaultSmoothing
+          });
+          if (!vec) continue;
+
+          const blend = _mapPdfBlendMode(vec.blendMode);
+          const color = _rgbFromHex(vec.colorHex, effectiveInkDark ? '#FFFFFF' : '#000000');
+
+          if (vec.kind === 'fill') {
+            const opts = {
+              x: 0,
+              y: PDF_HEIGHT,
+              scale: 1,
+              color,
+              opacity: vec.opacity
+            };
+            if (blend) opts.blendMode = blend;
+            pdfPage.drawSvgPath(vec.svgPath, opts);
+          } else {
+            if (!setRoundJoinOnPage) {
+              pdfPage.pushOperators(setLineJoin(LineJoinStyle.Round));
+              setRoundJoinOnPage = true;
+            }
+            const opts = {
+              x: 0,
+              y: PDF_HEIGHT,
+              scale: 1,
+              borderColor: color,
+              borderWidth: vec.lineWidth,
+              borderOpacity: vec.opacity,
+              borderLineCap: LineCapStyle.Round
+            };
+            if (vec.dashArray && vec.dashArray.length > 0) {
+              opts.borderDashArray = vec.dashArray;
+            }
+            if (blend) opts.blendMode = blend;
+            pdfPage.drawSvgPath(vec.svgPath, opts);
+          }
+        }
+      }
+
+      // 2. Caselle di testo: 'sans'/'serif'/'mono' WinAnsi vettoriali; 'hand' e non-WinAnsi raster HD
       const textBoxes = Array.isArray(pageData.textBoxes) ? pageData.textBoxes : [];
       const vectorBoxes = [];
+      const searchableOverlayBoxes = [];
       const fallbackTextIds = new Set();
 
       for (let i = 0; i < textBoxes.length; i++) {
         const tb = textBoxes[i];
         if (!tb || typeof tb.text !== 'string' || tb.text.trim() === '') continue;
+
         const pdfFont = await getFontForTextBox(tb);
-        // Prova l'encoding WinAnsi su tutto il testo (rimuovendo \r\n che non sono glifi)
         const testText = tb.text.replace(/\r?\n/g, ' ');
-        if (_canFontEncodeText(pdfFont, testText)) {
+        const canEncode = _canFontEncodeText(pdfFont, testText);
+
+        if (tb.fontFamily === 'hand') {
+          if (tb.id) fallbackTextIds.add(tb.id);
+          if (canEncode) searchableOverlayBoxes.push({ tb, pdfFont });
+        } else if (canEncode) {
           vectorBoxes.push({ tb, pdfFont });
         } else if (tb.id) {
           fallbackTextIds.add(tb.id);
         }
       }
 
-      const hasStrokes = Array.isArray(pageData.strokes) && pageData.strokes.length > 0;
-      const hasFallbackText = fallbackTextIds.size > 0;
-
-      if (hasStrokes || hasFallbackText) {
-        const fake = {
-          canvas: offCanvas,
-          ctx: offCtx,
-          dpr: EXPORT_DPR,
-          overlayCanvas: null,
-          overlayCtx: null,
-          overlayDpr: 0,
-          strokes: pageData.strokes || [],
-          textBoxes,
-          _isExport: true,
-          index: pageData.index,
-          wrapper: pageData.wrapper
-        };
-
-        redrawPageCanvas(fake, themeDark, {
-          skipBackground: true,
-          skipTextBoxes: !hasFallbackText,
-          textBoxFilter: hasFallbackText ? (tb) => fallbackTextIds.has(tb.id) : null,
-          inkDark: effectiveInkDark
-        });
-
-        const pngBytes = await _canvasToPngBytes(offCanvas);
-        const pngImage = await pdfDoc.embedPng(pngBytes);
-        pdfPage.drawImage(pngImage, {
-          x: 0,
-          y: 0,
-          width: PDF_WIDTH,
-          height: PDF_HEIGHT
+      // Layer invisibile ricercabile sotto ai box 'hand' WinAnsi
+      for (let i = 0; i < searchableOverlayBoxes.length; i++) {
+        _drawVectorTextBox(pdfPage, searchableOverlayBoxes[i], {
+          sx,
+          sy,
+          effectiveInkDark,
+          opacityOverride: 0
         });
       }
 
-      // Disegna le caselle di testo come testo vettoriale PDF selezionabile
+      // Rendering HD dei box 'hand' o con caratteri Unicode/emoji fuori WinAnsi
+      if (fallbackTextIds.size > 0) {
+        await rasterizeToPdfPage(pdfPage, pageData, {
+          strokes: [],
+          textBoxes,
+          skipTextBoxes: false,
+          textBoxFilter: (tb) => fallbackTextIds.has(tb.id)
+        });
+      }
+
+      // Disegna le caselle di testo vettoriali selezionabili (con eventuale rotazione)
       for (let i = 0; i < vectorBoxes.length; i++) {
-        const { tb, pdfFont } = vectorBoxes[i];
-        const width = Math.max(80, tb.width || 240);
-        const fontSize = Math.max(10, Math.min(72, tb.fontSize || 18));
-        const pdfFontSize = fontSize * sy;
-        const lineHeight = fontSize * TEXT_LINE_HEIGHT_MULT;
-        const topOffset = (lineHeight - fontSize) * 0.5;
-        const maxPdfW = Math.max(10, (width - TEXT_PAD_X * 2) * sx);
-        const lines = _wrapTextForPdfFont(tb.text, pdfFont, pdfFontSize, maxPdfW);
-        const align = tb.align === 'center' || tb.align === 'right' ? tb.align : 'left';
-        const effectiveHex = getEffectiveColor(tb.color || '#000000', effectiveInkDark);
-        const color = _rgbFromHex(effectiveHex, effectiveInkDark ? '#FFFFFF' : '#000000');
-
-        for (let l = 0; l < lines.length; l++) {
-          const line = lines[l];
-          if (line === '') continue;
-
-          let xPdf = (tb.x + TEXT_PAD_X) * sx;
-          if (align === 'center') {
-            const lineW = pdfFont.widthOfTextAtSize(line, pdfFontSize);
-            xPdf = (tb.x + width / 2) * sx - lineW / 2;
-          } else if (align === 'right') {
-            const lineW = pdfFont.widthOfTextAtSize(line, pdfFontSize);
-            xPdf = (tb.x + width - TEXT_PAD_X) * sx - lineW;
-          }
-
-          const canvasTopY = tb.y + TEXT_PAD_Y + topOffset + l * lineHeight;
-          const baselineY = PDF_HEIGHT - (canvasTopY + fontSize * 0.82) * sy;
-
-          pdfPage.drawText(line, {
-            x: xPdf,
-            y: baselineY,
-            size: pdfFontSize,
-            font: pdfFont,
-            color
-          });
-        }
+        _drawVectorTextBox(pdfPage, vectorBoxes[i], {
+          sx,
+          sy,
+          effectiveInkDark
+        });
       }
 
       if (idx < pagesToExport.length - 1) {
@@ -402,8 +479,10 @@ async function _buildPdfDocument(pagesToExport, options, onProgress) {
       }
     }
   } finally {
-    offCanvas.width = 0;
-    offCanvas.height = 0;
+    if (offCanvas) {
+      offCanvas.width = 0;
+      offCanvas.height = 0;
+    }
   }
 
   return pdfDoc.save();
@@ -446,7 +525,7 @@ export function exportToPDF() {
       <div class="px-5 pt-5 pb-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
         <div>
           <h3 class="text-base font-bold text-slate-900 dark:text-white">Esporta PDF</h3>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Testo vettoriale selezionabile e inchiostro HD</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Testo e tratti vettoriali A4</p>
         </div>
         <button type="button" id="exportPdfCloseBtn" style="touch-action: manipulation;"
           class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"

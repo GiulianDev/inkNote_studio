@@ -8,6 +8,40 @@
 
 const CHANNEL_NAME = 'inknote_studio_tab_sync_v1';
 
+let _ownerUidResolver = null;
+
+export function normalizeTabOwnerUid(uid) {
+  if (typeof uid !== 'string') return null;
+  const trimmed = uid.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export function setTabSyncOwnerResolver(resolver) {
+  _ownerUidResolver = typeof resolver === 'function' ? resolver : null;
+}
+
+export function shouldAcceptTabEventForOwner(payload, currentOwnerUid) {
+  if (!payload || typeof payload !== 'object') return false;
+  const activeUid = normalizeTabOwnerUid(currentOwnerUid);
+  if (Array.isArray(payload.affectedOwnerUids)) {
+    return payload.affectedOwnerUids.some((u) => normalizeTabOwnerUid(u) === activeUid);
+  }
+  if ('ownerUid' in payload) {
+    return normalizeTabOwnerUid(payload.ownerUid) === activeUid;
+  }
+  return false;
+}
+
+function _enrichPayloadWithOwner(payload, ownerResolver = _ownerUidResolver) {
+  const base = payload && typeof payload === 'object' ? { ...payload } : {};
+  if (!('ownerUid' in base) && !Array.isArray(base.affectedOwnerUids) && typeof ownerResolver === 'function') {
+    base.ownerUid = normalizeTabOwnerUid(ownerResolver());
+  } else if ('ownerUid' in base) {
+    base.ownerUid = normalizeTabOwnerUid(base.ownerUid);
+  }
+  return base;
+}
+
 function _generateTabId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -18,7 +52,8 @@ function _generateTabId() {
 export function createTabSyncController({
   channelFactory = null,
   tabId = _generateTabId(),
-  channelName = CHANNEL_NAME
+  channelName = CHANNEL_NAME,
+  getOwnerUid = null
 } = {}) {
   const listeners = new Map();
   let channel = null;
@@ -75,9 +110,10 @@ export function createTabSyncController({
     const ch = ensureChannel();
     if (!ch || typeof ch.postMessage !== 'function') return false;
     try {
+      const enriched = _enrichPayloadWithOwner(payload, getOwnerUid || _ownerUidResolver);
       ch.postMessage({
         type,
-        payload,
+        payload: enriched,
         senderTabId: tabId,
         ts: Date.now()
       });

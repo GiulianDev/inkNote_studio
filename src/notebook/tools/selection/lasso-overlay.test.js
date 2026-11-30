@@ -68,4 +68,13 @@ test('findClosestPointInItems inspects both stroke points and textbox corners', 
     [{ x: 200, y: 200, width: 100, height: 40 }]
   );
   assert.deepEqual(closestCorner, { x: 300, y: 240 });
+
+  // Rotated 90° clockwise around center (250, 220): width 100, height 40 -> corners span x:[230..270], y:[170..270]
+  const rotatedCorner = findClosestPointInItems(
+    { x: 268, y: 268 },
+    [],
+    [{ x: 200, y: 200, width: 100, height: 40, angle: Math.PI / 2 }]
+  );
+  assert.ok(Math.abs(rotatedCorner.x - 270) < 1e-6);
+  assert.ok(Math.abs(rotatedCorner.y - 270) < 1e-6);
 });

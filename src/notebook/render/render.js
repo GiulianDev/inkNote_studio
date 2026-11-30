@@ -28,7 +28,8 @@ import { getStrokeBitmap, buildStrokeBitmap } from './stroke-cache.js';
 import {
   getRawStrokeBBox,
   bboxesOverlap,
-  clampDirtyRect
+  clampDirtyRect,
+  getTextBoxAABB
 } from './stroke-geometry.js';
 import { state } from '../../shared/core/state.js';
 import {
@@ -245,7 +246,10 @@ export function redrawPageCanvas(pageData, forceTargetDark = state.isDarkMode, o
       if (dirtyRect) {
         const w = Math.max(80, tb.width || 240);
         const hEst = Math.max(48, tb.height || (tb._layoutCache && tb._layoutCache.height) || 400);
-        const tbBox = { minX: tb.x - 8, maxX: tb.x + w + 8, minY: tb.y - 8, maxY: tb.y + hEst + 12 };
+        const aabb = getTextBoxAABB({ ...tb, width: w, height: hEst });
+        const tbBox = aabb
+          ? { minX: aabb.minX - 8, maxX: aabb.maxX + 8, minY: aabb.minY - 8, maxY: aabb.maxY + 12 }
+          : { minX: tb.x - 8, maxX: tb.x + w + 8, minY: tb.y - 8, maxY: tb.y + hEst + 12 };
         if (!bboxesOverlap(tbBox, dirtyRect, 0)) continue;
       }
       drawTextBoxOnCanvas(ctx, tb, inkDark);
