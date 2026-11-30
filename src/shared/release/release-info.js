@@ -2,19 +2,32 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.2.17",
-  "builtAt": "2026-11-30T09:03:03.365Z",
-  "date": "2026-11-29",
+  "version": "0.2.18",
+  "builtAt": "2026-11-30T19:40:02.389Z",
+  "date": "2026-11-30",
   "currentNotes": [
-    "**Chiusura interventi di Priorità Media (Multi-tab `BroadcastChannel`, History Undo/Redo, Rotazione Lazo su caselle di testo, Coerenza Export PDF)**:",
-    "**Filtro account sugli eventi multi-tab (`tab-sync.js`, `main.js`, `library-auth.js`, `session.js`, `sync-cloud.js`)**: introdotti `normalizeTabOwnerUid`, `shouldAcceptTabEventForOwner` e resolver globale `setTabSyncOwnerResolver` per ignorare eventi cross-account in `library:mutated`, `notebook:deleted`, `notebook:saved` e `cloud:sync-completed` (supportando `claim-guest` tramite `affectedOwnerUids: [null, uid]`).",
-    "**Cronologia Undo/Redo completa (`history-helpers.js`, `history.js`, `toolbar.js`, `pages.js`, `pages-sidebar.js`)**: sostituito l'hash parziale con `computeHistoryStateHash()` su tutti i punti/pressioni, `tool`, `tb.angle`, `bgPattern`, `paperColor` e `patternColor`; innalzato `MAX_CACHED_PAGES` da `6` a `64` e registrati in cronologia i cambi di `paperColor`, `patternColor` e `resetPageColors()` con sincronizzazione UI su Undo/Redo.",
-    "**Rotazione Lazo e interazione completa su caselle di testo (`stroke-geometry.js`, `text-helpers.js`, `text-box-render.js`, `render.js`, `lasso-overlay.js`, `lazo.js`, `text.js`)**: aggiunta proprietà `angle` alle `textBoxes` con rotazione attorno al pivot nel resize/rotate del Lazo, hit-testing e maniglie in coordinate locali ruotate, editor `<textarea>` ruotato, clamping AABB nei margini foglio e selezione overlay coerente.",
-    "**Coerenza Export PDF (`paper-pattern-spec.js`, `paper-background.js`, `stroke-pdf-vector.js`, `pdf-text-layout.js`, `export-pdf.js`, `ink-ribbon.js`, `stroke-renderer.js`)**: unificate le coordinate di righe/quadretti/punti con l'editor, esportati i tratti (`pen`, `marker`, `highlighter`) come path vettoriali PDF nativi (mantenendo in raster HD in ordine Z solo la matita grafite `pencil`), aggiunto supporto alla rotazione delle caselle di testo in PDF e preservato l'aspetto visivo del font `'hand'` via raster HD con layer testo ricercabile sottostante."
+    "**Telemetria adattiva Apple Pencil / iPad, riconoscimento Cerchi/Frecce 1-2-3 tratti e Lettere Greche cross-device (`capabilities.js`, `ios.js`, `ink-calibration.js`, `ink.js`, `geometric-shapes.js`, `arrow-recognition.js`, `math-greek-recognition.js`, `shapes.js`)**:",
+    "**Telemetria adattiva display e stilo (`platform/profiles/capabilities.js`, `profiles/index.js`, `ink-calibration.js`, `pointer-utils.js`, `dispatcher.js`, `ink.js`, `tool-shared.js`)**: rilevamento runtime di refresh ProMotion 120/240Hz vs 60Hz, pressione dinamica (Apple Pencil 1ª/2ª gen/Pro) vs costante (Apple Pencil USB-C / stilo senza pressione), supporto hover e campioni ad alta variazione di pressione senza quantizzare o perdere dettaglio sui display ad alta risoluzione.",
+    "**Cerchio vs Rettangolo (`shapes/geometric-shapes.js`, `ios.js`)**: aggiunte metriche isoperimetriche (`4πA/P²`) e verifica reale degli angoli dei rettangoli per evitare che cerchi ed ellissi disegnati a mano libera vengano classificati come rettangoli sia su iPadOS sia su desktop/Surface; tarato lo stacco `cleanIosReleasePoints` a `8.2px` per non troncare alette di frecce o codine greche.",
+    "**Frecce 1, 2 e 3 tratti (`shapes/arrow-recognition.js`, `shapes/shapes.js`)**: introdotto riconoscimento delle frecce disegnate in 3 tratti separati (`findThreeStrokeArrowTarget`: asta + 2 alette), fallback di inversione curva per frecce a 1 tratto ad U e tolleranze migliorate per punte compatte/veloci mantenendo intatti i filtri anti falsi positivi (`\"l v\"`, `\"d v\"`, `\"7\"`, `\"= v\"`, `\"11 v\"`).",
+    "**Lettere greche (`shapes/math-greek-recognition.js`)**: introdotta distanza bidirezionale di Chamfer (`chamferBoxDistance`) con varianti multiple di tracciamento per 1 tratto (`α`, `β`, `γ`, `δ`, `ε`, `ζ`, `θ`, `λ`, `μ`, `π`, `σ`, `φ`, `ψ`, `ω`, `Ω`, `Δ`) e riconoscimento multi-tratto completamente indipendente dall'ordine di disegno per `θ`, `φ`, `ψ`, `π` e `λ`.",
+    "**Adattamento dinamico livelli penna cross-platform senza lag su Surface Go 1 (`capabilities.js`, `ink-calibration.js`, `pointer-utils.js`, `prediction.js`, `stroke-geometry.js`, `stroke-renderer.js`, `ink-ribbon.js`, `pencil-grain.js`)**: rilevamento runtime della risoluzione effettiva della pressione (`high` 2048–4096 livelli / `medium` / `low` ≤ 256 / `none`) con cache O(1) a zero allocazioni nel percorso caldo, estensione della normalizzazione dinamica `pressureMin..pressureMax` a Desktop/Surface, Android e iOS (invariato 1:1 sugli stili già a escursione completa), smoothing temporale pressione (`getAdaptivePressureTauMs`) e DPR prediction/step geometrici adattivi che mantengono invariato il budget leggero 60 Hz su Surface Go 1."
   ],
-  "notesSourceVersion": "0.2.17",
+  "notesSourceVersion": "0.2.18",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.2.18",
+      "date": "2026-11-30",
+      "items": [
+        "**Telemetria adattiva Apple Pencil / iPad, riconoscimento Cerchi/Frecce 1-2-3 tratti e Lettere Greche cross-device (`capabilities.js`, `ios.js`, `ink-calibration.js`, `ink.js`, `geometric-shapes.js`, `arrow-recognition.js`, `math-greek-recognition.js`, `shapes.js`)**:",
+        "**Telemetria adattiva display e stilo (`platform/profiles/capabilities.js`, `profiles/index.js`, `ink-calibration.js`, `pointer-utils.js`, `dispatcher.js`, `ink.js`, `tool-shared.js`)**: rilevamento runtime di refresh ProMotion 120/240Hz vs 60Hz, pressione dinamica (Apple Pencil 1ª/2ª gen/Pro) vs costante (Apple Pencil USB-C / stilo senza pressione), supporto hover e campioni ad alta variazione di pressione senza quantizzare o perdere dettaglio sui display ad alta risoluzione.",
+        "**Cerchio vs Rettangolo (`shapes/geometric-shapes.js`, `ios.js`)**: aggiunte metriche isoperimetriche (`4πA/P²`) e verifica reale degli angoli dei rettangoli per evitare che cerchi ed ellissi disegnati a mano libera vengano classificati come rettangoli sia su iPadOS sia su desktop/Surface; tarato lo stacco `cleanIosReleasePoints` a `8.2px` per non troncare alette di frecce o codine greche.",
+        "**Frecce 1, 2 e 3 tratti (`shapes/arrow-recognition.js`, `shapes/shapes.js`)**: introdotto riconoscimento delle frecce disegnate in 3 tratti separati (`findThreeStrokeArrowTarget`: asta + 2 alette), fallback di inversione curva per frecce a 1 tratto ad U e tolleranze migliorate per punte compatte/veloci mantenendo intatti i filtri anti falsi positivi (`\"l v\"`, `\"d v\"`, `\"7\"`, `\"= v\"`, `\"11 v\"`).",
+        "**Lettere greche (`shapes/math-greek-recognition.js`)**: introdotta distanza bidirezionale di Chamfer (`chamferBoxDistance`) con varianti multiple di tracciamento per 1 tratto (`α`, `β`, `γ`, `δ`, `ε`, `ζ`, `θ`, `λ`, `μ`, `π`, `σ`, `φ`, `ψ`, `ω`, `Ω`, `Δ`) e riconoscimento multi-tratto completamente indipendente dall'ordine di disegno per `θ`, `φ`, `ψ`, `π` e `λ`.",
+        "**Adattamento dinamico livelli penna cross-platform senza lag su Surface Go 1 (`capabilities.js`, `ink-calibration.js`, `pointer-utils.js`, `prediction.js`, `stroke-geometry.js`, `stroke-renderer.js`, `ink-ribbon.js`, `pencil-grain.js`)**: rilevamento runtime della risoluzione effettiva della pressione (`high` 2048–4096 livelli / `medium` / `low` ≤ 256 / `none`) con cache O(1) a zero allocazioni nel percorso caldo, estensione della normalizzazione dinamica `pressureMin..pressureMax` a Desktop/Surface, Android e iOS (invariato 1:1 sugli stili già a escursione completa), smoothing temporale pressione (`getAdaptivePressureTauMs`) e DPR prediction/step geometrici adattivi che mantengono invariato il budget leggero 60 Hz su Surface Go 1."
+      ]
+    },
     {
       "version": "0.2.19",
       "date": "2026-11-30",
