@@ -8,7 +8,7 @@ export function showProgressDialog(title = 'Elaborazione...') {
   const overlay = document.createElement('div');
   overlay.className = 'fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4';
   overlay.innerHTML = `
-    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 dark:border-slate-800 p-6">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full shadow-lg border border-slate-200 dark:border-slate-800 p-6">
       <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-3" id="progressTitle"></h3>
       <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
         <div class="h-full bg-indigo-600 transition-all duration-150" style="width: 0%" id="progressBar"></div>

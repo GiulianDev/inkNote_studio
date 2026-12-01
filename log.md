@@ -1,5 +1,14 @@
 # InkNote Studio — Changelog
 
+## v0.2.23 — 2026-12-01
+- **Rifinitura palette neutra in Dark Mode su carta, pattern, anteprime e toast (`paper-background.js`, `pages-sidebar.js`, `export-pdf.js`, `toolbar.js`, `pressure-preview.js`, `ui-overlays.css`, `src/style.css`, `index.html`)**: eliminati i residui blu-ardesia su foglio scuro (`#18191C`), righe/griglie (`#2B2C32` / `#E4E4E7`), puntini (`#52525B` / `#A1A1AA`), area prova inchiostro (con font `Plus Jakarta Sans`) e toast di notifica in tema scuro (`dark:bg-slate-800`).
+
+## v0.2.22 — 2026-12-01
+- **Fase 1 Design System "Ultra-Flat Tecnico" (`index.html`, `src/style.css`, `ui-overlays.css`, `toolbar.*`, `pages-sidebar.css`, `selection-text.css`, `settings-modal.*`, `library.*`, `confirm-dialog.js`, `progress-dialog.js`)**:
+  - Introdotti i font tipografici **Plus Jakarta Sans** e **JetBrains Mono**, la nuova palette neutra tecnica senza dominante azzurra (`#F7F7F8` / `#FFFFFF` / `#E4E4E7` in Light e `#111214` / `#18191C` / `#2B2C32` in Dark) e l'accento **Cobalt Studio Ink** (`#2563EB` / `#3B82F6`) mappati su token `--ink-*` e `@theme`.
+  - Sostituiti i controlli nativi del browser con slider sottili custom in puro CSS, checkbox piatti con spunta SVG e `<select class="ink-select">` / `.ui-dock-select` con chevron SVG coerente light/dark a zero impatto prestazionale.
+  - Uniformate le superfici ultra-flat con bordi hairline `1px` ed elevazione ridotta tra header editor, dock contestuali, sidebar pagine, barra flottante selezione/testo, Impostazioni, modali e base Libreria.
+
 ## v0.2.21 — 2026-11-30
 - **Riconoscimento `α` compatta da linguetta alta e separazione `B` maiuscola vs `β` (`shapes/math-greek-recognition.js`, `math-greek-recognition.test.js`)**: aggiunti i riferimenti `buildAlphaTopTabLoopUnit`, `buildAlphaTopTabCwUnit` e nuvole `$P` compatte (`0.50:1`, `minAspect: 0.40`, controllo strettoia sull'intero tratto) per riconoscere `α` anche quando è scritta stretta/schiacciata partendo dalla linguetta superiore e chiudendo in basso; introdotta la verifica di sporgenza inferiore dello stelo rispetto alla pancia inferiore (`1` e `2` tratti) e i distrattori di `B` maiuscola (con guard anti-falso-positivo sulla nuvola `$P` quando un distrattore vince nettamente in sequenza) per evitare falsi scatti da `B` a `β` mantenendo intatto il rifiuto su `a` corsiva stretta.
 

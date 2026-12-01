@@ -4,12 +4,12 @@
      Icone: Lucide (https://lucide.dev, MIT). Inline SVG, stroke currentColor. -->
 
 <header id="mainHeader"
-  class="bg-white/95 dark:bg-slate-900/95 border-b border-slate-300 dark:border-slate-800 px-2 py-2.5 flex items-center justify-between gap-2 z-30 shrink-0 shadow-sm transition-all duration-200">
+  class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-2 py-2 flex items-center justify-between gap-2 z-30 shrink-0 transition-all duration-200">
 
   <!-- LEFT: back + titolo -->
   <div id="headerLeft" class="flex items-center space-x-2 shrink-0">
     <button id="backToLibraryBtn" type="button"
-      class="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-2 py-1.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+      class="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition"
       title="Torna alla Libreria">
       <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -88,7 +88,7 @@
     <!-- RIGHT: azioni -->
   <div id="headerRight" class="relative z-10 flex items-center space-x-1 shrink-0">
     <button id="toolbarMenuBtn" type="button"
-      class="dock-icon-btn inline-flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition active:scale-95"
+      class="dock-icon-btn inline-flex items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-200 dark:hover:bg-slate-700 transition active:scale-95"
       title="Esporta, condividi e aiuto" aria-label="Esporta, condividi e aiuto">
       <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -100,7 +100,7 @@
       </svg>
     </button>
     <button id="openSettingsBtnHeader"
-      class="dock-icon-btn inline-flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition active:scale-95"
+      class="dock-icon-btn inline-flex items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-200 dark:hover:bg-slate-700 transition active:scale-95"
       title="Impostazioni">
       <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -109,7 +109,7 @@
       </svg>
     </button>
     <button id="compactExitBtn"
-      class="dock-icon-btn inline-flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition active:scale-95"
+      class="dock-icon-btn inline-flex items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-200 dark:hover:bg-slate-700 transition active:scale-95"
       title="Schermo intero (F)">
       <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -677,6 +677,6 @@
       <span>Opacità</span>
       <span id="popoverOpacityValue" class="text-slate-700 dark:text-slate-300 tabular-nums">100%</span>
     </label>
-    <input type="range" id="popoverOpacitySlider" min="10" max="100" value="100" class="w-full accent-indigo-600">
+    <input type="range" id="popoverOpacitySlider" min="10" max="100" value="100" class="w-full">
   </div>
 </div>

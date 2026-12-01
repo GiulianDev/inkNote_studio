@@ -186,7 +186,7 @@ function _drawVectorPageBackground(pdfPage, options) {
   const sy = PDF_HEIGHT / PAGE_HEIGHT;
 
   const bgHex = includeBackground
-    ? (state.paperColor || (themeDark ? '#1E293B' : '#FFFFFF'))
+    ? (state.paperColor || (themeDark ? '#18191C' : '#FFFFFF'))
     : '#FFFFFF';
 
   if (includeBackground && bgHex.toLowerCase() !== '#ffffff') {
@@ -207,12 +207,12 @@ function _drawVectorPageBackground(pdfPage, options) {
     : state.patternColor;
 
   const useDarkPalette = includeBackground ? themeDark : false;
-  const lineHex = safeCustomPattern || (useDarkPalette ? '#334155' : '#E2E8F0');
-  const dotHex  = safeCustomPattern || (useDarkPalette ? '#475569' : '#94A3B8');
+  const lineHex = safeCustomPattern || (useDarkPalette ? '#2B2C32' : '#E4E4E7');
+  const dotHex  = safeCustomPattern || (useDarkPalette ? '#52525B' : '#A1A1AA');
 
   const spec = buildPaperPatternPrimitives(state.bgPattern, PAGE_WIDTH, PAGE_HEIGHT);
   if (spec.lines.length > 0) {
-    const color = _rgbFromHex(lineHex, '#E2E8F0');
+    const color = _rgbFromHex(lineHex, '#E4E4E7');
     const thickness = Math.max(0.5, (spec.lineWidth || 1) * ((sx + sy) * 0.5));
     for (let i = 0; i < spec.lines.length; i++) {
       const ln = spec.lines[i];

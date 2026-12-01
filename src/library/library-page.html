@@ -3,11 +3,11 @@
      Iniettato via ?raw da src/pages/library-page.js tramite mountLibraryPage(). -->
 
     <!-- VISTA 1: LIBRERIA -->
-    <div id="libraryView" class="fixed inset-0 bg-slate-100 dark:bg-slate-950 z-50 overflow-hidden flex flex-col">
+    <div id="libraryView" class="fixed inset-0 bg-[#F7F7F8] dark:bg-[#111214] z-50 overflow-hidden flex flex-col">
 
     <!-- BARRA SUPERIORE FISSA (unica barra con transizione fluida normale <-> selezione) -->
-    <div id="libraryTopBarWrap" class="relative shrink-0 z-30 w-full bg-slate-100 dark:bg-slate-950 px-3.5 sm:px-6 md:px-10 pt-2.5 sm:pt-6 md:pt-7 transition-shadow">
-        <div id="libraryHeader" class="max-w-6xl w-full mx-auto flex flex-row items-center justify-between pb-2.5 sm:pb-4 border-b border-slate-300/90 dark:border-slate-800 gap-2 sm:gap-4">
+    <div id="libraryTopBarWrap" class="relative shrink-0 z-30 w-full bg-[#F7F7F8] dark:bg-[#111214] px-3.5 sm:px-6 md:px-10 pt-2.5 sm:pt-6 md:pt-7 transition-shadow">
+        <div id="libraryHeader" class="max-w-6xl w-full mx-auto flex flex-row items-center justify-between pb-2.5 sm:pb-4 border-b border-slate-200 dark:border-slate-800 gap-2 sm:gap-4">
             <!-- Lato sinistro unico: icona brand (info release) <-> chiudi selezione + titolo -->
             <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 shrink">
                 <button id="libraryLeadingBtn" type="button" title="Info versione e novità" aria-label="Info versione e novità">
@@ -196,7 +196,7 @@
     <div id="libraryContentStage" class="relative flex-1 min-h-0 w-full overflow-hidden">
 
     <!-- BARRA CONTROLLI LIBRERIA IN OVERLAY: breadcrumb + cerca + preferiti + ordinamento + vista -->
-    <div id="libraryControlsWrap" class="absolute top-0 left-0 z-20 bg-slate-100/95 dark:bg-slate-950/95 backdrop-blur-md px-3.5 sm:px-6 md:px-10 pt-2.5 sm:pt-5 pb-2.5 sm:pb-3.5">
+    <div id="libraryControlsWrap" class="absolute top-0 left-0 z-20 bg-[#F7F7F8]/95 dark:bg-[#111214]/95 backdrop-blur-md px-3.5 sm:px-6 md:px-10 pt-2.5 sm:pt-5 pb-2.5 sm:pb-3.5">
     <div id="libraryControlsBar" class="max-w-6xl w-full mx-auto flex flex-col gap-2 sm:gap-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
             <nav id="libraryBreadcrumbs" aria-label="Percorso raccolte" class="flex items-center flex-wrap gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300 min-w-0 max-w-full"></nav>
@@ -211,7 +211,7 @@
                 </svg>
                 <input id="librarySearchInput" type="search" placeholder="Cerca quaderni o raccolte..."
                     aria-label="Cerca quaderni o raccolte"
-                    class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl pl-9 pr-8 py-1.5 sm:py-2 text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                    class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl pl-9 pr-8 py-1.5 sm:py-2 text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500 transition">
                 <button id="librarySearchClearBtn" type="button" title="Cancella ricerca" aria-label="Cancella ricerca"
                     class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -223,7 +223,7 @@
             <!-- Filtro preferiti + ordinamento + vista Griglia/Lista -->
             <div class="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full sm:w-auto flex-wrap min-w-0">
                 <button id="libraryFavFilterBtn" type="button"
-                    class="bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 font-semibold text-xs px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl transition flex items-center gap-1 sm:gap-1.5 shrink-0"
+                    class="bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 font-semibold text-xs px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl transition flex items-center gap-1 sm:gap-1.5 shrink-0"
                     title="Mostra solo i quaderni preferiti">
                     <svg class="w-3.5 h-3.5 fav-filter-star shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
@@ -231,7 +231,7 @@
                     <span>Preferiti</span>
                 </button>
 
-                <div class="flex items-center bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl overflow-hidden min-w-0">
+                <div class="flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden min-w-0">
                     <div class="relative flex items-center min-w-0">
                         <select id="librarySortSelect" aria-label="Ordina libreria per"
                             class="appearance-none bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 pl-2.5 pr-6 sm:pl-3 sm:pr-8 py-2 outline-none cursor-pointer max-w-full truncate">
@@ -245,7 +245,7 @@
                         </svg>
                     </div>
                     <button id="librarySortDirBtn" type="button"
-                        class="px-2 sm:px-2.5 py-2 border-l border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-center shrink-0"
+                        class="px-2 sm:px-2.5 py-2 border-l border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-center shrink-0"
                         title="Cambia ordine crescente/decrescente" aria-label="Inverti ordinamento">
                         <svg id="librarySortDirIcon" class="w-3.5 h-3.5 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="m6 9 6 6 6-6"/>
@@ -253,7 +253,7 @@
                     </button>
                 </div>
 
-                <div class="flex items-center bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-0.5 shrink-0" role="group" aria-label="Modalità vista">
+                <div class="flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-0.5 shrink-0" role="group" aria-label="Modalità vista">
                     <button id="libraryViewGridBtn" type="button"
                         class="library-view-btn active px-2 py-1.5 rounded-lg transition flex items-center justify-center"
                         title="Vista Griglia" aria-label="Vista Griglia">
@@ -300,8 +300,8 @@
     </div>
 
     <!-- MODALE NUOVO QUADERNO -->
-    <div id="newNotebookModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[110] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="newNotebookModalTitle">
-        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col" style="max-height: 90vh;">
+    <div id="newNotebookModal" class="fixed inset-0 bg-slate-900/55 backdrop-blur-sm z-[110] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="newNotebookModalTitle">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-lg border border-slate-200 dark:border-slate-800 flex flex-col" style="max-height: 90vh;">
 
             <div class="px-6 pt-6 pb-3 shrink-0">
                 <h3 id="newNotebookModalTitle" class="text-lg font-bold text-slate-900 dark:text-white">Crea Nuovo Quaderno</h3>
@@ -311,7 +311,7 @@
                 <div class="space-y-4 text-xs">
                     <div>
                         <label for="modalNbTitle" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Titolo del Quaderno</label>
-                        <input type="text" id="modalNbTitle" value="Nuovo Quaderno" class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 font-medium">
+                        <input type="text" id="modalNbTitle" value="Nuovo Quaderno" class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 font-medium">
                     </div>
                     <div>
                         <span class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Colore Copertina</span>
@@ -326,7 +326,7 @@
                     </div>
                     <div>
                         <label for="modalNbPattern" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Pattern Fogli Iniziale</label>
-                        <select id="modalNbPattern" class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 outline-none font-medium">
+                        <select id="modalNbPattern" class="ink-select w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 font-medium">
                             <option value="ruled">A Righe</option>
                             <option value="grid">A Quadretti</option>
                             <option value="dots">Puntinato (Dot Grid)</option>
@@ -335,7 +335,7 @@
                     </div>
                     <div>
                         <label for="modalNbFolder" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Raccolta</label>
-                        <select id="modalNbFolder" class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 outline-none font-medium">
+                        <select id="modalNbFolder" class="ink-select w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 font-medium">
                             <option value="">Libreria (principale)</option>
                         </select>
                     </div>
@@ -344,7 +344,7 @@
 
             <div class="flex items-center justify-end space-x-2 px-6 py-4 border-t border-slate-200 dark:border-slate-800 shrink-0">
                 <button id="cancelNewNbBtn" class="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs">Annulla</button>
-                <button id="confirmCreateNbBtn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-md">Crea Quaderno</button>
+                <button id="confirmCreateNbBtn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl">Crea Quaderno</button>
             </div>
         </div>
     </div>

@@ -978,9 +978,9 @@ function _drawThumbnail(pageData, canvas) {
   ctx.scale(scaleX, scaleY);
 
   // 1. Sfondo carta e pattern (allineato a render.js::getBackgroundCanvas)
-  const bgFill    = state.paperColor   || (isDark ? '#1E293B' : '#FFFFFF');
-  const lineColor = state.patternColor || (isDark ? '#334155' : '#E2E8F0');
-  const dotColor  = state.patternColor || (isDark ? '#475569' : '#94A3B8');
+  const bgFill    = state.paperColor   || (isDark ? '#18191C' : '#FFFFFF');
+  const lineColor = state.patternColor || (isDark ? '#2B2C32' : '#E4E4E7');
+  const dotColor  = state.patternColor || (isDark ? '#52525B' : '#A1A1AA');
 
   ctx.fillStyle = bgFill;
   ctx.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);

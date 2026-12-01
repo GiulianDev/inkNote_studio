@@ -119,7 +119,7 @@ function _syncSettingsPwaCard() {
   if (ui.tone === 'installed') {
     btn.classList.add('bg-emerald-100', 'dark:bg-emerald-900/40', 'text-emerald-700', 'dark:text-emerald-300');
   } else if (ui.tone === 'primary') {
-    btn.classList.add('bg-indigo-600', 'hover:bg-indigo-700', 'text-white', 'shadow-sm');
+    btn.classList.add('bg-indigo-600', 'hover:bg-indigo-700', 'text-white');
   } else {
     btn.classList.add(
       'bg-white', 'dark:bg-slate-800', 'text-slate-700', 'dark:text-slate-200',

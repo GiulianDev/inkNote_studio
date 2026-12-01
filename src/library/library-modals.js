@@ -67,7 +67,7 @@ export function openFolderEditorModal({
     overlay.setAttribute('aria-modal', 'true');
 
     overlay.innerHTML = `
-      <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col" style="max-height: 90vh;">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-lg border border-slate-200 dark:border-slate-800 flex flex-col" style="max-height: 90vh;">
         <div class="px-6 pt-6 pb-3 shrink-0">
           <h3 class="text-lg font-bold text-slate-900 dark:text-white">
             ${escapeHtml(modalTitle)}
@@ -81,7 +81,7 @@ export function openFolderEditorModal({
             <input id="folderModalNameInput" type="text" maxlength="80"
               value="${escapeHtml(startName)}"
               placeholder="Es. Università, Progetti..."
-              class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-900 dark:text-white">
+              class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-900 dark:text-white">
           </div>
           <div>
             <span class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Colore Raccolta</span>
@@ -102,7 +102,7 @@ export function openFolderEditorModal({
             Annulla
           </button>
           <button type="button" data-modal-save style="touch-action: manipulation;"
-            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-md cursor-pointer">
+            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl cursor-pointer">
             ${isEdit ? 'Salva Modifiche' : 'Crea Raccolta'}
           </button>
         </div>
@@ -178,7 +178,7 @@ export function openNotebookEditorModal({ notebook = null } = {}) {
     overlay.setAttribute('aria-modal', 'true');
 
     overlay.innerHTML = `
-      <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col" style="max-height: 90vh;">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-lg border border-slate-200 dark:border-slate-800 flex flex-col" style="max-height: 90vh;">
         <div class="px-6 pt-6 pb-3 shrink-0">
           <h3 class="text-lg font-bold text-slate-900 dark:text-white">Modifica Quaderno</h3>
         </div>
@@ -189,7 +189,7 @@ export function openNotebookEditorModal({ notebook = null } = {}) {
             <input id="notebookModalTitleInput" type="text" maxlength="160"
               value="${escapeHtml(startTitle)}"
               placeholder="Es. Appunti di Fisica..."
-              class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-900 dark:text-white">
+              class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-900 dark:text-white">
           </div>
           <div>
             <span class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Colore Copertina</span>
@@ -210,7 +210,7 @@ export function openNotebookEditorModal({ notebook = null } = {}) {
             Annulla
           </button>
           <button type="button" data-modal-save style="touch-action: manipulation;"
-            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-md cursor-pointer">
+            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl cursor-pointer">
             Salva Modifiche
           </button>
         </div>
@@ -339,7 +339,7 @@ export function openMoveItemsModal({
     };
 
     overlay.innerHTML = `
-      <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col" style="max-height: 85vh;">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-lg border border-slate-200 dark:border-slate-800 flex flex-col" style="max-height: 85vh;">
         <div class="px-6 pt-5 pb-3 shrink-0 border-b border-slate-200 dark:border-slate-800">
           <h3 class="text-base font-bold text-slate-900 dark:text-white">${escapeHtml(title)}</h3>
           ${subtitle ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(subtitle)}</p>` : ''}
@@ -355,7 +355,7 @@ export function openMoveItemsModal({
             Annulla
           </button>
           <button type="button" data-modal-confirm style="touch-action: manipulation;"
-            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-md cursor-pointer">
+            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl cursor-pointer">
             Sposta qui
           </button>
         </div>

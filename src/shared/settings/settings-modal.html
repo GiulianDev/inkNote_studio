@@ -4,11 +4,11 @@
      NOTA v2: rimosso backdrop-blur-sm dal backdrop per evitare flicker
      dei canvas delle pagine durante lo scroll del modal. -->
 <div id="settingsModal"
-     class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[115] hidden items-center justify-center p-4"
+     class="fixed inset-0 bg-slate-900/55 z-[115] hidden items-center justify-center p-4"
      role="dialog"
      aria-modal="true"
      aria-labelledby="settingsModalTitle">
-  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col"
+  <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-lg border border-slate-200 dark:border-slate-800 flex flex-col"
        style="max-height: 90vh;">
 
     <div class="px-6 pt-5 pb-3 shrink-0 flex items-center justify-between gap-3">
@@ -111,7 +111,7 @@
         <div class="space-y-2.5 pt-1">
           <label class="flex items-start gap-2.5 cursor-pointer">
             <input type="checkbox" id="settingAutoHideDock"
-                   class="mt-0.5 w-4 h-4 accent-indigo-600 rounded cursor-pointer shrink-0">
+                   class="mt-0.5 shrink-0">
             <span>
               <span class="block font-semibold text-slate-700 dark:text-slate-300">Nascondi dock automaticamente mentre scrivi</span>
               <span class="block text-[10px] text-slate-500 mt-0.5">Il dock flottante sparisce mentre scrivi e riappare dopo una breve pausa.</span>
@@ -120,7 +120,7 @@
 
           <label class="flex items-start gap-2.5 cursor-pointer">
             <input type="checkbox" id="settingLibraryShowTextBelow"
-                   class="mt-0.5 w-4 h-4 accent-indigo-600 rounded cursor-pointer shrink-0">
+                   class="mt-0.5 shrink-0">
             <span>
               <span class="block font-semibold text-slate-700 dark:text-slate-300">Mostra titoli e metadati sotto le copertine</span>
               <span class="block text-[10px] text-slate-500 mt-0.5">Visualizza titolo, pagine e data in modo pulito sotto quaderni e raccolte.</span>
@@ -148,7 +148,7 @@
           </div>
           <button id="settingsPwaInstallBtn"
                   type="button"
-                  class="shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm disabled:opacity-60 disabled:cursor-default">
+                  class="shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-60 disabled:cursor-default">
             Installa app
           </button>
         </div>
@@ -159,7 +159,7 @@
         <div class="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 p-3">
           <label class="flex items-start gap-2.5 cursor-pointer">
             <input type="checkbox" id="palmRejectionCheck"
-                   class="mt-0.5 w-4 h-4 accent-indigo-600 rounded cursor-pointer shrink-0">
+                   class="mt-0.5 shrink-0">
             <span>
               <span class="block font-semibold text-slate-800 dark:text-slate-200">Scrittura con il dito</span>
               <span class="block text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
@@ -176,7 +176,7 @@
             <span id="scrollSensitivityValue" class="text-indigo-600 dark:text-indigo-400 tabular-nums">50</span>
           </label>
           <input type="range" id="scrollSensitivitySlider" min="0" max="100" value="50"
-                 class="w-full accent-indigo-600 cursor-pointer" style="touch-action: pan-y;">
+                 class="w-full cursor-pointer" style="touch-action: pan-y;">
           <p class="text-[10px] text-slate-500 mt-0.5">Più alto = scorrimento inerziale più lungo. 50 = valore predefinito.</p>
         </div>
       </div>
@@ -185,7 +185,7 @@
       <div class="space-y-3 text-xs hidden" data-settings-panel="ink" role="tabpanel">
         <div class="flex items-center justify-between">
           <span class="font-semibold text-slate-700 dark:text-slate-300">Calibrazione Pressione &amp; Tratto</span>
-          <span id="inkPlatformBadge" class="text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"></span>
+          <span id="inkPlatformBadge" class="text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700"></span>
         </div>
 
         <div>
@@ -194,7 +194,7 @@
             <span id="pressureSensitivityValue" class="text-indigo-600 dark:text-indigo-400 tabular-nums">50</span>
           </label>
           <input type="range" id="pressureSensitivitySlider" min="0" max="100" value="50"
-                 class="w-full accent-indigo-600 cursor-pointer" style="touch-action: pan-y;">
+                 class="w-full cursor-pointer" style="touch-action: pan-y;">
           <p class="text-[10px] text-slate-500 mt-0.5">Guadagno forza penna (compensa Apple Pencil / tablet diversi)</p>
         </div>
 
@@ -204,7 +204,7 @@
             <span id="pressureLightValue" class="text-indigo-600 dark:text-indigo-400 tabular-nums">10</span>
           </label>
           <input type="range" id="pressureLightSlider" min="0" max="100" value="10"
-                 class="w-full accent-indigo-600 cursor-pointer" style="touch-action: pan-y;">
+                 class="w-full cursor-pointer" style="touch-action: pan-y;">
           <p class="text-[10px] text-slate-500 mt-0.5">Spessore minimo a pressione minima</p>
         </div>
 
@@ -214,7 +214,7 @@
             <span id="pressureHeavyValue" class="text-indigo-600 dark:text-indigo-400 tabular-nums">340</span>
           </label>
           <input type="range" id="pressureHeavySlider" min="100" max="500" value="340"
-                 class="w-full accent-indigo-600 cursor-pointer" style="touch-action: pan-y;">
+                 class="w-full cursor-pointer" style="touch-action: pan-y;">
           <p class="text-[10px] text-slate-500 mt-0.5">Spessore massimo a pressione massima</p>
         </div>
 
@@ -224,7 +224,7 @@
             <span id="pressureCurveValue" class="text-indigo-600 dark:text-indigo-400 tabular-nums">60</span>
           </label>
           <input type="range" id="pressureCurveSlider" min="0" max="100" value="60"
-                 class="w-full accent-indigo-600 cursor-pointer" style="touch-action: pan-y;">
+                 class="w-full cursor-pointer" style="touch-action: pan-y;">
           <p class="text-[10px] text-slate-500 mt-0.5">0 = morbida (spessore rapido) · 100 = progressiva (solo forte pressione)</p>
         </div>
 
@@ -234,7 +234,7 @@
             <span id="pressureSpeedWeightValue" class="text-indigo-600 dark:text-indigo-400 tabular-nums">20</span>
           </label>
           <input type="range" id="pressureSpeedWeightSlider" min="0" max="100" value="20"
-                 class="w-full accent-indigo-600 cursor-pointer" style="touch-action: pan-y;">
+                 class="w-full cursor-pointer" style="touch-action: pan-y;">
           <p class="text-[10px] text-slate-500 mt-0.5">0 = spessore solo pressione · 100 = stile stilografica (assottiglia in velocità)</p>
         </div>
 
@@ -248,8 +248,8 @@
             <line x1="12" y1="45" x2="208" y2="45" stroke="currentColor" class="text-slate-200 dark:text-slate-700/60" stroke-width="1" stroke-dasharray="3 3" />
             <line x1="12" y1="12" x2="208" y2="12" stroke="currentColor" class="text-slate-200 dark:text-slate-700/60" stroke-width="1" stroke-dasharray="3 3" />
             <line x1="12" y1="78" x2="208" y2="12" stroke="currentColor" class="text-slate-300 dark:text-slate-600" stroke-width="1" stroke-dasharray="4 4" />
-            <path id="pressureCurveArea" d="" fill="rgba(99, 102, 241, 0.16)" />
-            <path id="pressureCurvePath" d="" fill="none" stroke="#6366f1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            <path id="pressureCurveArea" d="" fill="rgba(37, 99, 235, 0.14)" />
+            <path id="pressureCurvePath" d="" fill="none" stroke="var(--ink-accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </div>
 
@@ -275,7 +275,7 @@
       <button id="cancelSettingsBtn" type="button"
               class="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs cursor-pointer">Annulla</button>
       <button id="confirmSettingsBtn" type="button"
-              class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-md cursor-pointer">Salva</button>
+              class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl cursor-pointer">Salva</button>
     </div>
 
   </div>

@@ -217,7 +217,7 @@ export function redrawPressureTest() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
   const isDark = document.body.classList.contains('dark');
-  ctx.fillStyle = isDark ? '#1e293b' : '#ffffff';
+  ctx.fillStyle = isDark ? '#18191c' : '#ffffff';
   ctx.fillRect(0, 0, cssW, cssH);
 
   const params = getPressureParams();
@@ -280,8 +280,8 @@ export function redrawPressureTest() {
   });
 
   if (all.length === 0) {
-    ctx.fillStyle = isDark ? '#475569' : '#94a3b8';
-    ctx.font = '12px Inter, sans-serif';
+    ctx.fillStyle = isDark ? '#71717a' : '#a1a1aa';
+    ctx.font = '12px "Plus Jakarta Sans", -apple-system, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('Disegna qui con la penna per calibrare', cssW / 2, cssH / 2);
   }

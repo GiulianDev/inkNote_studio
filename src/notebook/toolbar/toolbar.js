@@ -567,7 +567,7 @@ export function setTool(toolName) {
   });
   const activeBtn = document.getElementById(`btnTool-${toolName}`);
   if (activeBtn) {
-    activeBtn.classList.add('active', 'bg-white', 'dark:bg-slate-700', 'text-indigo-600', 'dark:text-indigo-300', 'shadow-sm');
+    activeBtn.classList.add('active');
   }
 
   applyActiveToolToUI();
@@ -591,7 +591,7 @@ export function applyActiveToolToUI() {
   });
   const activeBtn = document.getElementById(`btnTool-${state.activeTool}`);
   if (activeBtn) {
-    activeBtn.classList.add('active', 'bg-white', 'dark:bg-slate-700', 'text-indigo-600', 'dark:text-indigo-300', 'shadow-sm');
+    activeBtn.classList.add('active');
   }
 
   _syncWritingColorPaletteUI();
@@ -1047,8 +1047,8 @@ export function applyPageColorsToUI() {
   if (!paperInput || !patternInput) return;
 
   const isDark = state.isDarkMode;
-  const defaultPaper   = isDark ? '#1e293b' : '#ffffff';
-  const defaultPattern = isDark ? '#475569' : '#cbd5e1';
+  const defaultPaper   = isDark ? '#18191c' : '#ffffff';
+  const defaultPattern = isDark ? '#52525b' : '#d4d4d8';
 
   paperInput.value   = state.paperColor   || defaultPaper;
   patternInput.value = state.patternColor || defaultPattern;

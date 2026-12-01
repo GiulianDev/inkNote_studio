@@ -23,9 +23,9 @@ export function getBackgroundCanvas(patternName, isDark, paperColor, patternColo
   const bctx = canvas.getContext('2d');
   bctx.scale(BACKGROUND_DPR, BACKGROUND_DPR);
 
-  const bgFill     = paperColor   || (isDark ? '#1E293B' : '#FFFFFF');
-  const lineColor  = patternColor || (isDark ? '#334155' : '#E2E8F0');
-  const dotColor   = patternColor || (isDark ? '#475569' : '#94A3B8');
+  const bgFill     = paperColor   || (isDark ? '#18191C' : '#FFFFFF');
+  const lineColor  = patternColor || (isDark ? '#2B2C32' : '#E4E4E7');
+  const dotColor   = patternColor || (isDark ? '#52525B' : '#A1A1AA');
 
   bctx.fillStyle = bgFill;
   bctx.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);

@@ -35,7 +35,7 @@ export function showConfirmDialog({
       : confirmText;
 
     overlay.innerHTML = `
-      <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 dark:border-slate-800 p-5">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full shadow-lg border border-slate-200 dark:border-slate-800 p-5">
         <h3 class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(title)}</h3>
         ${initialMessage ? `<p data-confirm-message class="text-xs text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">${escapeHtml(initialMessage)}</p>` : ''}
         ${hasCheckbox ? `
@@ -43,7 +43,7 @@ export function showConfirmDialog({
             class="mt-3.5 flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 cursor-pointer select-none">
             <input type="checkbox" data-confirm-checkbox ${initialChecked ? 'checked' : ''}
               style="touch-action: manipulation;"
-              class="mt-0.5 w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0">
+              class="mt-0.5 cursor-pointer shrink-0">
             <span class="text-xs font-medium text-slate-700 dark:text-slate-200 leading-snug">${escapeHtml(checkbox.label)}</span>
           </label>
         ` : ''}
@@ -53,7 +53,7 @@ export function showConfirmDialog({
             ${escapeHtml(cancelText)}
           </button>
           <button type="button" data-confirm-ok style="touch-action: manipulation;"
-            class="px-3.5 py-2 rounded-xl font-semibold text-xs shadow-sm transition cursor-pointer ${confirmClasses}">
+            class="px-3.5 py-2 rounded-xl font-semibold text-xs transition cursor-pointer ${confirmClasses}">
             ${escapeHtml(initialConfirmText)}
           </button>
         </div>

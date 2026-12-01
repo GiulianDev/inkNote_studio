@@ -68,10 +68,10 @@ body[data-dock-size="large"] {
   justify-content: center;
   gap: 0.35rem;
   padding: 0.4rem 0.7rem;
-  border-radius: 0.75rem;
+  border-radius: 9px;
   font-size: 0.8rem;
   font-weight: 600;
-  color: #475569;
+  color: var(--ink-text-secondary);
   background: transparent;
   border: 1px solid transparent;
   transition: background-color .12s, color .12s, border-color .12s;
@@ -90,29 +90,29 @@ body[data-dock-size="large"] {
 }
 
 body.dark .main-menu-btn {
-  color: #cbd5e1;
+  color: var(--ink-text-secondary);
 }
 
 .main-menu-btn:hover {
-  background-color: #e2e8f0;
-  color: #0f172a;
+  background-color: var(--ink-bg-subtle);
+  color: var(--ink-text-primary);
 }
 
 body.dark .main-menu-btn:hover {
-  background-color: #1e293b;
-  color: #f1f5f9;
+  background-color: var(--ink-bg-subtle);
+  color: var(--ink-text-primary);
 }
 
 .main-menu-btn.active {
-  background-color: #e0e7ff;
-  color: #4338ca;
-  border-color: #a5b4fc;
+  background-color: var(--ink-accent-soft);
+  color: var(--ink-accent-text);
+  border-color: var(--ink-accent-border);
 }
 
 body.dark .main-menu-btn.active {
-  background-color: #312e81cc;
-  color: #c7d2fe;
-  border-color: #4338ca;
+  background-color: var(--ink-accent-soft);
+  color: var(--ink-accent-text);
+  border-color: var(--ink-accent-border);
 }
 
 /* Stili superficie e controlli dei dock tool centralizzati in src/style.css (.ui-dock / <ink-tool-dock>) */
@@ -144,10 +144,10 @@ body.dark .main-menu-btn.active {
   min-width: 240px;
   max-width: calc(100vw - 16px);
 
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 1rem;
-  box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.16), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
+  background: var(--ink-bg-surface);
+  border: 1px solid var(--ink-border);
+  border-radius: 12px;
+  box-shadow: var(--ink-elevation-float);
   padding: 12px;
   animation: uiDockEnter .14s ease-out;
   transition: opacity .12s ease;
@@ -163,20 +163,20 @@ body.dock-auto-hidden #pagePopover {
 }
 
 body.dark #pagePopover {
-  background: #0f172a;
-  border-color: #1e293b;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
+  background: var(--ink-bg-surface);
+  border-color: var(--ink-border);
+  box-shadow: var(--ink-elevation-float);
 }
 
 .page-popover-title {
   font-size: 0.85rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--ink-text-primary);
   margin-bottom: 8px;
 }
 
 body.dark .page-popover-title {
-  color: #f1f5f9;
+  color: var(--ink-text-primary);
 }
 
 .page-popover-section {
@@ -190,11 +190,11 @@ body.dark .page-popover-title {
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #64748b;
+  color: var(--ink-text-muted);
 }
 
 body.dark .page-popover-label {
-  color: #94a3b8;
+  color: var(--ink-text-muted);
 }
 
 .page-pattern-grid {
@@ -208,36 +208,38 @@ body.dark .page-popover-label {
   border-radius: 8px;
   font-size: 0.72rem;
   font-weight: 600;
-  color: #475569;
-  background: #f1f5f9;
+  color: var(--ink-text-secondary);
+  background: var(--ink-bg-subtle);
   border: 1px solid transparent;
   transition: background-color .12s, color .12s, border-color .12s;
   cursor: pointer;
 }
 
 body.dark .page-pattern-btn {
-  color: #cbd5e1;
-  background: #334155;
+  color: var(--ink-text-secondary);
+  background: var(--ink-bg-subtle);
 }
 
 .page-pattern-btn:hover {
-  background: #e2e8f0;
+  background: var(--ink-bg-hover);
+  color: var(--ink-text-primary);
 }
 
 body.dark .page-pattern-btn:hover {
-  background: #475569;
+  background: var(--ink-bg-hover);
+  color: var(--ink-text-primary);
 }
 
 .page-pattern-btn.active {
-  background: #e0e7ff;
-  color: #4338ca;
-  border-color: #a5b4fc;
+  background: var(--ink-accent-soft);
+  color: var(--ink-accent-text);
+  border-color: var(--ink-accent-border);
 }
 
 body.dark .page-pattern-btn.active {
-  background-color: #312e81;
-  color: #c7d2fe;
-  border-color: #4338ca;
+  background-color: var(--ink-accent-soft);
+  color: var(--ink-accent-text);
+  border-color: var(--ink-accent-border);
 }
 
 /* Stili Menu ⋯ centralizzati in src/style.css (.ui-menu / <ink-menu>) */
@@ -295,12 +297,12 @@ body.compact-mode #mainHeader {
   width: auto;
   max-width: calc(100vw - 16px);
   padding: 4px 8px;
-  background: rgba(255, 255, 255, 0.92);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 18px;
-  box-shadow: 0 4px 24px rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.94);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--ink-border);
+  border-radius: 14px;
+  box-shadow: var(--ink-elevation-float);
   z-index: 42;
   gap: 4px;
 }
@@ -316,9 +318,9 @@ body.compact-mode #mainMenuBar::-webkit-scrollbar {
 }
 
 body.compact-mode.dark #mainHeader {
-  background: rgba(15, 23, 42, 0.92);
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+  background: rgba(24, 25, 28, 0.94);
+  border-color: var(--ink-border);
+  box-shadow: var(--ink-elevation-float);
 }
 
 body.compact-mode #pagePopover {
@@ -451,11 +453,11 @@ body.compact-mode #pagePopover {
   min-width: 0;
   font-size: 0.72rem;
   font-weight: 600;
-  color: #475569;
+  color: var(--ink-text-secondary);
 }
 
 body.dark .page-color-field {
-  color: #cbd5e1;
+  color: var(--ink-text-secondary);
 }
 
 .page-color-field > span {
@@ -467,43 +469,43 @@ body.dark .page-color-field {
   min-width: 0;
   height: 28px;
   border-radius: 6px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--ink-border-strong);
   background: transparent;
   padding: 0;
   cursor: pointer;
 }
 
 body.dark .page-color-field input[type="color"] {
-  border-color: #475569;
+  border-color: var(--ink-border-strong);
 }
 
 .page-colors-reset {
   margin-top: 8px;
   width: 100%;
   padding: 5px 8px;
-  border-radius: 6px;
+  border-radius: 7px;
   font-size: 0.7rem;
   font-weight: 600;
-  color: #475569;
-  background: #f1f5f9;
-  border: 1px solid transparent;
+  color: var(--ink-text-secondary);
+  background: var(--ink-bg-subtle);
+  border: 1px solid var(--ink-border);
   cursor: pointer;
   transition: background-color .12s, color .12s;
 }
 
 body.dark .page-colors-reset {
-  color: #cbd5e1;
-  background: #334155;
+  color: var(--ink-text-secondary);
+  background: var(--ink-bg-subtle);
 }
 
 .page-colors-reset:hover {
-  background: #e2e8f0;
-  color: #4338ca;
+  background: var(--ink-bg-hover);
+  color: var(--ink-accent-text);
 }
 
 body.dark .page-colors-reset:hover {
-  background: #475569;
-  color: #c7d2fe;
+  background: var(--ink-bg-hover);
+  color: var(--ink-accent-text);
 }
 
 /* ============================================================
@@ -532,8 +534,8 @@ body.tool-dragging .dock-tool-btn {
 
 .dock-tool-btn.dragging {
   opacity: 0.45;
-  background-color: #e0e7ff !important;
-  outline: 2px solid #6366f1;
+  background-color: var(--ink-accent-soft) !important;
+  outline: 2px solid var(--ink-accent);
   transform: scale(0.95);
   cursor: grabbing;
   z-index: 60;
@@ -542,14 +544,14 @@ body.tool-dragging .dock-tool-btn {
 }
 
 body.dark .dock-tool-btn.dragging {
-  background-color: #312e81 !important;
-  outline-color: #818cf8;
+  background-color: var(--ink-accent-soft) !important;
+  outline-color: var(--ink-accent);
 }
 
 .main-menu-btn.dragging {
   opacity: 0.4;
-  background-color: #e0e7ff !important;
-  border-color: #6366f1 !important;
+  background-color: var(--ink-accent-soft) !important;
+  border-color: var(--ink-accent) !important;
   transform: scale(0.96);
   cursor: grabbing;
   z-index: 60;
@@ -558,8 +560,8 @@ body.dark .dock-tool-btn.dragging {
 }
 
 body.dark .main-menu-btn.dragging {
-  background-color: #312e81 !important;
-  border-color: #818cf8 !important;
+  background-color: var(--ink-accent-soft) !important;
+  border-color: var(--ink-accent) !important;
 }
 
 .main-menu-btn.will-hide {

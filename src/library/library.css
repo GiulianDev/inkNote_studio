@@ -9,6 +9,7 @@
   overflow: hidden;
   touch-action: pan-y;
   overscroll-behavior: contain;
+  background-color: var(--ink-bg-app);
 }
 
 #libraryNotebooksScroll {
@@ -321,7 +322,7 @@ body.dark .notebook-card:hover .notebook-cover {
   font-weight: 600;
   line-height: 1.28;
   letter-spacing: -0.01em;
-  color: #0f172a;
+  color: var(--ink-text-primary);
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -331,7 +332,7 @@ body.dark .notebook-card:hover .notebook-cover {
 
 body.dark .notebook-title,
 body.dark .folder-name {
-  color: #f1f5f9;
+  color: var(--ink-text-primary);
 }
 
 .notebook-date,
@@ -339,24 +340,24 @@ body.dark .folder-name {
   font-size: 11px;
   font-weight: 500;
   line-height: 1.25;
-  color: #64748b;
+  color: var(--ink-text-muted);
 }
 
 body.dark .notebook-date,
 body.dark .folder-meta {
-  color: #94a3b8;
+  color: var(--ink-text-muted);
 }
 
 .card-path-tag {
   display: inline-block;
   font-size: 10px;
   font-weight: 600;
-  color: #4f46e5;
+  color: var(--ink-accent-text);
   margin-bottom: 1px;
 }
 
 body.dark .card-path-tag {
-  color: #818cf8;
+  color: var(--ink-accent-text);
 }
 
 /* --- Pulsanti azione & maniglia sulle cover --- */
@@ -448,8 +449,8 @@ body.dark .card-path-tag {
 }
 
 .selection-dot.active {
-  background: #6366f1;
-  border-color: #6366f1;
+  background: var(--ink-accent);
+  border-color: var(--ink-accent);
 }
 
 .selection-dot svg {
@@ -465,7 +466,7 @@ body.dark .card-path-tag {
 
 .notebook-card.is-selected .notebook-cover,
 .folder-card.is-selected .folder-shell {
-  outline: 2.5px solid #6366f1;
+  outline: 2.5px solid var(--ink-accent);
   outline-offset: 2px;
   transform: scale(0.96);
 }
@@ -476,12 +477,13 @@ body.dark .card-path-tag {
 
 body.dark .notebook-card.is-selected .notebook-cover,
 body.dark .folder-card.is-selected .folder-shell {
-  outline-color: #818cf8;
+  outline-color: var(--ink-accent);
 }
 
 /* --- Barra superiore fissa + transizione stato selezione --- */
 #libraryTopBarWrap {
   overflow-x: clip;
+  background-color: var(--ink-bg-app);
 }
 
 #libraryHeader {
@@ -490,12 +492,12 @@ body.dark .folder-card.is-selected .folder-shell {
 
 #libraryTopBarWrap.is-scrolled,
 #libraryControlsWrap.is-scrolled {
-  box-shadow: 0 6px 20px -10px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 4px 14px -8px rgba(0, 0, 0, 0.10);
 }
 
 body.dark #libraryTopBarWrap.is-scrolled,
 body.dark #libraryControlsWrap.is-scrolled {
-  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.50);
 }
 
 #libraryControlsWrap {
@@ -546,26 +548,25 @@ body.dark #libraryControlsWrap.is-scrolled {
 
 #libraryLeadingBtn {
   position: relative;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 1rem;
+  width: 2.65rem;
+  height: 2.65rem;
+  border-radius: 11px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background-color: #4f46e5;
+  background-color: var(--ink-accent);
   color: #ffffff;
   border: 1px solid transparent;
-  box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.3), 0 4px 6px -4px rgba(99, 102, 241, 0.2);
+  box-shadow: none;
   pointer-events: auto;
   cursor: pointer;
-  transition: background-color .24s ease, color .24s ease, border-color .24s ease, box-shadow .24s ease, transform .12s ease;
+  transition: background-color .2s ease, color .2s ease, border-color .2s ease, transform .12s ease;
 }
 
 #libraryHeader:not(.is-selection-mode) #libraryLeadingBtn:hover {
-  background-color: #4338ca;
+  background-color: var(--ink-accent-hover);
   transform: translateY(-1px);
-  box-shadow: 0 12px 20px -4px rgba(79, 70, 229, 0.38), 0 4px 8px -2px rgba(79, 70, 229, 0.24);
 }
 
 #libraryHeader:not(.is-selection-mode) #libraryLeadingBtn:active {
@@ -579,11 +580,11 @@ body.dark #libraryControlsWrap.is-scrolled {
 }
 
 #libraryHeader:not(.is-selection-mode) #libraryHeaderTitleGroup:hover #libraryHeaderTitle {
-  color: #4338ca;
+  color: var(--ink-accent-text);
 }
 
 body.dark #libraryHeader:not(.is-selection-mode) #libraryHeaderTitleGroup:hover #libraryHeaderTitle {
-  color: #a5b4fc;
+  color: var(--ink-accent-text);
 }
 
 #libraryHeader.is-selection-mode #libraryHeaderTitleGroup {
@@ -595,16 +596,16 @@ body.dark #libraryHeader:not(.is-selection-mode) #libraryHeaderTitleGroup:hover 
 }
 
 #libraryHeader.is-selection-mode #libraryLeadingBtn {
-  background-color: #ffffff;
-  color: #334155;
-  border-color: #cbd5e1;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  background-color: var(--ink-bg-surface);
+  color: var(--ink-text-primary);
+  border-color: var(--ink-border);
+  box-shadow: none;
   pointer-events: auto;
   cursor: pointer;
 }
 
 #libraryHeader.is-selection-mode #libraryLeadingBtn:hover {
-  background-color: #f8fafc;
+  background-color: var(--ink-bg-subtle);
 }
 
 #libraryHeader.is-selection-mode #libraryLeadingBtn:active {
@@ -612,13 +613,13 @@ body.dark #libraryHeader:not(.is-selection-mode) #libraryHeaderTitleGroup:hover 
 }
 
 body.dark #libraryHeader.is-selection-mode #libraryLeadingBtn {
-  background-color: #1e293b;
-  color: #e2e8f0;
-  border-color: #334155;
+  background-color: var(--ink-bg-surface);
+  color: var(--ink-text-primary);
+  border-color: var(--ink-border);
 }
 
 body.dark #libraryHeader.is-selection-mode #libraryLeadingBtn:hover {
-  background-color: #334155;
+  background-color: var(--ink-bg-subtle);
 }
 
 .lib-leading-icon {
@@ -697,38 +698,39 @@ body.dark #libraryHeader.is-selection-mode #libraryLeadingBtn:hover {
 
 .lib-bar-btn--secondary {
   width: 2.25rem;
-  background-color: #ffffff;
-  color: #334155;
-  border: 1px solid #cbd5e1;
+  background-color: var(--ink-bg-surface);
+  color: var(--ink-text-primary);
+  border: 1px solid var(--ink-border);
 }
 
 .lib-bar-btn--secondary:hover:not(:disabled) {
-  background-color: #f8fafc;
+  background-color: var(--ink-bg-subtle);
+  border-color: var(--ink-border-strong);
 }
 
 body.dark .lib-bar-btn--secondary {
-  background-color: #1e293b;
-  color: #e2e8f0;
-  border-color: #334155;
+  background-color: var(--ink-bg-surface);
+  color: var(--ink-text-primary);
+  border-color: var(--ink-border);
 }
 
 body.dark .lib-bar-btn--secondary:hover:not(:disabled) {
-  background-color: #334155;
+  background-color: var(--ink-bg-subtle);
 }
 
 .lib-bar-btn--primary,
 .lib-bar-btn--danger {
   padding: 0 0.625rem;
   color: #ffffff;
-  box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.14), 0 2px 4px -2px rgba(15, 23, 42, 0.08);
+  box-shadow: none;
 }
 
 .lib-bar-btn--primary {
-  background-color: #4f46e5;
+  background-color: var(--ink-accent);
 }
 
 .lib-bar-btn--primary:hover:not(:disabled) {
-  background-color: #4338ca;
+  background-color: var(--ink-accent-hover);
 }
 
 .lib-bar-btn--danger {
@@ -741,21 +743,25 @@ body.dark .lib-bar-btn--secondary:hover:not(:disabled) {
 
 .lib-bar-btn--icon {
   width: 2.25rem;
-  background-color: #e2e8f0;
-  color: #334155;
+  background-color: var(--ink-bg-subtle);
+  color: var(--ink-text-secondary);
+  border: 1px solid var(--ink-border);
 }
 
 .lib-bar-btn--icon:hover:not(:disabled) {
-  background-color: #cbd5e1;
+  background-color: var(--ink-bg-hover);
+  color: var(--ink-text-primary);
 }
 
 body.dark .lib-bar-btn--icon {
-  background-color: #1e293b;
-  color: #e2e8f0;
+  background-color: var(--ink-bg-subtle);
+  color: var(--ink-text-secondary);
+  border-color: var(--ink-border);
 }
 
 body.dark .lib-bar-btn--icon:hover:not(:disabled) {
-  background-color: #334155;
+  background-color: var(--ink-bg-hover);
+  color: var(--ink-text-primary);
 }
 
 #libraryActionsSlot {
@@ -1024,30 +1030,30 @@ body.dark #libraryFavFilterBtn.active .fav-filter-star {
 
 /* --- Toggle Vista Griglia / Lista --- */
 .library-view-btn {
-  color: #64748b;
+  color: var(--ink-text-muted);
   cursor: pointer;
 }
 
 .library-view-btn:hover {
-  color: #0f172a;
+  color: var(--ink-text-primary);
 }
 
 .library-view-btn.active {
-  background-color: #eef2ff;
-  color: #4f46e5;
+  background-color: var(--ink-accent-soft);
+  color: var(--ink-accent-text);
 }
 
 body.dark .library-view-btn {
-  color: #94a3b8;
+  color: var(--ink-text-muted);
 }
 
 body.dark .library-view-btn:hover {
-  color: #f8fafc;
+  color: var(--ink-text-primary);
 }
 
 body.dark .library-view-btn.active {
-  background-color: rgba(99, 102, 241, 0.24);
-  color: #a5b4fc;
+  background-color: var(--ink-accent-soft);
+  color: var(--ink-accent-text);
 }
 
 /* --- Card Raccolta (moderno folio traslucido stratificato stile iPadOS / GoodNotes) --- */
@@ -1294,34 +1300,34 @@ body.dark .folder-cover {
   align-items: center;
   gap: 12px;
   padding: 9px 12px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  background: var(--ink-bg-surface);
+  border: 1px solid var(--ink-border);
+  border-radius: 10px;
+  box-shadow: none;
 }
 
 body.dark .notebook-card.is-list-item,
 body.dark .folder-card.is-list-item {
-  background: #0f172a;
-  border-color: #1e293b;
+  background: var(--ink-bg-surface);
+  border-color: var(--ink-border);
 }
 
 .notebook-card.is-list-item:hover,
 .folder-card.is-list-item:hover {
   transform: none;
-  border-color: #cbd5e1;
-  background: #f8fafc;
+  border-color: var(--ink-border-strong);
+  background: var(--ink-bg-subtle);
 }
 
 body.dark .notebook-card.is-list-item:hover,
 body.dark .folder-card.is-list-item:hover {
-  border-color: #334155;
-  background: #1e293b;
+  border-color: var(--ink-border-strong);
+  background: var(--ink-bg-subtle);
 }
 
 .notebook-card.is-list-item.is-selected,
 .folder-card.is-list-item.is-selected {
-  outline: 2px solid #6366f1;
+  outline: 2px solid var(--ink-accent);
   outline-offset: -1px;
 }
 
@@ -1332,13 +1338,13 @@ body.dark .folder-card.is-list-item:hover {
   border-radius: 3px 6px 6px 3px;
   flex-shrink: 0;
   overflow: hidden;
-  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
 }
 
 .list-row-thumb.is-folder {
   width: 32px;
   height: 32px;
-  border-radius: 9px;
+  border-radius: 8px;
   border: 1px solid transparent;
   box-shadow: none;
   display: flex;
@@ -1358,16 +1364,16 @@ body.dark .folder-card.is-list-item:hover {
 .list-path-pill {
   font-size: 10px;
   font-weight: 600;
-  color: #4f46e5;
-  background: #eef2ff;
+  color: var(--ink-accent-text);
+  background: var(--ink-accent-soft);
   padding: 1px 7px;
-  border-radius: 9999px;
+  border-radius: 6px;
   max-width: 180px;
 }
 
 body.dark .list-path-pill {
-  color: #a5b4fc;
-  background: rgba(99, 102, 241, 0.2);
+  color: var(--ink-accent-text);
+  background: var(--ink-accent-soft);
 }
 
 .list-row-actions,
@@ -1389,9 +1395,9 @@ body.dark .list-path-pill {
   width: 26px;
   height: 26px;
   border-radius: 7px;
-  background: #f1f5f9;
-  color: #64748b;
-  border: 1px solid #e2e8f0;
+  background: var(--ink-bg-subtle);
+  color: var(--ink-text-secondary);
+  border: 1px solid var(--ink-border);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   display: flex;
@@ -1410,21 +1416,21 @@ body.dark .favorite-nb-btn.is-list,
 body.dark .nb-action-btn.is-list,
 body.dark .delete-nb-btn.is-list,
 body.dark .folder-actions.is-list .folder-action-btn {
-  background: #1e293b;
-  color: #94a3b8;
-  border-color: #334155;
+  background: var(--ink-bg-subtle);
+  color: var(--ink-text-secondary);
+  border-color: var(--ink-border);
 }
 
 .nb-action-btn.is-list:hover,
 .folder-actions.is-list .folder-action-btn:hover {
-  background: #e2e8f0;
-  color: #0f172a;
+  background: var(--ink-bg-hover);
+  color: var(--ink-text-primary);
 }
 
 body.dark .nb-action-btn.is-list:hover,
 body.dark .folder-actions.is-list .folder-action-btn:hover {
-  background: #334155;
-  color: #ffffff;
+  background: var(--ink-bg-hover);
+  color: var(--ink-text-primary);
 }
 
 .favorite-nb-btn.is-list.is-favorite {
@@ -1452,7 +1458,7 @@ body.dark .favorite-nb-btn.is-list.is-favorite {
   position: static;
   display: none;
   flex-shrink: 0;
-  border-color: #94a3b8;
+  border-color: var(--ink-border-strong);
   background: transparent;
 }
 
@@ -1465,8 +1471,8 @@ body.dark .favorite-nb-btn.is-list.is-favorite {
 
 .notebook-card.is-list-item.selection-mode .selection-dot.is-list.active,
 .folder-card.is-list-item.selection-mode .selection-dot.is-list.active {
-  border-color: #6366f1;
-  background: #6366f1;
+  border-color: var(--ink-accent);
+  background: var(--ink-accent);
 }
 
 /* --- Maniglia di trascinamento D&D (touch-action: none obbligatorio per touch/penna) --- */
@@ -1592,13 +1598,13 @@ body.library-dnd-active * {
 
 .dnd-armed {
   transform: scale(1.05) !important;
-  filter: drop-shadow(0 12px 24px rgba(79, 70, 229, 0.34));
+  filter: drop-shadow(0 12px 24px rgba(37, 99, 235, 0.28));
   z-index: 25;
 }
 
 .dnd-armed .notebook-cover,
 .dnd-armed .folder-shell {
-  outline: 2px solid rgba(79, 70, 229, 0.72);
+  outline: 2px solid var(--ink-accent);
   outline-offset: 2px;
 }
 
@@ -1609,31 +1615,31 @@ body.library-dnd-active * {
 
 .drop-target-collection .folder-shell,
 .folder-card.is-list-item.drop-target-collection {
-  outline: 2.5px solid #4f46e5;
+  outline: 2.5px solid var(--ink-accent);
   outline-offset: 3px;
   border-radius: 15px;
   transform: scale(1.04);
-  filter: drop-shadow(0 12px 24px rgba(79, 70, 229, 0.28));
+  filter: drop-shadow(0 12px 24px rgba(37, 99, 235, 0.24));
 }
 
 .drop-target-merge .notebook-cover,
 .notebook-card.is-list-item.drop-target-merge {
-  outline: 3px dashed #4f46e5;
+  outline: 3px dashed var(--ink-accent);
   outline-offset: 4px;
   transform: scale(1.05);
-  box-shadow: 0 0 0 8px rgba(99, 102, 241, 0.16);
+  box-shadow: 0 0 0 8px var(--ink-accent-soft);
 }
 
 body.dark .drop-target-merge .notebook-cover,
 body.dark .notebook-card.is-list-item.drop-target-merge {
-  outline-color: #818cf8;
-  box-shadow: 0 0 0 8px rgba(129, 140, 248, 0.20);
+  outline-color: var(--ink-accent);
+  box-shadow: 0 0 0 8px var(--ink-accent-soft);
 }
 
 .drop-target-breadcrumb {
-  background-color: #4f46e5 !important;
+  background-color: var(--ink-accent) !important;
   color: #ffffff !important;
-  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+  box-shadow: var(--ink-elevation-float);
   transform: scale(1.05);
 }
 
@@ -1655,18 +1661,18 @@ body.dark .notebook-card.is-list-item.drop-target-merge {
   align-items: center;
   gap: 8px;
   padding: 7px 11px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid #cbd5e1;
-  box-shadow: 0 14px 32px -6px rgba(15, 23, 42, 0.28);
+  border-radius: 10px;
+  background: var(--ink-bg-surface);
+  border: 1px solid var(--ink-border);
+  box-shadow: var(--ink-elevation-float);
   max-width: 210px;
   transform: rotate(1.5deg);
 }
 
 body.dark .library-dnd-ghost-card {
-  background: rgba(15, 23, 42, 0.96);
-  border-color: #334155;
-  box-shadow: 0 14px 32px -6px rgba(0, 0, 0, 0.72);
+  background: var(--ink-bg-surface);
+  border-color: var(--ink-border);
+  box-shadow: var(--ink-elevation-float);
 }
 
 .library-dnd-ghost-icon {
@@ -1688,22 +1694,22 @@ body.dark .library-dnd-ghost-card {
 .library-dnd-ghost-title {
   font-size: 12px;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--ink-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 body.dark .library-dnd-ghost-title {
-  color: #f8fafc;
+  color: var(--ink-text-primary);
 }
 
 .library-dnd-ghost-badge {
   font-size: 10.5px;
   font-weight: 700;
   color: #ffffff;
-  background: #4f46e5;
+  background: var(--ink-accent);
   padding: 2px 9px;
   border-radius: 9999px;
-  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+  box-shadow: var(--ink-elevation-float);
 }
