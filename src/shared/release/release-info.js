@@ -2,18 +2,69 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.2.22",
-  "builtAt": "2026-12-01T19:05:24.723Z",
+  "version": "0.3.0",
+  "builtAt": "2026-12-01T22:02:16.109Z",
   "date": "2026-12-01",
   "currentNotes": [
-    "**Fase 1 Design System \"Ultra-Flat Tecnico\" (`index.html`, `src/style.css`, `ui-overlays.css`, `toolbar.*`, `pages-sidebar.css`, `selection-text.css`, `settings-modal.*`, `library.*`, `confirm-dialog.js`, `progress-dialog.js`)**:",
-    "Introdotti i font tipografici **Plus Jakarta Sans** e **JetBrains Mono**, la nuova palette neutra tecnica senza dominante azzurra (`#F7F7F8` / `#FFFFFF` / `#E4E4E7` in Light e `#111214` / `#18191C` / `#2B2C32` in Dark) e l'accento **Cobalt Studio Ink** (`#2563EB` / `#3B82F6`) mappati su token `--ink-*` e `@theme`.",
-    "Sostituiti i controlli nativi del browser con slider sottili custom in puro CSS, checkbox piatti con spunta SVG e `<select class=\"ink-select\">` / `.ui-dock-select` con chevron SVG coerente light/dark a zero impatto prestazionale.",
-    "Uniformate le superfici ultra-flat con bordi hairline `1px` ed elevazione ridotta tra header editor, dock contestuali, sidebar pagine, barra flottante selezione/testo, Impostazioni, modali e base Libreria."
+    "**Menu Condividi focalizzato e Schermo intero nelle Impostazioni (`toolbar.html`, `toolbar.js`, `settings-modal.html`, `settings-modal.js`)**:",
+    "Rimossa la sezione *Vista e aiuto* (`Schermo intero` e `Scorciatoie da tastiera`) dal menu `#toolbarMenuPanel`, mantenendolo dedicato esclusivamente a esportazione e condivisione (dato che la guida e le scorciatoie sono già accessibili dal pulsante `?` nelle Impostazioni e dal tasto `?`).",
+    "Integrato il comando sincronizzato `Schermo intero` nella scheda *Aspetto* delle Impostazioni (`#settingsFullscreenCard` / `#settingsFullscreenBtn`), così resta raggiungibile anche da mobile in Libreria ed Editor."
   ],
-  "notesSourceVersion": "0.2.22",
+  "notesSourceVersion": "0.3.0",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.3.0",
+      "date": "2026-12-01",
+      "items": [
+        "**Menu Condividi focalizzato e Schermo intero nelle Impostazioni (`toolbar.html`, `toolbar.js`, `settings-modal.html`, `settings-modal.js`)**:",
+        "Rimossa la sezione *Vista e aiuto* (`Schermo intero` e `Scorciatoie da tastiera`) dal menu `#toolbarMenuPanel`, mantenendolo dedicato esclusivamente a esportazione e condivisione (dato che la guida e le scorciatoie sono già accessibili dal pulsante `?` nelle Impostazioni e dal tasto `?`).",
+        "Integrato il comando sincronizzato `Schermo intero` nella scheda *Aspetto* delle Impostazioni (`#settingsFullscreenCard` / `#settingsFullscreenBtn`), così resta raggiungibile anche da mobile in Libreria ed Editor."
+      ]
+    },
+    {
+      "version": "0.2.27",
+      "date": "2026-12-01",
+      "items": [
+        "**Barra superiore Libreria stile applicativo desktop e centratura toolbar editor (`library-page.html`, `library.css`, `library.js`, `toolbar.html`, `toolbar.css`)**:",
+        "Trasformata la barra superiore della Libreria in un'autentica fascia applicativa desktop a tutta larghezza (`bg-white` / `#18191C` con bordo inferiore continuo a tutta finestra, altezza compatta `48px`), sostituendo il riquadro blu stile app mobile con un emblema studio neutro e lockup tipografico `InkNote / Libreria`, e convertendo i pulsanti secondari/utilità in comandi piatti stile toolbar desktop riservando il colore primario a `Nuovo Quaderno`.",
+        "Riorganizzato `#mainHeader` da `768px` in su con griglia simmetrica a tre colonne (`minmax(0, 1fr) auto minmax(0, 1fr)`) per centrare esattamente `#mainMenuBar` rispetto al viewport e al dock sottostante anche con titoli quaderno lunghi, spostando la comparsa delle etichette testuali a `1024px` così da evitare qualsiasi sovrapposizione con il pulsante `Condividi`."
+      ]
+    },
+    {
+      "version": "0.2.26",
+      "date": "2026-12-01",
+      "items": [
+        "**Toolbar e dock editor responsive su mobile (`toolbar.html`, `toolbar.css`, `toolbar.js`, `ui-overlays.css`, `ui-bindings.js`)**:",
+        "Spostato `Schermo intero` nel menu rapido (`#fullscreenFromMenu`) sotto `640px` per liberare spazio nella barra superiore e mostrare tutti e **6 i pulsanti strumenti** in una sola riga senza tagli orizzontali anche su viewport stretti (`360px`–`390px`), mantenendo target touch da `32–34px`.",
+        "Abilitato il ritorno a capo ordinato dei gruppi nei dock contestuali (`flex-wrap: wrap`) per impedire lo sforamento di `Elimina` nel dock **Selezione**, nascosti i divisori verticali orfani su righe spezzate, riorganizzati i controlli in sottogruppi bilanciati (**Testo** con grassetto/corsivo + allineamento riuniti e **Gomma** con modalità + pulisci pagina accoppiati), stilizzate le spunte di **Forme** e **Selezione** come chip piatti ad alto contrasto e riallineato automaticamente `#undoRedoContainer` al cambio dock."
+      ]
+    },
+    {
+      "version": "0.2.25",
+      "date": "2026-12-01",
+      "items": [
+        "**Fase 3 Libreria, Copertine e Card (`library-page.html`, `library.css`, `library-cards.js`, `library.js`, `library-modals.js`, `library-new-modal.js`)**:",
+        "Ribilanciato l'header superiore della Libreria (`36px` su pulsanti/logo/avatar, proporzioni compatte allineate all'editor), uniformato `#libraryMobileMenu` agli stili `.ui-menu-item`, aggiornati i breadcrumb flat con separatore `/` e introdotta un'icona freccia direzionale su `#librarySortDirBtn` distinta dal chevron del selettore.",
+        "Ridimensionati i quaderni e le raccolte secondo lo stile **Ultra-Flat Tecnico**: dorso netto, taglio blocco fogli laterale, accenno pattern angolare nitido, targhetta titolo cartacea ad alto contrasto con banda colore dedicata, folio raccolta senza blur pesante, vista lista con righe e tag allineati ai token `--ink-*` e modali di creazione/modifica con preset Cobalto `#2563EB` predefinito e anelli swatch stabili."
+      ]
+    },
+    {
+      "version": "0.2.24",
+      "date": "2026-12-01",
+      "items": [
+        "**Fase 2 Editor & Toolbar (`src/style.css`, `notebook-page.html`, `toolbar.html`, `toolbar.css`, `toolbar.js`, `ui-overlays.css`, `pages-sidebar.css`, `selection-text.css`)**:",
+        "Esteso `#viewport` a tutta l'altezza residua tramite `flex: 1 1 0%` (eliminando il vecchio taglio di 28px dal margine inferiore), allineati titolo e contatore pagina nell'header e uniformate le altezze dei controlli (`34px` desktop / `38px` touch) con badge `#pullPageIndicator` piatto.",
+        "Rifiniti i dock contestuali (`top: 58px`, separatori hairline tra le righe multi-riga, indicatori numerici in `JetBrains Mono`, anelli swatch senza jitter di scala), arricchito `#pagePopover` con icone SVG dei pattern e input colore senza cornice OS, e migliorata la leggibilità degli HUD (`#undoRedoContainer` disabilitato, `#zoomBadge`, `#pagesSidebarTab`)."
+      ]
+    },
+    {
+      "version": "0.2.23",
+      "date": "2026-12-01",
+      "items": [
+        "**Rifinitura palette neutra in Dark Mode su carta, pattern, anteprime e toast (`paper-background.js`, `pages-sidebar.js`, `export-pdf.js`, `toolbar.js`, `pressure-preview.js`, `ui-overlays.css`, `src/style.css`, `index.html`)**: eliminati i residui blu-ardesia su foglio scuro (`#18191C`), righe/griglie (`#2B2C32` / `#E4E4E7`), puntini (`#52525B` / `#A1A1AA`), area prova inchiostro (con font `Plus Jakarta Sans`) e toast di notifica in tema scuro (`dark:bg-slate-800`)."
+      ]
+    },
     {
       "version": "0.2.22",
       "date": "2026-12-01",
