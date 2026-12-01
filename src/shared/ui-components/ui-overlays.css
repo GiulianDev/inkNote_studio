@@ -298,14 +298,14 @@
 .ui-dock,
 ink-tool-dock {
   position: fixed;
-  top: 64px;
+  top: 58px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 35;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px 8px;
+  gap: 5px;
+  padding: 6px 10px;
 
   width: max-content;
   max-width: calc(100vw - 16px);
@@ -345,7 +345,7 @@ body.dock-auto-hidden ink-tool-dock {
 
 body.compact-mode .ui-dock,
 body.compact-mode ink-tool-dock {
-  top: 72px;
+  top: 68px;
 }
 
 .ui-dock-row {
@@ -356,10 +356,19 @@ body.compact-mode ink-tool-dock {
   flex-wrap: wrap;
 }
 
+.ui-dock-row + .ui-dock-row {
+  padding-top: 5px;
+  border-top: 1px solid var(--ink-border);
+}
+
 .ui-dock-group {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+}
+
+.ui-dock-subgroup {
+  display: contents;
 }
 
 .ui-dock-divider {
@@ -375,9 +384,9 @@ body.dark .ui-dock-divider {
 }
 
 .ui-dock-label {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  font-size: 0.69rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--ink-text-muted);
   white-space: nowrap;
 }
@@ -387,6 +396,7 @@ body.dark .ui-dock-label {
 }
 
 .ui-dock-value {
+  font-family: var(--ink-font-mono);
   font-size: 0.68rem;
   font-weight: 600;
   color: var(--ink-text-secondary);
@@ -795,17 +805,39 @@ body.dark .ui-cp-sv-area {
 @media (max-width: 640px) {
   .ui-dock,
   ink-tool-dock {
-    padding: 5px 6px;
-    gap: 3px;
+    width: min(max-content, calc(100vw - 12px));
+    max-width: calc(100vw - 12px);
+    padding: 6px 8px;
+    gap: 5px;
   }
 
   .ui-dock-row {
-    gap: 0.25rem;
-    justify-content: space-evenly;
+    width: 100%;
+    min-width: 0;
+    gap: 6px 8px;
+    justify-content: center;
+  }
+
+  .ui-dock-row + .ui-dock-row {
+    padding-top: 6px;
   }
 
   .ui-dock-group {
-    gap: 0.2rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 100%;
+    min-width: 0;
+    gap: 4px;
+  }
+
+  .ui-dock-subgroup {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    width: 100%;
+    min-width: 0;
+    gap: 6px;
   }
 
   .ui-dock-label {
@@ -813,35 +845,105 @@ body.dark .ui-cp-sv-area {
   }
 
   .ui-dock-divider {
-    margin: 0 0.05rem;
+    display: none;
+  }
+
+  .ui-dock-btn.text-dock-btn {
+    height: 31px;
+    padding: 0 7px;
+    font-size: 0.73rem;
+    gap: 4px;
+  }
+
+  .ui-dock-toggle {
+    padding: 4px 8px;
+    min-height: 30px;
+    border-radius: 8px;
+    background: var(--ink-bg-subtle);
+    border: 1px solid var(--ink-border);
+    font-size: 0.72rem;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .ui-dock-toggle:has(input:checked) {
+    background: var(--ink-accent-soft);
+    border-color: var(--ink-accent-border);
+    color: var(--ink-accent-text);
+  }
+
+  body.dark .ui-dock-toggle {
+    background: var(--ink-bg-subtle);
+    border-color: var(--ink-border);
+  }
+
+  body.dark .ui-dock-toggle:has(input:checked) {
+    background: var(--ink-accent-soft);
+    border-color: var(--ink-accent-border);
+    color: var(--ink-accent-text);
   }
 
   .ui-dock-btn--style {
-    width: 32px;
-    height: 26px;
+    width: 34px;
+    height: 28px;
   }
 
   .ui-dock-btn--style svg {
     width: 24px;
     height: 11px;
   }
-}
-
-@media (max-width: 400px) {
-  .ui-dock-row {
-    gap: 0.15rem;
-  }
-
-  .ui-dock-group {
-    gap: 0.15rem;
-  }
 
   .ui-dock-range {
-    width: calc(var(--dock-range-w, 60px) * 0.85);
+    width: calc(var(--dock-range-w, 60px) * 0.9);
   }
 
   .ui-dock-range--wide {
     width: calc(var(--dock-range-w, 60px) * 1.45);
+  }
+}
+
+@media (max-width: 400px) {
+  .ui-dock,
+  ink-tool-dock {
+    padding: 6px;
+  }
+
+  .ui-dock-row {
+    gap: 5px 6px;
+  }
+
+  .ui-dock-group {
+    gap: 3px;
+  }
+
+  .ui-dock-btn.text-dock-btn {
+    height: 30px;
+    padding: 0 6px;
+    font-size: 0.71rem;
+  }
+
+  #dockSelection .text-dock-btn {
+    padding: 0 5px;
+    gap: 3px;
+    font-size: 0.69rem;
+  }
+
+  #dockSelection .text-dock-btn .ui-icon-sm {
+    width: 14px;
+    height: 14px;
+  }
+
+  .ui-dock-toggle {
+    padding: 4px 7px;
+    font-size: 0.7rem;
+  }
+
+  .ui-dock-range {
+    width: calc(var(--dock-range-w, 60px) * 0.8);
+  }
+
+  .ui-dock-range--wide {
+    width: calc(var(--dock-range-w, 60px) * 1.3);
   }
 }
 

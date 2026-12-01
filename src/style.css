@@ -303,8 +303,8 @@ kbd,
 #viewport {
   cursor: crosshair;
   width: 100%;
-  height: calc(100vh - 84px);
-  height: calc(100dvh - 84px);
+  flex: 1 1 0%;
+  min-height: 0;
   position: relative;
   overflow: hidden;
   touch-action: none;
@@ -435,6 +435,7 @@ body.handed-left.pages-sidebar-open.pages-sidebar-right #zoomBadge {
    features/toolbar/toolbar.css.
    ============================================================ */
 body.compact-mode #viewport {
+  flex: none;
   height: 100vh;
   height: 100dvh;
   width: 100%;
@@ -634,12 +635,12 @@ body.dark .hud-undo-redo {
 }
 
 .hud-undo-redo-btn {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: 7px;
   color: var(--ink-text-secondary);
   background: transparent;
   border: 1px solid transparent;
@@ -658,8 +659,8 @@ body.dark .hud-undo-redo {
 }
 
 .hud-undo-redo-btn:disabled {
-  color: var(--ink-border-strong);
-  opacity: 0.55;
+  color: var(--ink-text-muted);
+  opacity: 0.42;
   pointer-events: none;
 }
 
@@ -677,8 +678,8 @@ body.dark .hud-undo-redo-btn:active:not(:disabled) {
 }
 
 body.dark .hud-undo-redo-btn:disabled {
-  color: var(--ink-border-strong);
-  opacity: 0.5;
+  color: var(--ink-text-muted);
+  opacity: 0.42;
 }
 
 .hud-undo-redo-divider {
@@ -755,10 +756,11 @@ body.dark .hud-zoom-btn:hover {
 
 .hud-zoom-pct {
   height: 28px;
-  min-width: 48px;
+  min-width: 50px;
   padding: 0 8px;
   border-radius: 7px;
-  font-size: 0.72rem;
+  font-family: var(--ink-font-mono);
+  font-size: 0.7rem;
   font-weight: 600;
   color: var(--ink-text-primary);
   display: inline-flex;

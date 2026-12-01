@@ -9,7 +9,7 @@
         <div id="canvasContainer"></div>
     </main>
 
-    <div id="pullPageIndicator" class="fixed bottom-12 left-1/2 -translate-x-1/2 hidden bg-indigo-600 text-white dark:bg-indigo-500 px-4 py-2 rounded-full shadow-md text-xs font-bold items-center gap-2 z-[44] border border-indigo-400/30 transition-all duration-200">
+    <div id="pullPageIndicator" class="fixed bottom-12 left-1/2 -translate-x-1/2 hidden bg-indigo-600 text-white dark:bg-indigo-500 px-4 py-2 rounded-xl shadow-sm text-xs font-bold items-center gap-2 z-[44] border border-indigo-400/30 transition-all duration-200">
         <span id="pullIcon" class="inline-flex items-center justify-center shrink-0" aria-hidden="true">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
         </span>
@@ -112,11 +112,11 @@
 
     <div id="undoRedoContainer" class="hud-undo-redo fixed flex items-center z-40" style="top: 140px; left: 16px;" role="toolbar" aria-label="Annulla e ripristina">
         <button id="undoBtn" type="button" aria-label="Annulla ultima azione" title="Annulla (Ctrl+Z)" class="hud-undo-redo-btn">
-            <svg class="w-5 h-5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+            <svg class="w-[18px] h-[18px] pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
         </button>
         <div class="hud-undo-redo-divider" aria-hidden="true"></div>
         <button id="redoBtn" type="button" aria-label="Ripristina azione annullata" title="Ripristina (Ctrl+Shift+Z / Ctrl+Y)" class="hud-undo-redo-btn">
-            <svg class="w-5 h-5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/></svg>
+            <svg class="w-[18px] h-[18px] pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/></svg>
         </button>
     </div>
 

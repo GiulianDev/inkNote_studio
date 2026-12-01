@@ -11,8 +11,8 @@ import { broadcastTabEvent } from '../shared/core/tab-sync.js';
 import { registerModal } from '../shared/ui-components/modal.js';
 import { buildFolderTreeList } from './library-modals.js';
 
-const COVER_COLOR_ACTIVE_CLASSES = ['ring-2', 'ring-indigo-500', 'ring-offset-2', 'scale-110'];
-const DEFAULT_COVER_COLOR = '#4f46e5';
+const COVER_COLOR_ACTIVE_CLASSES = ['ring-2', 'ring-indigo-600', 'dark:ring-indigo-400', 'ring-offset-2', 'dark:ring-offset-slate-900'];
+const DEFAULT_COVER_COLOR = '#2563eb';
 
 export function createNewNotebookModalController({
   closeAllAuthDropdowns,

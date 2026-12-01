@@ -1,5 +1,20 @@
 # InkNote Studio — Changelog
 
+## v0.2.26 — 2026-12-01
+- **Toolbar e dock editor responsive su mobile (`toolbar.html`, `toolbar.css`, `toolbar.js`, `ui-overlays.css`, `ui-bindings.js`)**:
+  - Spostato `Schermo intero` nel menu rapido (`#fullscreenFromMenu`) sotto `640px` per liberare spazio nella barra superiore e mostrare tutti e **6 i pulsanti strumenti** in una sola riga senza tagli orizzontali anche su viewport stretti (`360px`–`390px`), mantenendo target touch da `32–34px`.
+  - Abilitato il ritorno a capo ordinato dei gruppi nei dock contestuali (`flex-wrap: wrap`) per impedire lo sforamento di `Elimina` nel dock **Selezione**, nascosti i divisori verticali orfani su righe spezzate, riorganizzati i controlli in sottogruppi bilanciati (**Testo** con grassetto/corsivo + allineamento riuniti e **Gomma** con modalità + pulisci pagina accoppiati), stilizzate le spunte di **Forme** e **Selezione** come chip piatti ad alto contrasto e riallineato automaticamente `#undoRedoContainer` al cambio dock.
+
+## v0.2.25 — 2026-12-01
+- **Fase 3 Libreria, Copertine e Card (`library-page.html`, `library.css`, `library-cards.js`, `library.js`, `library-modals.js`, `library-new-modal.js`)**:
+  - Ribilanciato l'header superiore della Libreria (`36px` su pulsanti/logo/avatar, proporzioni compatte allineate all'editor), uniformato `#libraryMobileMenu` agli stili `.ui-menu-item`, aggiornati i breadcrumb flat con separatore `/` e introdotta un'icona freccia direzionale su `#librarySortDirBtn` distinta dal chevron del selettore.
+  - Ridimensionati i quaderni e le raccolte secondo lo stile **Ultra-Flat Tecnico**: dorso netto, taglio blocco fogli laterale, accenno pattern angolare nitido, targhetta titolo cartacea ad alto contrasto con banda colore dedicata, folio raccolta senza blur pesante, vista lista con righe e tag allineati ai token `--ink-*` e modali di creazione/modifica con preset Cobalto `#2563EB` predefinito e anelli swatch stabili.
+
+## v0.2.24 — 2026-12-01
+- **Fase 2 Editor & Toolbar (`src/style.css`, `notebook-page.html`, `toolbar.html`, `toolbar.css`, `toolbar.js`, `ui-overlays.css`, `pages-sidebar.css`, `selection-text.css`)**:
+  - Esteso `#viewport` a tutta l'altezza residua tramite `flex: 1 1 0%` (eliminando il vecchio taglio di 28px dal margine inferiore), allineati titolo e contatore pagina nell'header e uniformate le altezze dei controlli (`34px` desktop / `38px` touch) con badge `#pullPageIndicator` piatto.
+  - Rifiniti i dock contestuali (`top: 58px`, separatori hairline tra le righe multi-riga, indicatori numerici in `JetBrains Mono`, anelli swatch senza jitter di scala), arricchito `#pagePopover` con icone SVG dei pattern e input colore senza cornice OS, e migliorata la leggibilità degli HUD (`#undoRedoContainer` disabilitato, `#zoomBadge`, `#pagesSidebarTab`).
+
 ## v0.2.23 — 2026-12-01
 - **Rifinitura palette neutra in Dark Mode su carta, pattern, anteprime e toast (`paper-background.js`, `pages-sidebar.js`, `export-pdf.js`, `toolbar.js`, `pressure-preview.js`, `ui-overlays.css`, `src/style.css`, `index.html`)**: eliminati i residui blu-ardesia su foglio scuro (`#18191C`), righe/griglie (`#2B2C32` / `#E4E4E7`), puntini (`#52525B` / `#A1A1AA`), area prova inchiostro (con font `Plus Jakarta Sans`) e toast di notifica in tema scuro (`dark:bg-slate-800`).
 

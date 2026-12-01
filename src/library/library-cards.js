@@ -102,12 +102,12 @@ function _renderFolderMiniGrid(preview) {
   const cards = items.map(({ kind, item }) => {
     if (kind === 'nb') {
       return `
-        <div class="folder-peek-nb" style="background-color: ${escapeHtml(item.coverColor || '#4f46e5')};">
+        <div class="folder-peek-nb" style="background-color: ${escapeHtml(item.coverColor || '#2563eb')};">
           <span class="folder-peek-nb-spine"></span>
         </div>
       `;
     }
-    const subColor = escapeHtml(item.color || '#6366f1');
+    const subColor = escapeHtml(item.color || '#2563eb');
     return `
       <div class="folder-peek-sub" style="background-color: ${subColor};">
         <span class="folder-peek-sub-tab" style="background-color: ${subColor};"></span>
@@ -154,9 +154,9 @@ export function createFolderCardElement({
   card.className = viewMode === 'list' ? 'folder-card is-list-item group' : 'folder-card group';
   card.dataset.folderId = folder.id;
   card.dataset.folderName = folder.name || 'Raccolta';
-  card.dataset.folderColor = folder.color || '#6366f1';
+  card.dataset.folderColor = folder.color || '#2563eb';
 
-  const color = folder.color || '#6366f1';
+  const color = folder.color || '#2563eb';
   const safeColor = escapeHtml(color);
   const metaText = formatFolderCountLabel(counts.get(folder.id));
   const parentLabel = showParentBadge && folder.parentId && folderMap.has(folder.parentId)
@@ -363,7 +363,7 @@ export function createNotebookCardElement({
   const folderLabel = (showPathTags && nb.folderId && folderMap.has(nb.folderId))
     ? formatFolderPathLabel(nb.folderId, folderMap)
     : '';
-  const coverColor = nb.coverColor || '#4f46e5';
+  const coverColor = nb.coverColor || '#2563eb';
   const safeId = escapeHtml(nb.id);
   const safeCoverColor = escapeHtml(coverColor);
   const favTitle = isFav ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti';
@@ -404,7 +404,7 @@ export function createNotebookCardElement({
     `;
   } else {
     card.innerHTML = `
-      <div class="notebook-cover" data-pattern="${escapeHtml(pattern)}" style="background-color: ${safeCoverColor};">
+      <div class="notebook-cover" data-pattern="${escapeHtml(pattern)}" style="--cover-color: ${safeCoverColor}; background-color: ${safeCoverColor};">
         <div class="notebook-spine" aria-hidden="true"></div>
         <div class="notebook-paper-edge" aria-hidden="true"></div>
         <div class="notebook-pattern-peek" aria-hidden="true"></div>

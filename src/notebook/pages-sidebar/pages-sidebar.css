@@ -14,8 +14,8 @@
   top: 50%;
   transform: translateY(-50%);
   z-index: 21;
-  width: 22px;
-  height: 68px;
+  width: 20px;
+  height: 56px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -27,7 +27,7 @@
   padding: 0;
   touch-action: none;
   transition: left 0.18s ease, right 0.18s ease,
-              background-color 0.12s, color 0.12s;
+              background-color 0.12s, color 0.12s, border-color 0.12s;
 }
 
 .pages-sidebar-tab::after {
@@ -41,7 +41,8 @@
 
 .pages-sidebar-tab:hover {
   background: var(--ink-bg-subtle);
-  color: var(--ink-text-primary);
+  color: var(--ink-accent-text);
+  border-color: var(--ink-border-strong);
 }
 
 body.dark .pages-sidebar-tab {
@@ -269,8 +270,9 @@ body.dark .page-thumb-preview {
 }
 
 .page-thumb-number {
+  font-family: var(--ink-font-mono);
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink-text-muted);
   font-variant-numeric: tabular-nums;
 }

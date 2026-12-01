@@ -270,10 +270,10 @@ function _renderBreadcrumbs(folderMap, query, onlyFavorites) {
 
   const parts = [`
     <button type="button" data-breadcrumb-id=""
-      class="inline-flex items-center gap-1 px-2 py-1 rounded-lg transition cursor-pointer ${
+      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[7px] border transition cursor-pointer ${
         rootActive
-          ? 'bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300'
-          : 'hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'
+          ? 'bg-[var(--ink-accent-soft)] border-[var(--ink-accent-border)] text-[var(--ink-accent-text)] font-semibold'
+          : 'border-transparent hover:bg-slate-200/70 dark:hover:bg-slate-800/80 text-slate-600 dark:text-slate-300'
       }">
       <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
@@ -284,23 +284,23 @@ function _renderBreadcrumbs(folderMap, query, onlyFavorites) {
   `];
 
   if (isSearching) {
-    parts.push(`<span class="text-slate-400">›</span>`);
-    parts.push(`<span class="px-2 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 max-w-full truncate inline-block align-bottom">Ricerca: "${escapeHtml(query)}"</span>`);
+    parts.push(`<span class="text-slate-400 select-none">/</span>`);
+    parts.push(`<span class="px-2.5 py-1 rounded-[7px] border border-[var(--ink-accent-border)] bg-[var(--ink-accent-soft)] text-[var(--ink-accent-text)] max-w-full truncate inline-block align-bottom">Ricerca: "${escapeHtml(query)}"</span>`);
   } else if (onlyFavorites && _currentFolderId === null) {
-    parts.push(`<span class="text-slate-400">›</span>`);
-    parts.push(`<span class="px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">★ Preferiti</span>`);
+    parts.push(`<span class="text-slate-400 select-none">/</span>`);
+    parts.push(`<span class="px-2.5 py-1 rounded-[7px] border border-amber-300/70 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300">Preferiti</span>`);
   } else {
     path.forEach((f, idx) => {
       const isLast = idx === path.length - 1;
-      parts.push(`<span class="text-slate-400">›</span>`);
+      parts.push(`<span class="text-slate-400 select-none">/</span>`);
       parts.push(`
         <button type="button" data-breadcrumb-id="${escapeHtml(f.id)}"
-          class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg transition cursor-pointer max-w-[160px] ${
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[7px] border transition cursor-pointer max-w-[160px] ${
             isLast
-              ? 'bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300'
-              : 'hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'
+              ? 'bg-[var(--ink-accent-soft)] border-[var(--ink-accent-border)] text-[var(--ink-accent-text)] font-semibold'
+              : 'border-transparent hover:bg-slate-200/70 dark:hover:bg-slate-800/80 text-slate-600 dark:text-slate-300'
           }">
-          <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${escapeHtml(f.color || '#6366f1')};"></span>
+          <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${escapeHtml(f.color || '#2563eb')};"></span>
           <span class="truncate">${escapeHtml(f.name)}</span>
         </button>
       `);

@@ -10,6 +10,7 @@
 // ============================================================
 
 import { state, authState } from '../../shared/core/state.js';
+import { on } from '../../shared/core/events.js';
 import { showToast } from '../../shared/ui-components/toast.js';
 import { signInWithGoogle } from '../../shared/auth/firebase.js';
 import {
@@ -357,6 +358,9 @@ function initUndoRedoDrag() {
   subscribeViewportChanges(applyClampedPreferredPos);
   window.addEventListener('inknote:pages-sidebar-changed', applyClampedPreferredPos);
   window.addEventListener('inknote:notebook-opened', () => {
+    requestAnimationFrame(applyClampedPreferredPos);
+  });
+  on('toolbar:menu-changed', () => {
     requestAnimationFrame(applyClampedPreferredPos);
   });
   onSettingsChanged(({ changed }) => {

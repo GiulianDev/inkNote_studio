@@ -24,7 +24,7 @@ import './toolbar.css';
 import toolbarHtml from './toolbar.html?raw';
 
 import { state, authState } from '../../shared/core/state.js';
-import { on } from '../../shared/core/events.js';
+import { on, emit } from '../../shared/core/events.js';
 import { showToast } from '../../shared/ui-components/toast.js';
 import {
   updateSettings, getSettings, onSettingsChanged, MAIN_MENU_IDS, WRITING_TOOL_IDS
@@ -529,6 +529,7 @@ function _applyMenuToDOM() {
     el.classList.toggle('hidden', _dockCollapsed || name !== _mainMenu);
   }
   if (_dockCollapsed || _mainMenu !== 'page') hidePagePopover();
+  emit('toolbar:menu-changed', { menu: _mainMenu, collapsed: _dockCollapsed });
 }
 
 // ============================================================
@@ -666,16 +667,20 @@ function _syncWritingColorPaletteUI() {
   document.querySelectorAll('#colorPalette .color-swatch').forEach(el => {
     const match = colorsEqual(el.dataset.color, activeHex);
     el.classList.toggle('ring-2', match);
-    el.classList.toggle('ring-indigo-500', match);
-    el.classList.toggle('scale-105', match);
+    el.classList.toggle('ring-indigo-600', match);
+    el.classList.toggle('ring-offset-1', match);
+    el.classList.toggle('ring-offset-white', match);
+    el.classList.toggle('dark:ring-offset-slate-900', match);
     if (match) matchedPresetOrRecent = true;
   });
 
   document.querySelectorAll('#recentColorsContainer .recent-color-swatch').forEach(el => {
     const match = colorsEqual(el.dataset.color, activeHex);
     el.classList.toggle('ring-2', match);
-    el.classList.toggle('ring-indigo-500', match);
-    el.classList.toggle('scale-105', match);
+    el.classList.toggle('ring-indigo-600', match);
+    el.classList.toggle('ring-offset-1', match);
+    el.classList.toggle('ring-offset-white', match);
+    el.classList.toggle('dark:ring-offset-slate-900', match);
     if (match) matchedPresetOrRecent = true;
   });
 
@@ -688,9 +693,10 @@ function _syncWritingColorPaletteUI() {
     trigger.style.setProperty('--custom-color-value', activeHex);
     const highlightCustom = !matchedPresetOrRecent;
     trigger.classList.toggle('ring-2', highlightCustom);
-    trigger.classList.toggle('ring-indigo-500', highlightCustom);
+    trigger.classList.toggle('ring-indigo-600', highlightCustom);
     trigger.classList.toggle('ring-offset-1', highlightCustom);
-    trigger.classList.toggle('scale-105', highlightCustom);
+    trigger.classList.toggle('ring-offset-white', highlightCustom);
+    trigger.classList.toggle('dark:ring-offset-slate-900', highlightCustom);
   }
 }
 
@@ -1125,10 +1131,24 @@ function _setupMenuOverflow() {
   });
   syncSendMenuAuthState();
 
+  document.getElementById('fullscreenFromMenu')?.addEventListener('click', () => {
+    closeToolbarMenu();
+    toggleCompactMode();
+  });
+
   document.getElementById('shortcutsFromMenu')?.addEventListener('click', () => {
     closeToolbarMenu();
     openShortcutsModal();
   });
+}
+
+function _syncFullscreenMenuItem(active = !!state.compactMode) {
+  const lbl = document.getElementById('fullscreenFromMenuLabel');
+  const exp = document.getElementById('menuFullscreenIconExpand');
+  const red = document.getElementById('menuFullscreenIconReduce');
+  if (lbl) lbl.textContent = active ? 'Esci da schermo intero' : 'Schermo intero';
+  if (exp) exp.style.display = active ? 'none' : '';
+  if (red) red.style.display = active ? '' : 'none';
 }
 
 export function closeAllEditorMenus({ keep = null } = {}) {
@@ -1141,6 +1161,7 @@ export function closeToolbarMenu() {
 
 function _renderOverflowMenu() {
   syncSendMenuAuthState();
+  _syncFullscreenMenuItem();
 
   const panel = document.getElementById('toolbarMenuPanel');
   if (!panel) return;
@@ -1361,8 +1382,11 @@ export function applyTextControlsToUI() {
   document.querySelectorAll('.text-color-swatch').forEach(el => {
     const match = (el.dataset.color || '').toLowerCase() === colorLower;
     el.classList.toggle('ring-2', match);
-    el.classList.toggle('ring-indigo-500', match);
-    el.classList.toggle('scale-105', match);
+    el.classList.toggle('ring-indigo-600', match);
+    el.classList.toggle('ring-offset-1', match);
+    el.classList.toggle('ring-offset-white', match);
+    el.classList.toggle('dark:ring-offset-slate-900', match);
+    el.classList.remove('ring-indigo-500', 'scale-105');
   });
 
   const customColor = document.getElementById('textCustomColorPicker');
@@ -1488,6 +1512,7 @@ export function toggleCompactMode() {
   if (state.compactMode !== next) {
     updateToolbarSettings({ compactMode: next });
   }
+  _syncFullscreenMenuItem(next);
   showToast(
     next ? 'Schermo intero attivo' : 'Modalità completa ripristinata',
     next ? '⛶' : '↩️'
@@ -1501,6 +1526,7 @@ export function initCompactFullscreenSync() {
     if (state.compactMode !== active) {
       updateToolbarSettings({ compactMode: active });
     }
+    _syncFullscreenMenuItem(active);
     setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
   });
 }

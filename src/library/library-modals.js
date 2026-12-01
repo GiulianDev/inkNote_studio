@@ -6,25 +6,25 @@ import { escapeHtml } from '../shared/core/helpers.js';
 import { openModalOverlay } from '../shared/ui-components/modal.js';
 
 export const FOLDER_COLORS = [
-  { color: '#6366f1', label: 'Indigo' },
-  { color: '#2563eb', label: 'Blu' },
-  { color: '#059669', label: 'Verde' },
-  { color: '#e11d48', label: 'Rosa' },
+  { color: '#2563eb', label: 'Cobalto' },
+  { color: '#6366f1', label: 'Indaco' },
+  { color: '#059669', label: 'Smeraldo' },
+  { color: '#e11d48', label: 'Carminio' },
   { color: '#d97706', label: 'Ambra' },
-  { color: '#8b5cf6', label: 'Viola' },
+  { color: '#7c3aed', label: 'Viola' },
   { color: '#0d9488', label: 'Teal' },
-  { color: '#475569', label: 'Ardesia' }
+  { color: '#3f3f46', label: 'Grafite' }
 ];
 
 export const NOTEBOOK_COVER_COLORS = [
-  { color: '#4f46e5', label: 'Indigo' },
-  { color: '#2563eb', label: 'Blu' },
-  { color: '#059669', label: 'Verde' },
-  { color: '#e11d48', label: 'Rosa' },
+  { color: '#2563eb', label: 'Cobalto' },
+  { color: '#4f46e5', label: 'Indaco' },
+  { color: '#059669', label: 'Smeraldo' },
+  { color: '#e11d48', label: 'Carminio' },
   { color: '#d97706', label: 'Ambra' },
-  { color: '#8b5cf6', label: 'Viola' },
+  { color: '#7c3aed', label: 'Viola' },
   { color: '#0d9488', label: 'Teal' },
-  { color: '#1e293b', label: 'Ardesia' }
+  { color: '#27272a', label: 'Grafite' }
 ];
 
 /**
@@ -62,47 +62,47 @@ export function openFolderEditorModal({
       : (!isEdit ? `Posizione: ${parentName}` : '');
 
     const overlay = document.createElement('div');
-    overlay.className = 'fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4 library-modal';
+    overlay.className = 'fixed inset-0 bg-black/45 dark:bg-black/65 backdrop-blur-[2px] z-[110] flex items-center justify-center p-4 library-modal';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
 
     overlay.innerHTML = `
-      <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-lg border border-slate-200 dark:border-slate-800 flex flex-col" style="max-height: 90vh;">
-        <div class="px-6 pt-6 pb-3 shrink-0">
-          <h3 class="text-lg font-bold text-slate-900 dark:text-white">
+      <div class="bg-white dark:bg-slate-900 rounded-[14px] max-w-md w-full shadow-lg border border-slate-200 dark:border-slate-800 flex flex-col" style="max-height: 90vh;">
+        <div class="px-6 pt-5 pb-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
+          <h3 class="text-base font-bold text-slate-900 dark:text-white tracking-tight">
             ${escapeHtml(modalTitle)}
           </h3>
           ${modalSubtitle ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(modalSubtitle)}</p>` : ''}
         </div>
 
-        <div class="px-6 py-2 space-y-4 text-xs overflow-y-auto flex-1 custom-scrollbar" style="touch-action: pan-y;">
+        <div class="px-6 py-4 space-y-4 text-xs overflow-y-auto flex-1 custom-scrollbar" style="touch-action: pan-y;">
           <div>
-            <label for="folderModalNameInput" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Nome Raccolta</label>
+            <label for="folderModalNameInput" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Nome Raccolta</label>
             <input id="folderModalNameInput" type="text" maxlength="80"
               value="${escapeHtml(startName)}"
               placeholder="Es. Università, Progetti..."
-              class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-900 dark:text-white">
+              class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-[9px] px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 font-medium text-slate-900 dark:text-white transition">
           </div>
           <div>
             <span class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Colore Raccolta</span>
-            <div id="folderColorSwatches" class="flex items-center flex-wrap gap-2.5 pt-1 pb-2">
+            <div id="folderColorSwatches" class="flex items-center flex-wrap gap-2.5 pt-1 pb-1">
               ${FOLDER_COLORS.map(c => {
                 const active = c.color.toLowerCase() === chosenColor.toLowerCase();
-                return `<button type="button" data-folder-color="${c.color}" title="${c.label}"
-                  class="w-7 h-7 rounded-full transition cursor-pointer ${active ? 'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-slate-900 scale-110' : 'hover:scale-105'}"
+                return `<button type="button" data-folder-color="${c.color}" title="${c.label}" aria-label="${c.label}"
+                  class="w-7 h-7 rounded-full transition cursor-pointer ${active ? 'ring-2 ring-indigo-600 dark:ring-indigo-400 ring-offset-2 dark:ring-offset-slate-900' : ''}"
                   style="background-color: ${c.color}; touch-action: manipulation;"></button>`;
               }).join('')}
             </div>
           </div>
         </div>
 
-        <div class="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-200 dark:border-slate-800 shrink-0">
+        <div class="flex items-center justify-end gap-2 px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 shrink-0">
           <button type="button" data-modal-cancel style="touch-action: manipulation;"
-            class="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs cursor-pointer">
+            class="px-3.5 py-2 rounded-[9px] text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs cursor-pointer transition">
             Annulla
           </button>
           <button type="button" data-modal-save style="touch-action: manipulation;"
-            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl cursor-pointer">
+            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-[9px] cursor-pointer transition">
             ${isEdit ? 'Salva Modifiche' : 'Crea Raccolta'}
           </button>
         </div>
@@ -154,11 +154,9 @@ export function openFolderEditorModal({
       btn.addEventListener('click', () => {
         chosenColor = btn.dataset.folderColor;
         overlay.querySelectorAll('[data-folder-color]').forEach(b => {
-          b.classList.remove('ring-2', 'ring-indigo-500', 'ring-offset-2', 'dark:ring-offset-slate-900', 'scale-110');
-          b.classList.add('hover:scale-105');
+          b.classList.remove('ring-2', 'ring-indigo-600', 'dark:ring-indigo-400', 'ring-offset-2', 'dark:ring-offset-slate-900');
         });
-        btn.classList.remove('hover:scale-105');
-        btn.classList.add('ring-2', 'ring-indigo-500', 'ring-offset-2', 'dark:ring-offset-slate-900', 'scale-110');
+        btn.classList.add('ring-2', 'ring-indigo-600', 'dark:ring-indigo-400', 'ring-offset-2', 'dark:ring-offset-slate-900');
       });
     });
 
@@ -173,44 +171,44 @@ export function openNotebookEditorModal({ notebook = null } = {}) {
     let chosenColor = (notebook && notebook.coverColor) || NOTEBOOK_COVER_COLORS[0].color;
 
     const overlay = document.createElement('div');
-    overlay.className = 'fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4 library-modal';
+    overlay.className = 'fixed inset-0 bg-black/45 dark:bg-black/65 backdrop-blur-[2px] z-[110] flex items-center justify-center p-4 library-modal';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
 
     overlay.innerHTML = `
-      <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-lg border border-slate-200 dark:border-slate-800 flex flex-col" style="max-height: 90vh;">
-        <div class="px-6 pt-6 pb-3 shrink-0">
-          <h3 class="text-lg font-bold text-slate-900 dark:text-white">Modifica Quaderno</h3>
+      <div class="bg-white dark:bg-slate-900 rounded-[14px] max-w-md w-full shadow-lg border border-slate-200 dark:border-slate-800 flex flex-col" style="max-height: 90vh;">
+        <div class="px-6 pt-5 pb-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
+          <h3 class="text-base font-bold text-slate-900 dark:text-white tracking-tight">Modifica Quaderno</h3>
         </div>
 
-        <div class="px-6 py-2 space-y-4 text-xs overflow-y-auto flex-1 custom-scrollbar" style="touch-action: pan-y;">
+        <div class="px-6 py-4 space-y-4 text-xs overflow-y-auto flex-1 custom-scrollbar" style="touch-action: pan-y;">
           <div>
-            <label for="notebookModalTitleInput" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Titolo del Quaderno</label>
+            <label for="notebookModalTitleInput" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Titolo del Quaderno</label>
             <input id="notebookModalTitleInput" type="text" maxlength="160"
               value="${escapeHtml(startTitle)}"
               placeholder="Es. Appunti di Fisica..."
-              class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-900 dark:text-white">
+              class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-[9px] px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 font-medium text-slate-900 dark:text-white transition">
           </div>
           <div>
             <span class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Colore Copertina</span>
-            <div id="notebookCoverSwatches" class="flex items-center flex-wrap gap-2.5 pt-1 pb-2">
+            <div id="notebookCoverSwatches" class="flex items-center flex-wrap gap-2.5 pt-1 pb-1">
               ${NOTEBOOK_COVER_COLORS.map(c => {
                 const active = c.color.toLowerCase() === chosenColor.toLowerCase();
                 return `<button type="button" data-nb-color="${c.color}" title="${c.label}" aria-label="${c.label}"
-                  class="w-7 h-7 rounded-full transition cursor-pointer ${active ? 'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-slate-900 scale-110' : 'hover:scale-105'}"
+                  class="w-7 h-7 rounded-full transition cursor-pointer ${active ? 'ring-2 ring-indigo-600 dark:ring-indigo-400 ring-offset-2 dark:ring-offset-slate-900' : ''}"
                   style="background-color: ${c.color}; touch-action: manipulation;"></button>`;
               }).join('')}
             </div>
           </div>
         </div>
 
-        <div class="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-200 dark:border-slate-800 shrink-0">
+        <div class="flex items-center justify-end gap-2 px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 shrink-0">
           <button type="button" data-modal-cancel style="touch-action: manipulation;"
-            class="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs cursor-pointer">
+            class="px-3.5 py-2 rounded-[9px] text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs cursor-pointer transition">
             Annulla
           </button>
           <button type="button" data-modal-save style="touch-action: manipulation;"
-            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl cursor-pointer">
+            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-[9px] cursor-pointer transition">
             Salva Modifiche
           </button>
         </div>
@@ -262,11 +260,9 @@ export function openNotebookEditorModal({ notebook = null } = {}) {
       btn.addEventListener('click', () => {
         chosenColor = btn.dataset.nbColor;
         overlay.querySelectorAll('[data-nb-color]').forEach(b => {
-          b.classList.remove('ring-2', 'ring-indigo-500', 'ring-offset-2', 'dark:ring-offset-slate-900', 'scale-110');
-          b.classList.add('hover:scale-105');
+          b.classList.remove('ring-2', 'ring-indigo-600', 'dark:ring-indigo-400', 'ring-offset-2', 'dark:ring-offset-slate-900');
         });
-        btn.classList.remove('hover:scale-105');
-        btn.classList.add('ring-2', 'ring-indigo-500', 'ring-offset-2', 'dark:ring-offset-slate-900', 'scale-110');
+        btn.classList.add('ring-2', 'ring-indigo-600', 'dark:ring-indigo-400', 'ring-offset-2', 'dark:ring-offset-slate-900');
       });
     });
 
@@ -291,7 +287,7 @@ export function openMoveItemsModal({
     const flatTree = buildFolderTreeList(folders, null, 0, excludedFolderIds);
 
     const overlay = document.createElement('div');
-    overlay.className = 'fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4 library-modal';
+    overlay.className = 'fixed inset-0 bg-black/45 dark:bg-black/65 backdrop-blur-[2px] z-[110] flex items-center justify-center p-4 library-modal';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
 
@@ -299,7 +295,7 @@ export function openMoveItemsModal({
       const rootSelected = selectedId === null;
       const rootItem = `
         <button type="button" data-dest-id=""
-          class="move-dest-row w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-semibold transition cursor-pointer ${
+          class="move-dest-row w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[9px] text-left text-xs font-semibold transition cursor-pointer ${
             rootSelected
               ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 ring-1 ring-indigo-500/40'
               : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -318,13 +314,13 @@ export function openMoveItemsModal({
         const indentPx = 12 + Math.min(f.depth, 6) * 18;
         return `
           <button type="button" data-dest-id="${escapeHtml(f.id)}"
-            class="move-dest-row w-full flex items-center gap-2.5 pr-3 py-2 rounded-xl text-left text-xs font-medium transition cursor-pointer ${
+            class="move-dest-row w-full flex items-center gap-2.5 pr-3 py-2 rounded-[9px] text-left text-xs font-medium transition cursor-pointer ${
               isSel
                 ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold ring-1 ring-indigo-500/40'
                 : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
             }"
             style="padding-left: ${indentPx}px; touch-action: manipulation;">
-            <svg class="w-4 h-4 shrink-0" style="color: ${escapeHtml(f.color || '#6366f1')};" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg class="w-4 h-4 shrink-0" style="color: ${escapeHtml(f.color || '#2563eb')};" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 7V5a2 2 0 0 1 2-2h4l2 2h4a2 2 0 0 1 2 2v1"/>
               <rect width="18" height="13" x="3" y="8" rx="2.5" fill="currentColor" fill-opacity="0.18"/>
               <line x1="8" x2="16" y1="13" y2="13"/>
@@ -339,9 +335,9 @@ export function openMoveItemsModal({
     };
 
     overlay.innerHTML = `
-      <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-lg border border-slate-200 dark:border-slate-800 flex flex-col" style="max-height: 85vh;">
+      <div class="bg-white dark:bg-slate-900 rounded-[14px] max-w-md w-full shadow-lg border border-slate-200 dark:border-slate-800 flex flex-col" style="max-height: 85vh;">
         <div class="px-6 pt-5 pb-3 shrink-0 border-b border-slate-200 dark:border-slate-800">
-          <h3 class="text-base font-bold text-slate-900 dark:text-white">${escapeHtml(title)}</h3>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white tracking-tight">${escapeHtml(title)}</h3>
           ${subtitle ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(subtitle)}</p>` : ''}
         </div>
 
@@ -349,13 +345,13 @@ export function openMoveItemsModal({
           ${renderListHtml()}
         </div>
 
-        <div class="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-200 dark:border-slate-800 shrink-0">
+        <div class="flex items-center justify-end gap-2 px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 shrink-0">
           <button type="button" data-modal-cancel style="touch-action: manipulation;"
-            class="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs cursor-pointer">
+            class="px-3.5 py-2 rounded-[9px] text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs cursor-pointer transition">
             Annulla
           </button>
           <button type="button" data-modal-confirm style="touch-action: manipulation;"
-            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl cursor-pointer">
+            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-[9px] cursor-pointer transition">
             Sposta qui
           </button>
         </div>

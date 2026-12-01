@@ -107,7 +107,6 @@ function _applyCompactToDOM(compact) {
   document.body.classList.toggle('compact-mode', compact);
   const btn = document.getElementById('compactExitBtn');
   if (btn) {
-    btn.classList.remove('hidden');
     btn.title = compact ? 'Esci da schermo intero' : 'Schermo intero';
   }
   const expandIcon = document.getElementById('compactIconExpand');
