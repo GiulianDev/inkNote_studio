@@ -69,7 +69,6 @@ import {
   registerExternalMenuCloser
 } from '../../shared/ui-components/floating-menu.js';
 import { createHorizontalLongPressReorder } from '../../shared/ui-components/horizontal-drag-reorder.js';
-import { openShortcutsModal } from '../shortcuts/shortcuts-modal.js';
 import './tool-dock.js';
 
 let _mounted = false;
@@ -1130,25 +1129,6 @@ function _setupMenuOverflow() {
     onOpen: _renderOverflowMenu
   });
   syncSendMenuAuthState();
-
-  document.getElementById('fullscreenFromMenu')?.addEventListener('click', () => {
-    closeToolbarMenu();
-    toggleCompactMode();
-  });
-
-  document.getElementById('shortcutsFromMenu')?.addEventListener('click', () => {
-    closeToolbarMenu();
-    openShortcutsModal();
-  });
-}
-
-function _syncFullscreenMenuItem(active = !!state.compactMode) {
-  const lbl = document.getElementById('fullscreenFromMenuLabel');
-  const exp = document.getElementById('menuFullscreenIconExpand');
-  const red = document.getElementById('menuFullscreenIconReduce');
-  if (lbl) lbl.textContent = active ? 'Esci da schermo intero' : 'Schermo intero';
-  if (exp) exp.style.display = active ? 'none' : '';
-  if (red) red.style.display = active ? '' : 'none';
 }
 
 export function closeAllEditorMenus({ keep = null } = {}) {
@@ -1161,7 +1141,6 @@ export function closeToolbarMenu() {
 
 function _renderOverflowMenu() {
   syncSendMenuAuthState();
-  _syncFullscreenMenuItem();
 
   const panel = document.getElementById('toolbarMenuPanel');
   if (!panel) return;
@@ -1512,7 +1491,6 @@ export function toggleCompactMode() {
   if (state.compactMode !== next) {
     updateToolbarSettings({ compactMode: next });
   }
-  _syncFullscreenMenuItem(next);
   showToast(
     next ? 'Schermo intero attivo' : 'Modalità completa ripristinata',
     next ? '⛶' : '↩️'
@@ -1526,7 +1504,6 @@ export function initCompactFullscreenSync() {
     if (state.compactMode !== active) {
       updateToolbarSettings({ compactMode: active });
     }
-    _syncFullscreenMenuItem(active);
     setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
   });
 }

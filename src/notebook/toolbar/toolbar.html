@@ -4,12 +4,12 @@
      Icone: Lucide (https://lucide.dev, MIT). Inline SVG, stroke currentColor. -->
 
 <header id="mainHeader"
-  class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 py-1.5 min-h-[52px] flex items-center justify-between gap-2 z-30 shrink-0 transition-all duration-200">
+  class="bg-white dark:bg-[#18191C] border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 min-h-[48px] flex items-center justify-between gap-2 z-30 shrink-0 transition-all duration-200">
 
   <!-- LEFT: back + titolo -->
-  <div id="headerLeft" class="flex items-center space-x-2 shrink-0">
+  <div id="headerLeft" class="flex items-center gap-2 min-w-0 shrink-0 md:shrink">
     <button id="backToLibraryBtn" type="button"
-      class="bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+      class="bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition shrink-0"
       title="Torna alla Libreria">
       <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -18,18 +18,18 @@
       <span class="hidden xl:inline">Libreria</span>
     </button>
     <div class="h-4 w-px bg-slate-200 dark:bg-slate-800 shrink-0 hidden md:block"></div>
-    <div class="min-w-0">
+    <div class="min-w-0 flex-1">
       <input type="text" id="docTitle" value="Appunti Surface Pen" maxlength="160"
-        class="font-semibold text-[13px] leading-tight bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-indigo-500 rounded px-1.5 py-0.5 outline-none w-24 md:w-32 lg:w-auto" />
-      <div class="px-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5">
-        <span id="pageCounterText" class="tabular-nums">Pagina 1 di 1</span>
-        <span aria-hidden="true">·</span>
+        class="font-semibold text-[13px] leading-tight bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-indigo-500 rounded px-1.5 py-0.5 outline-none w-24 md:w-full max-w-[13.5rem] truncate" />
+      <div class="px-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5 min-w-0 whitespace-nowrap">
+        <span id="pageCounterText" class="tabular-nums shrink-0">Pagina 1 di 1</span>
+        <span aria-hidden="true" class="shrink-0">·</span>
         <span id="statusBadge" class="text-indigo-600 dark:text-indigo-400 font-medium">Salvato</span>
       </div>
     </div>
   </div>
 
-  <!-- CENTER: 5 menu contestuali -->
+  <!-- CENTER: 6 menu contestuali -->
   <div id="mainMenuBar" class="flex-1 flex justify-center items-center min-w-0 gap-0.5 px-0.5 sm:px-2">
     <button class="main-menu-btn" data-menu="writing" id="menuBtn-writing" title="Scrittura">
       <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -89,7 +89,7 @@
   <div id="headerRight" class="relative z-10 flex items-center space-x-1 shrink-0">
     <button id="toolbarMenuBtn" type="button"
       class="dock-icon-btn inline-flex items-center justify-center rounded-lg bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95"
-      title="Esporta, condividi e aiuto" aria-label="Esporta, condividi e aiuto">
+      title="Esporta e condividi" aria-label="Esporta e condividi">
       <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="18" cy="5" r="3"/>
@@ -639,28 +639,6 @@
         <span class="ui-menu-item-title">Invia a un amico</span>
         <span id="sendNotebookAuthHint" class="ui-menu-item-hint">Accedi per attivare questa voce</span>
       </span>
-    </button>
-  </div>
-  <div class="ui-menu-section">
-    <div class="ui-menu-section-title">Vista e aiuto</div>
-    <button id="fullscreenFromMenu" type="button" class="ui-menu-item sm:hidden" role="menuitem" title="Schermo intero (F)">
-      <svg class="ui-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path id="menuFullscreenIconExpand" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9M20.25 20.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/>
-        <path id="menuFullscreenIconReduce" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" style="display:none;"/>
-      </svg>
-      <span id="fullscreenFromMenuLabel">Schermo intero</span>
-    </button>
-    <button id="shortcutsFromMenu" type="button" class="ui-menu-item" role="menuitem" title="Mostra tutte le scorciatoie da tastiera (?)">
-      <svg class="ui-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect width="20" height="16" x="2" y="4" rx="2"/>
-        <path d="M6 8h.01"/><path d="M10 8h.01"/><path d="M14 8h.01"/><path d="M18 8h.01"/>
-        <path d="M8 12h.01"/><path d="M12 12h.01"/><path d="M16 12h.01"/>
-        <path d="M7 16h10"/>
-      </svg>
-      <span class="flex-1">Scorciatoie da tastiera</span>
-      <kbd class="px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-semibold text-slate-600 dark:text-slate-300 shrink-0">?</kbd>
     </button>
   </div>
 </ink-menu>

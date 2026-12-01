@@ -416,7 +416,7 @@ function _syncHeaderModeUI() {
   }
 
   if (!_selectionMode) {
-    if (titleEl) titleEl.textContent = 'InkNote Library';
+    if (titleEl) titleEl.textContent = 'InkNote';
     if (subtitleEl) subtitleEl.classList.add('hidden');
   } else if (subtitleEl) {
     subtitleEl.textContent = 'Tocca quaderni o raccolte';

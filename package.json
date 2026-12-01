@@ -1,6 +1,6 @@
 {
   "name": "inknote-studio",
-  "version": "0.2.24",
+  "version": "0.2.27",
   "private": true,
   "type": "module",
   "scripts": {

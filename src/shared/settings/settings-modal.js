@@ -27,6 +27,11 @@ import {
   resolveSettingsInstallPresentation,
   triggerPWAInstall
 } from '../pwa/pwa.js';
+import {
+  isAppFullscreen,
+  toggleAppFullscreen,
+  onAppFullscreenChange
+} from '../core/fullscreen.js';
 
 import settingsHtml from './settings-modal.html?raw';
 
@@ -128,6 +133,39 @@ function _syncSettingsPwaCard() {
   }
 }
 
+function _syncSettingsFullscreenCard(active = isAppFullscreen()) {
+  const btn = document.getElementById('settingsFullscreenBtn');
+  const lbl = document.getElementById('settingsFullscreenBtnLabel');
+  const desc = document.getElementById('settingsFullscreenDesc');
+  const exp = document.getElementById('settingsFullscreenIconExpand');
+  const red = document.getElementById('settingsFullscreenIconReduce');
+
+  if (btn) {
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.classList.remove(
+      'bg-indigo-600', 'hover:bg-indigo-700', 'text-white',
+      'bg-white', 'dark:bg-slate-800', 'text-slate-700', 'dark:text-slate-200',
+      'border', 'border-slate-300', 'dark:border-slate-600', 'hover:bg-slate-100', 'dark:hover:bg-slate-700'
+    );
+    if (active) {
+      btn.classList.add('bg-indigo-600', 'hover:bg-indigo-700', 'text-white');
+    } else {
+      btn.classList.add(
+        'bg-white', 'dark:bg-slate-800', 'text-slate-700', 'dark:text-slate-200',
+        'border', 'border-slate-300', 'dark:border-slate-600', 'hover:bg-slate-100', 'dark:hover:bg-slate-700'
+      );
+    }
+  }
+  if (lbl) lbl.textContent = active ? 'Esci' : 'Attiva';
+  if (desc) {
+    desc.textContent = active
+      ? 'Schermo intero attivo. Tocca Esci per ripristinare la vista normale.'
+      : 'Espandi lo spazio di lavoro nascondendo le barre di sistema.';
+  }
+  if (exp) exp.style.display = active ? 'none' : '';
+  if (red) red.style.display = active ? '' : 'none';
+}
+
 export function openSettingsModal() {
   closeAllFloatingMenus();
   mountSettingsModal();
@@ -167,6 +205,7 @@ export function openSettingsModal() {
   }
 
   _refreshLabels();
+  _syncSettingsFullscreenCard();
   _syncSettingsPwaCard();
   _setActiveSettingsTab(_activeTab);
 
@@ -328,6 +367,20 @@ function _bindAll() {
   document.getElementById('scrollSensitivitySlider')?.addEventListener('input', (e) => {
     updateSettings({ scrollSensitivity: parseInt(e.target.value, 10) }, { persist: false });
     _setText('scrollSensitivityValue', e.target.value);
+  });
+
+  document.getElementById('settingsFullscreenBtn')?.addEventListener('click', () => {
+    const next = toggleAppFullscreen();
+    _syncSettingsFullscreenCard(next);
+    showToast(
+      next ? 'Schermo intero attivo' : 'Modalità completa ripristinata',
+      next ? '⛶' : '↩️'
+    );
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+  });
+
+  onAppFullscreenChange((active) => {
+    if (_isOpen) _syncSettingsFullscreenCard(active);
   });
 
   document.getElementById('settingsPwaInstallBtn')?.addEventListener('click', async () => {

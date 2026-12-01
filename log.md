@@ -1,5 +1,15 @@
 # InkNote Studio — Changelog
 
+## v0.2.28 — 2026-12-01
+- **Menu Condividi focalizzato e Schermo intero nelle Impostazioni (`toolbar.html`, `toolbar.js`, `settings-modal.html`, `settings-modal.js`)**:
+  - Rimossa la sezione *Vista e aiuto* (`Schermo intero` e `Scorciatoie da tastiera`) dal menu `#toolbarMenuPanel`, mantenendolo dedicato esclusivamente a esportazione e condivisione (dato che la guida e le scorciatoie sono già accessibili dal pulsante `?` nelle Impostazioni e dal tasto `?`).
+  - Integrato il comando sincronizzato `Schermo intero` nella scheda *Aspetto* delle Impostazioni (`#settingsFullscreenCard` / `#settingsFullscreenBtn`), così resta raggiungibile anche da mobile in Libreria ed Editor.
+
+## v0.2.27 — 2026-12-01
+- **Barra superiore Libreria stile applicativo desktop e centratura toolbar editor (`library-page.html`, `library.css`, `library.js`, `toolbar.html`, `toolbar.css`)**:
+  - Trasformata la barra superiore della Libreria in un'autentica fascia applicativa desktop a tutta larghezza (`bg-white` / `#18191C` con bordo inferiore continuo a tutta finestra, altezza compatta `48px`), sostituendo il riquadro blu stile app mobile con un emblema studio neutro e lockup tipografico `InkNote / Libreria`, e convertendo i pulsanti secondari/utilità in comandi piatti stile toolbar desktop riservando il colore primario a `Nuovo Quaderno`.
+  - Riorganizzato `#mainHeader` da `768px` in su con griglia simmetrica a tre colonne (`minmax(0, 1fr) auto minmax(0, 1fr)`) per centrare esattamente `#mainMenuBar` rispetto al viewport e al dock sottostante anche con titoli quaderno lunghi, spostando la comparsa delle etichette testuali a `1024px` così da evitare qualsiasi sovrapposizione con il pulsante `Condividi`.
+
 ## v0.2.26 — 2026-12-01
 - **Toolbar e dock editor responsive su mobile (`toolbar.html`, `toolbar.css`, `toolbar.js`, `ui-overlays.css`, `ui-bindings.js`)**:
   - Spostato `Schermo intero` nel menu rapido (`#fullscreenFromMenu`) sotto `640px` per liberare spazio nella barra superiore e mostrare tutti e **6 i pulsanti strumenti** in una sola riga senza tagli orizzontali anche su viewport stretti (`360px`–`390px`), mantenendo target touch da `32–34px`.
