@@ -246,8 +246,7 @@ export function createHoverPreviewChannel({
 /**
  * Determina quale strumento deve essere aggiornato dai controlli del popover
  * configurazione: se il popover è aperto per uno specifico strumento di scrittura
- * (anche solo in anteprima hover), aggiorna quello strumento senza richiedere
- * di cambiare lo strumento attivo.
+ * (anche solo in anteprima hover), aggiorna quello strumento.
  *
  * @param {{ openForTool?: string | null, activeTool?: string, writingTools?: readonly string[] }} [opts]
  * @returns {string}
@@ -261,4 +260,22 @@ export function resolveConfigPopoverTargetTool({
     return openForTool;
   }
   return activeTool;
+}
+
+/**
+ * Determina se la modifica di un parametro dentro `#toolConfigPopover` debba
+ * attivare lo strumento associato al popover (quando diverso dallo strumento attivo).
+ *
+ * @param {{ openForTool?: string | null, activeTool?: string, stationeryTools?: readonly string[] }} [opts]
+ * @returns {string | null}
+ */
+export function resolveToolToActivateOnPopoverEdit({
+  openForTool = null,
+  activeTool = 'marker',
+  stationeryTools = []
+} = {}) {
+  if (!openForTool || !Array.isArray(stationeryTools) || !stationeryTools.includes(openForTool)) {
+    return null;
+  }
+  return openForTool !== activeTool ? openForTool : null;
 }

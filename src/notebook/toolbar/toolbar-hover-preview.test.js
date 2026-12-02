@@ -4,6 +4,7 @@ import {
   createHoverPreviewChannel,
   isHoverPreviewPointerEvent,
   resolveConfigPopoverTargetTool,
+  resolveToolToActivateOnPopoverEdit,
   HOVER_PREVIEW_PHASES,
   DEFAULT_HOVER_PREVIEW_BRIDGE_MS
 } from './toolbar-hover-preview.js';
@@ -279,7 +280,7 @@ test('closeAfterCommitOnLeave closes committed menu on leave when unpinned, resp
   assert.equal(channel.getPhase(), HOVER_PREVIEW_PHASES.IDLE);
 });
 
-test('resolveConfigPopoverTargetTool routes config updates to the popover tool without requiring active tool change', () => {
+test('resolveConfigPopoverTargetTool routes config updates to the popover tool', () => {
   const writingTools = ['pen', 'pencil', 'marker', 'highlighter'];
 
   assert.equal(
@@ -297,6 +298,39 @@ test('resolveConfigPopoverTargetTool routes config updates to the popover tool w
   assert.equal(
     resolveConfigPopoverTargetTool({ openForTool: null, activeTool: 'highlighter', writingTools }),
     'highlighter'
+  );
+});
+
+test('resolveToolToActivateOnPopoverEdit selects the popover tool only when different from activeTool', () => {
+  const stationeryTools = ['marker', 'pencil', 'pen', 'highlighter', 'eraser'];
+
+  // Hover su Penna mentre è selezionata la Gomma -> attiva la Penna
+  assert.equal(
+    resolveToolToActivateOnPopoverEdit({ openForTool: 'marker', activeTool: 'eraser', stationeryTools }),
+    'marker'
+  );
+  // Hover su Gomma mentre è selezionato uno strumento di scrittura o testo/lazo -> attiva la Gomma
+  assert.equal(
+    resolveToolToActivateOnPopoverEdit({ openForTool: 'eraser', activeTool: 'marker', stationeryTools }),
+    'eraser'
+  );
+  assert.equal(
+    resolveToolToActivateOnPopoverEdit({ openForTool: 'pen', activeTool: 'text', stationeryTools }),
+    'pen'
+  );
+  // Stesso strumento già attivo -> nessun cambio superfluo
+  assert.equal(
+    resolveToolToActivateOnPopoverEdit({ openForTool: 'marker', activeTool: 'marker', stationeryTools }),
+    null
+  );
+  // Popover chiuso o strumento non valido -> nessun cambio
+  assert.equal(
+    resolveToolToActivateOnPopoverEdit({ openForTool: null, activeTool: 'eraser', stationeryTools }),
+    null
+  );
+  assert.equal(
+    resolveToolToActivateOnPopoverEdit({ openForTool: 'lasso', activeTool: 'eraser', stationeryTools }),
+    null
   );
 });
 

@@ -15,11 +15,11 @@ import { showToast } from '../../shared/ui-components/toast.js';
 import { signInWithGoogle } from '../../shared/auth/firebase.js';
 import {
   setMainMenu, setTool, selectColor, updateStrokeWidth, updateOpacity, updateSmoothing,
-  toggleCompactMode, initCompactFullscreenSync,
+  updateEraserMode, toggleCompactMode, initCompactFullscreenSync,
   applySnapTogglesToUI, applyEraserLevelToUI,
   closeToolbarMenu, closeAllEditorMenus, repositionEditorPopovers
 } from '../toolbar/toolbar.js';
-import { updateToolbarSettings, getToolbarSettings } from '../toolbar/toolbar-settings.js';
+import { getToolbarSettings } from '../toolbar/toolbar-settings.js';
 import { openSettingsModal } from '../../shared/settings/settings-modal.js';
 import { exportToPDF } from './export-pdf.js';
 import { undo, redo } from '../history/history.js';
@@ -165,7 +165,7 @@ export function bindEditorUI() {
   // --- Popover Gomma: eraser mode + pulisci pagina ---
   document.getElementById('eraserModeSelect')
     ?.addEventListener('change', (e) => {
-      updateToolbarSettings({ eraserMode: e.target.value });
+      updateEraserMode(e.target.value);
     });
   document.getElementById('clearPageBtn')
     ?.addEventListener('click', () => {

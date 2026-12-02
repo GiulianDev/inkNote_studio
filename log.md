@@ -1,10 +1,10 @@
 # InkNote Studio — Changelog
 
 ## v0.3.8 — 2026-12-02
-- **Hover su strumenti e modalità senza cambio strumento automatico (`toolbar.js`, `toolbar-hover-preview.js`, `toolbar-hover-preview.test.js`)**:
-  - Passando in hover o prossimità penna sugli strumenti di Riga 2 (`Penna`, `Matita`, `Stilografica`, `Evidenziatore`, `Gomma`) o attraversando/entrando nel popover `#toolConfigPopover`, lo strumento attivo selezionato (es. `Gomma`) resta ora invariato finché l'utente non clicca esplicitamente lo strumento.
+- **Hover su strumenti e modalità senza cambio strumento automatico (`toolbar.js`, `toolbar-hover-preview.js`, `toolbar-hover-preview.test.js`, `ui-bindings.js`)**:
+  - Passando in hover o prossimità penna sugli strumenti di Riga 2 (`Penna`, `Matita`, `Stilografica`, `Evidenziatore`, `Gomma`) o attraversando/entrando nel popover `#toolConfigPopover`, lo strumento attivo selezionato (es. `Gomma`) resta invariato finché l'utente non clicca lo strumento oppure non modifica uno dei suoi parametri.
   - Applicato lo stesso comportamento alle voci di Riga 1 (`Scrittura`, `Testo`, `Selezione`): passare in hover e attraversare `#secondaryToolbar` mostra e mantiene visibile solo l'anteprima del pannello senza cambiare `activeTool`, che si aggiorna solo su click esplicito della voce o dei pulsanti strumento/selezione (`Lazo`, `Rettangolo`).
-  - I controlli di spessore, opacità, levigatura e stile tratto in `#toolConfigPopover` agiscono ora sullo strumento mostrato nel popover (`resolveConfigPopoverTargetTool`) lasciando intatto lo strumento attivo corrente.
+  - Modificando un parametro dentro `#toolConfigPopover` (spessore, opacità, levigatura, stile tratto, dimensione o modalità gomma) tramite `resolveConfigPopoverTargetTool` e `resolveToolToActivateOnPopoverEdit`, la modifica viene applicata allo strumento del popover e quest'ultimo viene contestualmente selezionato come strumento attivo mantenendo aperto il popover.
 
 ## v0.3.7 — 2026-12-02
 - **Barra secondaria sempre nascosta in `autoHideDock` senza scrittura con le dita (`dock-autohide.js`, `dock-autohide.test.js`, `toolbar.js`, `settings-modal.html`)**:

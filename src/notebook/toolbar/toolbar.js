@@ -63,7 +63,8 @@ import {
 import {
   createHoverPreviewChannel,
   isHoverPreviewPointerEvent,
-  resolveConfigPopoverTargetTool
+  resolveConfigPopoverTargetTool,
+  resolveToolToActivateOnPopoverEdit
 } from './toolbar-hover-preview.js';
 import {
   initAppFullscreenSync,
@@ -1183,6 +1184,17 @@ function _getToolForConfigUpdate() {
   });
 }
 
+function _activateToolFromConfigPopover() {
+  const nextTool = resolveToolToActivateOnPopoverEdit({
+    openForTool: _toolConfigOpenFor,
+    activeTool: getActiveTool(),
+    stationeryTools: STATIONERY_TOOLS
+  });
+  if (nextTool) {
+    setTool(nextTool, { keepMenus: 'toolConfigPopover' });
+  }
+}
+
 export function updateStrokeStyle(style) {
   if (!STROKE_STYLES.includes(style)) return;
   const current = getToolbarSettings();
@@ -1192,6 +1204,7 @@ export function updateStrokeStyle(style) {
   updateToolbarSettings({
     tools: { ...current.tools, [toolName]: { ...tool, style } }
   });
+  _activateToolFromConfigPopover();
   applyStrokeStyleToUI(toolName);
 }
 
@@ -1376,6 +1389,7 @@ export function updateStrokeWidth(val) {
   updateToolbarSettings({
     tools: { ...current.tools, [toolName]: { ...tool, width } }
   });
+  _activateToolFromConfigPopover();
   const label = document.getElementById('strokeWidthValue');
   if (label) label.innerText = width;
 }
@@ -1390,6 +1404,7 @@ export function updateOpacity(val) {
   updateToolbarSettings({
     tools: { ...current.tools, [toolName]: { ...tool, opacity } }
   });
+  _activateToolFromConfigPopover();
   _colorPopover.refreshPreview();
   const pct = Math.round(opacity * 100);
   const opacityEl = document.getElementById('opacityValue');
@@ -1558,6 +1573,7 @@ export function updateSmoothing(val) {
   } else {
     updateToolbarSettings({ smoothing: intVal });
   }
+  _activateToolFromConfigPopover();
   const label = document.getElementById('smoothingValue');
   if (label) label.innerText = intVal;
 }
@@ -1579,9 +1595,17 @@ export function applyEraserLevelToUI() {
 export function selectEraserLevel(level) {
   const n = Math.max(1, Math.min(5, level));
   updateToolbarSettings({ eraserSize: n });
+  _activateToolFromConfigPopover();
   applyEraserLevelToUI();
   const labels = ['Piccola', 'Medio-piccola', 'Media', 'Medio-grande', 'Grande'];
   showToast(`Gomma: ${labels[n - 1] || 'Media'}`, '🧹');
+}
+
+export function updateEraserMode(mode) {
+  const next = mode === 'point' ? 'point' : 'stroke';
+  updateToolbarSettings({ eraserMode: next });
+  _activateToolFromConfigPopover();
+  applyEraserLevelToUI();
 }
 
 // ============================================================
