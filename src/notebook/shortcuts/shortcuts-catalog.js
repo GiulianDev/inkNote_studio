@@ -148,11 +148,11 @@ export function getAppGuideSections(platformInfo) {
       items: [
         {
           title: 'Riordina o nascondi i menu in alto',
-          description: 'Tieni premuto (~0,5s) su Scrittura, Testo, Selezione, Forme, Gomma o Foglio e trascina in orizzontale per spostarli, oppure verso il basso per nasconderli (li ritrovi nel menu Condividi).'
+          description: 'Tieni premuto (~0,5s) su Scrittura, Testo, Selezione, Forme o Foglio e trascina in orizzontale per spostarli, oppure verso il basso per nasconderli (li ritrovi nel menu Condividi).'
         },
         {
           title: 'Riordina gli strumenti di scrittura',
-          description: 'Tieni premuto su Penna, Matita, Stilografica o Evidenziatore nel dock e trascina orizzontalmente per scegliere l\'ordine che preferisci.'
+          description: 'Tieni premuto su Penna, Matita, Stilografica o Evidenziatore nella seconda barra e trascina orizzontalmente per scegliere l\'ordine che preferisci.'
         },
         {
           title: 'Sposta Annulla e Ripristina',

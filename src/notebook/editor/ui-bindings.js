@@ -14,10 +14,10 @@ import { on } from '../../shared/core/events.js';
 import { showToast } from '../../shared/ui-components/toast.js';
 import { signInWithGoogle } from '../../shared/auth/firebase.js';
 import {
-  setMainMenu, setTool, selectColor, updateStrokeWidth, updateSmoothing,
+  setMainMenu, setTool, selectColor, updateStrokeWidth, updateOpacity, updateSmoothing,
   toggleCompactMode, initCompactFullscreenSync,
   applySnapTogglesToUI, applyEraserLevelToUI,
-  closeToolbarMenu, closeAllEditorMenus, repositionColorPickerPopover
+  closeToolbarMenu, closeAllEditorMenus, repositionEditorPopovers
 } from '../toolbar/toolbar.js';
 import { updateToolbarSettings, getToolbarSettings } from '../toolbar/toolbar-settings.js';
 import { openSettingsModal } from '../../shared/settings/settings-modal.js';
@@ -103,26 +103,28 @@ async function _handleSendCurrentNotebook() {
 }
 
 export function bindEditorUI() {
-  // --- Mainbar: 5 menu contestuali (clic sul tab attivo → chiude/riapre dock) ---
+  // --- Mainbar: 5 voci (3 modalità in Riga 2 + 2 popover rapidi) ---
   document.querySelectorAll('.main-menu-btn').forEach(btn => {
-    btn.addEventListener('click', () => setMainMenu(btn.dataset.menu, { toggle: true }));
+    btn.addEventListener('click', () => setMainMenu(btn.dataset.menu));
   });
 
-  // --- Dock Writing: palette colori ---
+  // --- Riga 2 Writing: palette colori (inerte quando Gomma attiva) ---
   document.querySelectorAll('.color-swatch').forEach(swatch => {
-    swatch.addEventListener('click', () => selectColor(swatch.dataset.color, swatch));
+    swatch.addEventListener('click', () => {
+      if (state.activeTool === 'eraser') return;
+      selectColor(swatch.dataset.color, swatch);
+    });
   });
 
-  // --- Dock Writing: stroke width ---
+  // --- Popover Tool Config: spessore, opacità, levigatura ---
   document.getElementById('strokeWidthSlider')
     ?.addEventListener('input', (e) => updateStrokeWidth(e.target.value));
 
-  // --- Dock Writing: smoothing ---
+  document.getElementById('toolOpacitySlider')
+    ?.addEventListener('input', (e) => updateOpacity(e.target.value));
+
   document.getElementById('smoothingSlider')
     ?.addEventListener('input', (e) => updateSmoothing(e.target.value));
-
-  // --- Dock Writing: opacity (bottone) → apre popover già bindato in toolbar.js
-  // (gestito internamente da toolbar.js::_setupDockButtons)
 
   // --- Header: back, titolo, compact, impostazioni ---
   document.getElementById('backToLibraryBtn')
@@ -153,13 +155,16 @@ export function bindEditorUI() {
   document.getElementById('sendNotebookFromMenu')
     ?.addEventListener('click', _handleSendCurrentNotebook);
 
-  // --- Dock Gomma: eraser mode + pulisci pagina ---
+  // --- Popover Gomma: eraser mode + pulisci pagina ---
   document.getElementById('eraserModeSelect')
     ?.addEventListener('change', (e) => {
       updateToolbarSettings({ eraserMode: e.target.value });
     });
   document.getElementById('clearPageBtn')
-    ?.addEventListener('click', () => clearCurrentPage());
+    ?.addEventListener('click', () => {
+      closeAllEditorMenus();
+      clearCurrentPage();
+    });
 
   // --- Zoom bar (- / 100% / +) ---
   document.getElementById('zoomOutBtn')
@@ -240,7 +245,7 @@ export function bindEditorUI() {
   subscribeViewportChanges(() => {
     if (hasLassoSelection()) updateSelectionMenuPosition();
     if (state.selectedTextBoxId && !state.editingTextBoxId) updateTextSelectionMenuPosition();
-    repositionColorPickerPopover();
+    repositionEditorPopovers();
   });
 
   // --- Undo / Redo ---
@@ -282,9 +287,19 @@ function initUndoRedoDrag() {
       Boolean(sidebarEl && !sidebarEl.classList.contains('hidden'));
     const sidebarPosition = document.body.classList.contains('pages-sidebar-right') ? 'right' : 'left';
     const sidebarWidth = sidebarEl ? sidebarEl.getBoundingClientRect().width : 0;
-    const headerEl = document.getElementById('mainHeader');
-    const headerBottom = headerEl ? headerEl.getBoundingClientRect().bottom : 0;
+    const topBarEl = document.getElementById('editorTopBar') || document.getElementById('mainHeader');
+    const secToolbarEl = document.getElementById('secondaryToolbar');
+    const secToolbarVisible = Boolean(
+      secToolbarEl &&
+      !document.body.classList.contains('dock-auto-hidden') &&
+      !document.body.classList.contains('secondary-toolbar-collapsed') &&
+      secToolbarEl.getBoundingClientRect().height > 0
+    );
     const isCompactMode = document.body.classList.contains('compact-mode');
+    const headerBottom = Math.max(
+      topBarEl ? topBarEl.getBoundingClientRect().bottom : 0,
+      (!isCompactMode && secToolbarVisible) ? secToolbarEl.getBoundingClientRect().bottom : 0
+    );
 
     return computeSafeHudViewportRect({
       viewportRect: baseRect,
@@ -329,7 +344,11 @@ function initUndoRedoDrag() {
     const { viewportRect, minTop } = getSafeBounds();
     let targetPos = preferredPos;
     if (!hasCustomPos) {
-      const activeDock = document.querySelector('.ui-dock:not(.hidden)');
+      const activeDock =
+        !document.body.classList.contains('dock-auto-hidden') &&
+        !document.body.classList.contains('secondary-toolbar-collapsed')
+          ? document.getElementById('secondaryToolbar')
+          : null;
       const dockRect = activeDock ? activeDock.getBoundingClientRect() : null;
       const dockVisible = Boolean(
         activeDock &&

@@ -166,7 +166,8 @@ function _computeSpeedBoost(speed) {
 }
 
 function _startMomentum(vx, vy) {
-  if (_scrollAxisLocked) vx = 0;
+  const probe = clampViewport(viewport.x, viewport.y);
+  if (_scrollAxisLocked || (probe.bounds && probe.bounds.isLockedCentered)) vx = 0;
 
   const speed = Math.hypot(vx, vy);
   const speedBoost = _computeSpeedBoost(speed);
@@ -545,7 +546,9 @@ export function setupViewportGestures() {
 
       const dx = e.clientX - viewport.panStart.x;
       const dy = e.clientY - viewport.panStart.y;
-      const effectiveDx = _scrollAxisLocked ? 0 : dx;
+      const probe = clampViewport(viewport.x, viewport.y);
+      const lockX = _scrollAxisLocked || Boolean(probe.bounds && probe.bounds.isLockedCentered);
+      const effectiveDx = lockX ? 0 : dx;
       const effectiveDy = dy;
 
       const rawX = viewport.panStartTransform.x + effectiveDx;
@@ -723,7 +726,10 @@ export function setupViewportGestures() {
       );
       _scheduleWheelResolutionRefresh();
     } else {
-      viewport.x -= e.deltaX;
+      const c0 = clampViewport(viewport.x, viewport.y);
+      if (!(c0.bounds && c0.bounds.isLockedCentered)) {
+        viewport.x -= e.deltaX;
+      }
       viewport.y -= e.deltaY;
       const c = clampViewport(viewport.x, viewport.y);
       viewport.x = c.x;

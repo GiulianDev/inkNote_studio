@@ -173,6 +173,12 @@ export const state = {
    * @type {boolean}
    */
   fingerWriting: false,
+  /**
+   * Blocco scorrimento orizzontale (centra il foglio finché entra nello schermo,
+   * consente lo spostamento laterale quando lo zoom supera la larghezza viewport).
+   * @type {boolean}
+   */
+  horizontalScrollLock: true,
 
   // --- Disegno in corso (hot path) ---
   /** @type {boolean} */

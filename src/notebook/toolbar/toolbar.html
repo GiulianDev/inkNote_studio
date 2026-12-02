@@ -1,534 +1,535 @@
 <!-- features/toolbar/toolbar.html
-     Markup della feature toolbar v2 (mainbar + dock contestuali).
+     Markup della toolbar v3:
+       Riga 1 (#mainHeader): back/titolo | menu principale (5 voci) | azioni
+       Riga 2 (#secondaryToolbar): barra dinamica integrata (Scrittura+Gomma+Colori / Testo / Selezione)
+       Popover rapidi: #toolConfigPopover, #shapesPopover, #pagePopover, #colorPickerPopover, #toolbarMenuPanel
      Iniettato via `?raw` da toolbar.js tramite mountToolbar().
      Icone: Lucide (https://lucide.dev, MIT). Inline SVG, stroke currentColor. -->
 
-<header id="mainHeader"
-  class="bg-white dark:bg-[#18191C] border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 min-h-[48px] flex items-center justify-between gap-2 z-30 shrink-0 transition-all duration-200">
+<div id="editorTopBar" class="flex flex-col shrink-0 z-30 relative">
+  <header id="mainHeader"
+    class="bg-white dark:bg-[#18191C] border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 min-h-[48px] flex items-center justify-between gap-2 z-[32] relative shrink-0 transition-all duration-200">
 
-  <!-- LEFT: back + titolo -->
-  <div id="headerLeft" class="flex items-center gap-2 min-w-0 shrink-0 md:shrink">
-    <button id="backToLibraryBtn" type="button"
-      class="bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition shrink-0"
-      title="Torna alla Libreria">
-      <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>
-      </svg>
-      <span class="hidden xl:inline">Libreria</span>
-    </button>
-    <div class="h-4 w-px bg-slate-200 dark:bg-slate-800 shrink-0 hidden md:block"></div>
-    <div class="min-w-0 flex-1">
-      <input type="text" id="docTitle" value="Appunti Surface Pen" maxlength="160"
-        class="font-semibold text-[13px] leading-tight bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-indigo-500 rounded px-1.5 py-0.5 outline-none w-24 md:w-full max-w-[13.5rem] truncate" />
-      <div class="px-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5 min-w-0 whitespace-nowrap">
-        <span id="pageCounterText" class="tabular-nums shrink-0">Pagina 1 di 1</span>
-        <span aria-hidden="true" class="shrink-0">·</span>
-        <span id="statusBadge" class="text-indigo-600 dark:text-indigo-400 font-medium">Salvato</span>
+    <!-- LEFT: back + titolo -->
+    <div id="headerLeft" class="flex items-center gap-2 min-w-0 shrink-0 md:shrink">
+      <button id="backToLibraryBtn" type="button"
+        class="bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition shrink-0"
+        title="Torna alla Libreria">
+        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>
+        </svg>
+        <span class="hidden xl:inline">Libreria</span>
+      </button>
+      <div class="h-4 w-px bg-slate-200 dark:bg-slate-800 shrink-0 hidden md:block"></div>
+      <div class="min-w-0 flex-1">
+        <input type="text" id="docTitle" value="Appunti Surface Pen" maxlength="160"
+          class="font-semibold text-[13px] leading-tight bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-indigo-500 rounded px-1.5 py-0.5 outline-none w-24 md:w-full max-w-[13.5rem] truncate" />
+        <div class="px-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5 min-w-0 whitespace-nowrap">
+          <span id="pageCounterText" class="tabular-nums shrink-0">Pagina 1 di 1</span>
+          <span aria-hidden="true" class="shrink-0">·</span>
+          <span id="statusBadge" class="text-indigo-600 dark:text-indigo-400 font-medium">Salvato</span>
+        </div>
       </div>
     </div>
-  </div>
 
-  <!-- CENTER: 6 menu contestuali -->
-  <div id="mainMenuBar" class="flex-1 flex justify-center items-center min-w-0 gap-0.5 px-0.5 sm:px-2">
-    <button class="main-menu-btn" data-menu="writing" id="menuBtn-writing" title="Scrittura">
-      <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>
-      </svg>
-      <span class="main-menu-label">Scrittura</span>
-    </button>
-    <button class="main-menu-btn" data-menu="text" id="menuBtn-text" title="Testo (T)">
-      <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="4 7 4 4 20 4 20 7"/>
-        <line x1="9" x2="15" y1="20" y2="20"/>
-        <line x1="12" x2="12" y1="4" y2="20"/>
-      </svg>
-      <span class="main-menu-label">Testo</span>
-    </button>
-    <button class="main-menu-btn" data-menu="selection" id="menuBtn-selection" title="Selezione (L)">
-      <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M7 22a5 5 0 0 1-2-4"/>
-        <path d="M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8-4.5 8-10 8a12 12 0 0 1-5-1"/>
-        <path d="M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/>
-      </svg>
-      <span class="main-menu-label">Selezione</span>
-    </button>
-    <button class="main-menu-btn" data-menu="shapes" id="menuBtn-shapes" title="Forme">
-      <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"/>
-        <rect x="3" y="14" width="7" height="7" rx="1"/>
-        <circle cx="17.5" cy="17.5" r="3.5"/>
-      </svg>
-      <span class="main-menu-label">Forme</span>
-    </button>
-    <button class="main-menu-btn" data-menu="eraser" id="menuBtn-eraser" title="Gomma (E)">
-      <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/>
-        <path d="M22 21H7"/>
-        <path d="m5 11 9 9"/>
-      </svg>
-      <span class="main-menu-label">Gomma</span>
-    </button>
-    <button class="main-menu-btn" data-menu="page" id="menuBtn-page" title="Foglio">
-      <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
-        <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
-        <path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>
-      </svg>
-      <span class="main-menu-label">Foglio</span>
-    </button>
-  </div>
-
-    <!-- RIGHT: azioni -->
-  <div id="headerRight" class="relative z-10 flex items-center space-x-1 shrink-0">
-    <button id="toolbarMenuBtn" type="button"
-      class="dock-icon-btn inline-flex items-center justify-center rounded-lg bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95"
-      title="Esporta e condividi" aria-label="Esporta e condividi">
-      <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="18" cy="5" r="3"/>
-        <circle cx="6" cy="12" r="3"/>
-        <circle cx="18" cy="19" r="3"/>
-        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
-        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
-      </svg>
-    </button>
-    <button id="openSettingsBtnHeader"
-      class="dock-icon-btn inline-flex items-center justify-center rounded-lg bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95"
-      title="Impostazioni">
-      <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
-        <circle cx="12" cy="12" r="3"/>
-      </svg>
-    </button>
-    <button id="compactExitBtn"
-      class="dock-icon-btn hidden sm:inline-flex items-center justify-center rounded-lg bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95"
-      title="Schermo intero (F)">
-      <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path id="compactIconExpand" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25"/>
-        <path id="compactIconReduce" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9M20.25 20.25h-4.5m4.5 0v-4.5m0 4.5L15 15" style="display:none;"/>
-      </svg>
-    </button>
-
-    <div class="relative shrink-0" id="editorAuthContainer">
-      <button id="editorAuthBtn" type="button"
-        class="dock-icon-btn rounded-full inline-flex items-center justify-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition active:scale-95 overflow-hidden border border-slate-200 dark:border-slate-700"
-        title="Accedi" aria-label="Profilo o accedi">
-        <span id="editorAuthBtnContent" class="flex items-center justify-center w-full h-full">
-          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>
-          </svg>
-        </span>
-      </button>
-      <span id="editorAuthInboxBadge" class="hidden absolute -top-1 -right-1 min-w-[1.05rem] h-[1.05rem] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold leading-none items-center justify-center ring-2 ring-white dark:ring-slate-900 pointer-events-none" aria-hidden="true">0</span>
-    </div>
-  </div>
-</header>
-
-<!-- ============================================================
-     DOCK CONTESTUALI — usano componente globale <ink-tool-dock> / .ui-dock
-     Uno per menu. Nascosti di default, mostrati da toolbar.js.
-     ============================================================ -->
-
-<!-- DOCK SCRITTURA -->
-<ink-tool-dock id="dockWriting" class="ui-dock context-dock hidden" data-menu="writing">
-  <div class="ui-dock-row">
-    <!-- Tool writing (ordine default: Penna → Matita → Stilografica → Evidenziatore) -->
-    <div id="writingToolsGroup" class="ui-dock-group">
-      <button id="btnTool-marker" class="ui-dock-btn ui-dock-btn--tool dock-tool-btn tool-btn" data-tool="marker" title="Penna (M)">
-        <svg class="ui-icon-dock" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    <!-- CENTER: 5 voci principali (3 modalità con riga dinamica + 2 popover rapidi) -->
+    <div id="mainMenuBar" class="flex-1 flex justify-center items-center min-w-0 gap-0.5 px-0.5 sm:px-2">
+      <button class="main-menu-btn" data-menu="writing" id="menuBtn-writing" title="Scrittura · Clicca per mostrare o nascondere la barra" aria-expanded="true">
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>
         </svg>
+        <span class="main-menu-label">Scrittura</span>
       </button>
-      <button id="btnTool-pencil" class="ui-dock-btn ui-dock-btn--tool dock-tool-btn tool-btn" data-tool="pencil" title="Matita (X)">
-        <svg class="ui-icon-dock" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      <button class="main-menu-btn" data-menu="text" id="menuBtn-text" title="Testo (T) · Clicca sulla voce attiva per mostrare o nascondere la barra" aria-expanded="false">
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>
-          <path d="m15 5 4 4"/>
+          <polyline points="4 7 4 4 20 4 20 7"/>
+          <line x1="9" x2="15" y1="20" y2="20"/>
+          <line x1="12" x2="12" y1="4" y2="20"/>
         </svg>
+        <span class="main-menu-label">Testo</span>
       </button>
-      <button id="btnTool-pen" class="ui-dock-btn ui-dock-btn--tool dock-tool-btn tool-btn" data-tool="pen" title="Stilografica (P)">
-        <svg class="ui-icon-dock" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      <button class="main-menu-btn" data-menu="selection" id="menuBtn-selection" title="Selezione (L) · Clicca sulla voce attiva per mostrare o nascondere la barra" aria-expanded="false">
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="m12 19 7-7 3 3-7 7-3-3z"/>
-          <path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
-          <path d="m2 2 7.586 7.586"/>
-          <circle cx="11" cy="11" r="2"/>
-        </svg>
-      </button>
-      <button id="btnTool-highlighter" class="ui-dock-btn ui-dock-btn--tool dock-tool-btn tool-btn" data-tool="highlighter" title="Evidenziatore (H)">
-        <svg class="ui-icon-dock" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="m9 11-6 6v3h9l3-3"/>
-          <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>
-        </svg>
-      </button>
-    </div>
-
-    <div class="ui-dock-divider"></div>
-
-    <!-- Palette colori -->
-    <div id="colorPalette" class="ui-dock-group">
-      <button class="color-swatch ui-dock-swatch rounded-full bg-slate-900 dark:bg-slate-100 border-2 border-white dark:border-slate-800 ring-2 ring-indigo-600 ring-offset-1 ring-offset-white dark:ring-offset-slate-900" data-color="#000000" title="Nero"></button>
-      <button class="color-swatch ui-dock-swatch rounded-full bg-blue-600 border-2 border-white dark:border-slate-800" data-color="#2563eb" title="Blu"></button>
-      <button class="color-swatch ui-dock-swatch rounded-full bg-emerald-600 border-2 border-white dark:border-slate-800" data-color="#059669" title="Verde"></button>
-      <button class="color-swatch ui-dock-swatch rounded-full bg-rose-600 border-2 border-white dark:border-slate-800" data-color="#e11d48" title="Rosso"></button>
-      <button class="color-swatch ui-dock-swatch rounded-full bg-amber-500 border-2 border-white dark:border-slate-800" data-color="#d97706" title="Arancio"></button>
-      <div id="recentColorsContainer" class="hidden items-center space-x-1"></div>
-      <button type="button" id="customColorPicker"
-        class="ui-dock-color-trigger"
-        title="Colore personalizzato"
-        aria-label="Colore personalizzato"
-        aria-haspopup="true"
-        aria-expanded="false">
-        <span class="ui-dock-color-trigger__inner" id="customColorPickerInner"></span>
-      </button>
-    </div>
-  </div>
-
-  <div class="ui-dock-row">
-    <!-- Spessore -->
-    <div class="ui-dock-group" title="Spessore tratto">
-      <span class="ui-dock-label">Spessore</span>
-      <input type="range" id="strokeWidthSlider" min="1" max="25" value="3"
-        class="ui-dock-range">
-      <span id="strokeWidthValue"
-        class="ui-dock-value w-4 text-center">3</span>
-    </div>
-
-    <div class="ui-dock-divider"></div>
-
-    <!-- Opacità (apre il popover colore) -->
-    <div class="ui-dock-group" title="Opacità">
-      <span class="ui-dock-label">Opacità</span>
-      <button id="opacityBtn" type="button" class="ui-dock-btn ui-dock-btn--chip">
-        <span id="opacityValue">100%</span>
-      </button>
-    </div>
-
-    <div class="ui-dock-divider"></div>
-
-    <!-- Smoothing -->
-    <div class="ui-dock-group" title="Levigatura del tratto">
-      <span class="ui-dock-label">Levigatura</span>
-      <input type="range" id="smoothingSlider" min="0" max="100" value="50"
-        class="ui-dock-range ui-dock-range--wide" aria-label="Levigatura del tratto">
-      <span id="smoothingValue"
-        class="ui-dock-value min-w-[1.5rem] text-center">50</span>
-    </div>
-  </div>
-
-  <!-- Riga stile tratto (nascosta per highlighter, visibile per pen/pencil/marker) -->
-  <div class="ui-dock-row" id="strokeStyleRow">
-    <div class="ui-dock-group" title="Tipo di tratto">
-      <span class="ui-dock-label">Stile</span>
-      <button class="ui-dock-btn ui-dock-btn--style stroke-style-btn" data-style="solid" title="Solido">
-        <svg viewBox="0 0 32 12" fill="none" aria-hidden="true">
-          <line x1="2" y1="6" x2="30" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-      </button>
-      <button class="ui-dock-btn ui-dock-btn--style stroke-style-btn" data-style="dashed" title="Tratteggiato">
-        <svg viewBox="0 0 32 12" fill="none" aria-hidden="true">
-          <line x1="2" y1="6" x2="30" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 4"/>
-        </svg>
-      </button>
-      <button class="ui-dock-btn ui-dock-btn--style stroke-style-btn" data-style="dashed-large" title="Tratteggio largo">
-        <svg viewBox="0 0 32 12" fill="none" aria-hidden="true">
-          <line x1="2" y1="6" x2="30" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="9 5"/>
-        </svg>
-      </button>
-      <button class="ui-dock-btn ui-dock-btn--style stroke-style-btn" data-style="dotted" title="Punteggiato">
-        <svg viewBox="0 0 32 12" fill="none" aria-hidden="true">
-          <line x1="2" y1="6" x2="30" y2="6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="0.1 5"/>
-        </svg>
-      </button>
-      <button class="ui-dock-btn ui-dock-btn--style stroke-style-btn" data-style="dash-dot" title="Tratto-punto">
-        <svg viewBox="0 0 32 12" fill="none" aria-hidden="true">
-          <line x1="2" y1="6" x2="30" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 3 0.1 3"/>
-        </svg>
-      </button>
-    </div>
-  </div>
-</ink-tool-dock>
-
-<!-- DOCK TESTO -->
-<ink-tool-dock id="dockText" class="ui-dock context-dock hidden" data-menu="text">
-  <div class="ui-dock-row">
-    <!-- Font -->
-    <div class="ui-dock-group" title="Carattere">
-      <span class="ui-dock-label">Font</span>
-      <select id="textFontSelect" class="ui-dock-select">
-        <option value="sans">Sans-serif</option>
-        <option value="serif">Serif</option>
-        <option value="mono">Monospace</option>
-        <option value="hand">Calligrafico</option>
-      </select>
-    </div>
-
-    <div class="ui-dock-divider"></div>
-
-    <!-- Grandezza -->
-    <div class="ui-dock-group" title="Dimensione testo">
-      <span class="ui-dock-label">Dim.</span>
-      <button type="button" id="textSizeDecBtn" class="ui-dock-btn text-dock-btn" title="Riduci dimensione">A-</button>
-      <select id="textSizeSelect" class="ui-dock-select ui-dock-select--compact">
-        <option value="12">12</option>
-        <option value="14">14</option>
-        <option value="16">16</option>
-        <option value="18" selected>18</option>
-        <option value="20">20</option>
-        <option value="24">24</option>
-        <option value="28">28</option>
-        <option value="32">32</option>
-        <option value="36">36</option>
-        <option value="48">48</option>
-        <option value="60">60</option>
-      </select>
-      <button type="button" id="textSizeIncBtn" class="ui-dock-btn text-dock-btn" title="Aumenta dimensione">A+</button>
-    </div>
-
-    <div class="ui-dock-divider"></div>
-
-    <div class="ui-dock-subgroup">
-      <!-- Stile: Grassetto / Corsivo -->
-      <div class="ui-dock-group">
-        <button type="button" id="textBoldBtn" class="ui-dock-btn text-dock-btn font-bold" title="Grassetto">B</button>
-        <button type="button" id="textItalicBtn" class="ui-dock-btn text-dock-btn italic font-serif" title="Corsivo">I</button>
-      </div>
-
-      <div class="ui-dock-divider"></div>
-
-      <!-- Allineamento -->
-      <div class="ui-dock-group" title="Allineamento">
-        <button type="button" class="ui-dock-btn text-dock-btn text-align-btn" data-align="left" title="Allinea a sinistra">
-          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="21" x2="3" y1="6" y2="6"/><line x1="15" x2="3" y1="12" y2="12"/><line x1="17" x2="3" y1="18" y2="18"/></svg>
-        </button>
-        <button type="button" class="ui-dock-btn text-dock-btn text-align-btn" data-align="center" title="Centra">
-          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="21" x2="3" y1="6" y2="6"/><line x1="17" x2="7" y1="12" y2="12"/><line x1="19" x2="5" y1="18" y2="18"/></svg>
-        </button>
-        <button type="button" class="ui-dock-btn text-dock-btn text-align-btn" data-align="right" title="Allinea a destra">
-          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="21" x2="3" y1="6" y2="6"/><line x1="21" x2="9" y1="12" y2="12"/><line x1="21" x2="7" y1="18" y2="18"/></svg>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <div class="ui-dock-row">
-    <!-- Colore testo -->
-    <div id="textColorPalette" class="ui-dock-group">
-      <span class="ui-dock-label">Colore</span>
-      <button type="button" class="text-color-swatch ui-dock-swatch rounded-full bg-slate-900 dark:bg-slate-100 border-2 border-white dark:border-slate-800 ring-2 ring-indigo-600 ring-offset-1 ring-offset-white dark:ring-offset-slate-900" data-color="#000000" title="Nero"></button>
-      <button type="button" class="text-color-swatch ui-dock-swatch rounded-full bg-blue-600 border-2 border-white dark:border-slate-800" data-color="#2563eb" title="Blu"></button>
-      <button type="button" class="text-color-swatch ui-dock-swatch rounded-full bg-emerald-600 border-2 border-white dark:border-slate-800" data-color="#059669" title="Verde"></button>
-      <button type="button" class="text-color-swatch ui-dock-swatch rounded-full bg-rose-600 border-2 border-white dark:border-slate-800" data-color="#e11d48" title="Rosso"></button>
-      <button type="button" class="text-color-swatch ui-dock-swatch rounded-full bg-amber-500 border-2 border-white dark:border-slate-800" data-color="#d97706" title="Arancio"></button>
-      <input type="color" id="textCustomColorPicker"
-        class="ui-dock-color-picker"
-        title="Colore testo personalizzato" value="#000000">
-    </div>
-
-    <div class="ui-dock-divider"></div>
-
-    <!-- Azioni casella selezionata -->
-    <div class="ui-dock-group">
-      <button type="button" id="textEditBtn" class="ui-dock-btn text-dock-btn" disabled title="Modifica casella selezionata">
-        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
-        <span>Modifica</span>
-      </button>
-      <button type="button" id="textDeleteBtn" class="ui-dock-btn ui-dock-btn--danger text-dock-btn" disabled title="Elimina casella selezionata">
-        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
-        <span>Elimina</span>
-      </button>
-    </div>
-  </div>
-</ink-tool-dock>
-
-<!-- DOCK SELEZIONE -->
-<ink-tool-dock id="dockSelection" class="ui-dock context-dock hidden" data-menu="selection">
-  <div class="ui-dock-row">
-    <div class="ui-dock-group" title="Modalità di selezione">
-      <button type="button" class="ui-dock-btn text-dock-btn lasso-mode-btn" data-lasso-mode="freehand" title="Lazo a mano libera">
-        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M7 22a5 5 0 0 1-2-4"/>
           <path d="M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8-4.5 8-10 8a12 12 0 0 1-5-1"/>
           <path d="M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/>
         </svg>
-        <span>Lazo</span>
+        <span class="main-menu-label">Selezione</span>
       </button>
-      <button type="button" class="ui-dock-btn text-dock-btn lasso-mode-btn" data-lasso-mode="rect" title="Selezione rettangolare">
-        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="4 3"/>
+      <button class="main-menu-btn" data-menu="shapes" id="menuBtn-shapes" title="Forme" aria-haspopup="dialog" aria-expanded="false">
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"/>
+          <rect x="3" y="14" width="7" height="7" rx="1"/>
+          <circle cx="17.5" cy="17.5" r="3.5"/>
         </svg>
-        <span>Rettangolo</span>
+        <span class="main-menu-label">Forme</span>
+      </button>
+      <button class="main-menu-btn" data-menu="page" id="menuBtn-page" title="Foglio" aria-haspopup="dialog" aria-expanded="false">
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+          <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+          <path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>
+        </svg>
+        <span class="main-menu-label">Foglio</span>
       </button>
     </div>
 
-    <div class="ui-dock-divider"></div>
-
-    <div class="ui-dock-group" title="Elementi inclusi nella selezione">
-      <label class="ui-dock-toggle" title="Includi tratti e forme nella selezione">
-        <input type="checkbox" id="lassoFilterInk" checked class="ui-dock-checkbox">
-        <span>Inchiostro</span>
-      </label>
-      <label class="ui-dock-toggle" title="Includi caselle di testo nella selezione">
-        <input type="checkbox" id="lassoFilterText" checked class="ui-dock-checkbox">
-        <span>Testo</span>
-      </label>
-    </div>
-  </div>
-
-  <div class="ui-dock-row">
-    <div class="ui-dock-group">
-      <button type="button" id="lassoCopyBtn" class="ui-dock-btn text-dock-btn" disabled title="Copia selezione (Ctrl+C)">
-        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
-          <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+    <!-- RIGHT: azioni -->
+    <div id="headerRight" class="relative z-10 flex items-center space-x-1 shrink-0">
+      <button id="toolbarMenuBtn" type="button"
+        class="dock-icon-btn inline-flex items-center justify-center rounded-lg bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95"
+        title="Esporta e condividi" aria-label="Esporta e condividi">
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="18" cy="5" r="3"/>
+          <circle cx="6" cy="12" r="3"/>
+          <circle cx="18" cy="19" r="3"/>
+          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+          <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
         </svg>
-        <span>Copia</span>
       </button>
-      <button type="button" id="lassoCutBtn" class="ui-dock-btn text-dock-btn" disabled title="Taglia selezione (Ctrl+X)">
-        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="6" cy="6" r="3"/>
-          <path d="M8.12 8.12 12 12"/>
-          <path d="M20 4 8.12 15.88"/>
-          <circle cx="6" cy="18" r="3"/>
-          <path d="M14.8 14.8 20 20"/>
+      <button id="openSettingsBtnHeader"
+        class="dock-icon-btn inline-flex items-center justify-center rounded-lg bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95"
+        title="Impostazioni">
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+          <circle cx="12" cy="12" r="3"/>
         </svg>
-        <span>Taglia</span>
       </button>
-      <button type="button" id="lassoPasteBtn" class="ui-dock-btn text-dock-btn" disabled title="Incolla nella pagina corrente (Ctrl+V)">
-        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
-          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+      <button id="compactExitBtn"
+        class="dock-icon-btn hidden sm:inline-flex items-center justify-center rounded-lg bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95"
+        title="Schermo intero (F)">
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path id="compactIconExpand" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25"/>
+          <path id="compactIconReduce" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9M20.25 20.25h-4.5m4.5 0v-4.5m0 4.5L15 15" style="display:none;"/>
         </svg>
-        <span>Incolla</span>
       </button>
-      <button type="button" id="lassoDuplicateBtn" class="ui-dock-btn text-dock-btn" disabled title="Duplica selezione (Ctrl+D)">
-        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
-          <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
-          <path d="M15 12v6"/><path d="M12 15h6"/>
-        </svg>
-        <span>Duplica</span>
-      </button>
-      <button type="button" id="lassoDeleteBtn" class="ui-dock-btn ui-dock-btn--danger text-dock-btn" disabled title="Elimina selezione (Canc)">
-        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
-          <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-          <line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>
-        </svg>
-        <span>Elimina</span>
-      </button>
-    </div>
-  </div>
-</ink-tool-dock>
 
-<!-- DOCK FORME -->
-<ink-tool-dock id="dockShapes" class="ui-dock context-dock hidden" data-menu="shapes">
-  <div class="ui-dock-row">
-    <label class="ui-dock-toggle" title="Tieni premuto per linea con snap orizzontale/verticale · Raddrizza al rilascio solo se molto dritta">
-      <input type="checkbox" id="snapLinesToggle" checked class="ui-dock-checkbox">
-      <span>Linee</span>
-    </label>
-    <div class="ui-dock-divider"></div>
-    <label class="ui-dock-toggle" title="Riconosce cerchi ed ellissi tenendo premuto">
-      <input type="checkbox" id="snapCirclesToggle" checked class="ui-dock-checkbox">
-      <span>Cerchi</span>
-    </label>
-    <div class="ui-dock-divider"></div>
-    <label class="ui-dock-toggle" title="Riconosce i rettangoli tenendo premuto">
-      <input type="checkbox" id="snapRectanglesToggle" checked class="ui-dock-checkbox">
-      <span>Rettangoli</span>
-    </label>
-    <div class="ui-dock-divider"></div>
-    <label class="ui-dock-toggle" title="Riconosce i triangoli tenendo premuto">
-      <input type="checkbox" id="snapTrianglesToggle" checked class="ui-dock-checkbox">
-      <span>Triangoli</span>
-    </label>
-    <div class="ui-dock-divider"></div>
-    <label class="ui-dock-toggle" title="Riconosce le frecce al rilascio (1 tratto o punta a V su linea)">
-      <input type="checkbox" id="snapArrowsToggle" checked class="ui-dock-checkbox">
-      <span>Frecce</span>
-    </label>
-    <div class="ui-dock-divider"></div>
-    <label class="ui-dock-toggle" title="Riconosce simboli matematici al rilascio: ( ), [ ], { }, ∑, ⇒">
-      <input type="checkbox" id="snapMathSymbolsToggle" checked class="ui-dock-checkbox">
-      <span>Simboli mat.</span>
-    </label>
-    <div class="ui-dock-divider"></div>
-    <label class="ui-dock-toggle" title="Riconosce le lettere greche al rilascio (α, β, γ, θ, λ, μ, π, σ, φ, ψ, ω, Δ, Σ, Ω…)">
-      <input type="checkbox" id="snapGreekLettersToggle" checked class="ui-dock-checkbox">
-      <span>Lettere greche</span>
-    </label>
-  </div>
-
-  <div class="ui-dock-row">
-    <div class="ui-dock-group" id="lineAngleOriginGroup" role="group" aria-label="Origine zero angolo linee"
-         title="Imposta dove si trova lo 0° (senso orario) quando crei una linea dritta">
-      <span class="ui-dock-label">Zero angolo</span>
-      <button type="button" id="lineAngleOriginXBtn"
-        class="ui-dock-btn text-dock-btn line-angle-origin-btn active"
-        data-angle-origin="x"
-        aria-pressed="true"
-        title="Trigonometrico: 0° lungo l'asse X (→ destra), in senso orario">
-        <span>Asse X (0° →)</span>
-      </button>
-      <button type="button" id="lineAngleOriginYBtn"
-        class="ui-dock-btn text-dock-btn line-angle-origin-btn"
-        data-angle-origin="y"
-        aria-pressed="false"
-        title="Topografico: 0° lungo l'asse Y (↑ Nord), in senso orario">
-        <span>Asse Y (0° ↑)</span>
-      </button>
-    </div>
-  </div>
-</ink-tool-dock>
-
-<!-- DOCK GOMMA -->
-<ink-tool-dock id="dockEraser" class="ui-dock context-dock hidden" data-menu="eraser">
-  <div class="ui-dock-row">
-    <div class="ui-dock-group">
-      <span class="ui-dock-label">Dimensione</span>
-      <button class="ui-dock-btn ui-dock-btn--eraser eraser-level-btn" data-eraser-level="1" title="Piccola">
-        <span style="width:6px;height:6px;"></span>
-      </button>
-      <button class="ui-dock-btn ui-dock-btn--eraser eraser-level-btn" data-eraser-level="2" title="Medio-piccola">
-        <span style="width:11px;height:11px;"></span>
-      </button>
-      <button class="ui-dock-btn ui-dock-btn--eraser eraser-level-btn" data-eraser-level="3" title="Media">
-        <span style="width:16px;height:16px;"></span>
-      </button>
-      <button class="ui-dock-btn ui-dock-btn--eraser eraser-level-btn" data-eraser-level="4" title="Medio-grande">
-        <span style="width:21px;height:21px;"></span>
-      </button>
-      <button class="ui-dock-btn ui-dock-btn--eraser eraser-level-btn" data-eraser-level="5" title="Grande">
-        <span style="width:26px;height:26px;"></span>
-      </button>
-    </div>
-
-    <div class="ui-dock-divider"></div>
-
-    <div class="ui-dock-subgroup">
-      <div class="ui-dock-group">
-        <span class="ui-dock-label">Modalità</span>
-        <select id="eraserModeSelect" class="ui-dock-select">
-          <option value="stroke">Tratto intero</option>
-          <option value="point">Raggio puntuale</option>
-        </select>
+      <div class="relative shrink-0" id="editorAuthContainer">
+        <button id="editorAuthBtn" type="button"
+          class="dock-icon-btn rounded-full inline-flex items-center justify-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition active:scale-95 overflow-hidden border border-slate-200 dark:border-slate-700"
+          title="Accedi" aria-label="Profilo o accedi">
+          <span id="editorAuthBtnContent" class="flex items-center justify-center w-full h-full">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>
+            </svg>
+          </span>
+        </button>
+        <span id="editorAuthInboxBadge" class="hidden absolute -top-1 -right-1 min-w-[1.05rem] h-[1.05rem] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold leading-none items-center justify-center ring-2 ring-white dark:ring-slate-900 pointer-events-none" aria-hidden="true">0</span>
       </div>
+    </div>
+  </header>
 
-      <div class="ui-dock-divider"></div>
+  <!-- ============================================================
+       RIGA 2 DINAMICA (#secondaryToolbar)
+       Contiene i pannelli inline per Scrittura (+ Gomma + Colori),
+       Testo e Selezione.
+       ============================================================ -->
+  <div id="secondaryToolbarClip" class="secondary-toolbar-clip">
+    <nav id="secondaryToolbar"
+         class="secondary-toolbar bg-white dark:bg-[#18191C] border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 shrink-0"
+         role="toolbar"
+         aria-label="Strumenti attivi">
 
-      <button id="clearPageBtn" type="button" class="ui-dock-btn ui-dock-btn--danger text-dock-btn" title="Pulisci tutta la pagina corrente">
+    <!-- MODALITÀ SCRITTURA: strumenti + gomma | colori -->
+    <div id="secondaryPanel-writing" class="secondary-toolbar-panel" data-menu="writing">
+      <div class="secondary-toolbar-scroll">
+        <div class="ui-dock-group">
+          <div id="writingToolsGroup" class="ui-dock-group">
+            <button id="btnTool-marker" type="button"
+              class="ui-dock-btn ui-dock-btn--tool dock-tool-btn tool-btn tool-btn--stationery"
+              data-tool="marker"
+              title="Penna (M) · Clicca di nuovo per configurare"
+              aria-label="Penna"
+              aria-haspopup="dialog"
+              aria-expanded="false">
+              <svg class="ui-icon-dock" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>
+              </svg>
+              <span class="tool-color-dot" aria-hidden="true"></span>
+              <svg class="tool-btn-chevron" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m3 4.5 3 3 3-3"/>
+              </svg>
+            </button>
+
+            <button id="btnTool-pencil" type="button"
+              class="ui-dock-btn ui-dock-btn--tool dock-tool-btn tool-btn tool-btn--stationery"
+              data-tool="pencil"
+              title="Matita (X) · Clicca di nuovo per configurare"
+              aria-label="Matita"
+              aria-haspopup="dialog"
+              aria-expanded="false">
+              <svg class="ui-icon-dock" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>
+                <path d="m15 5 4 4"/>
+              </svg>
+              <span class="tool-color-dot" aria-hidden="true"></span>
+              <svg class="tool-btn-chevron" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m3 4.5 3 3 3-3"/>
+              </svg>
+            </button>
+
+            <button id="btnTool-pen" type="button"
+              class="ui-dock-btn ui-dock-btn--tool dock-tool-btn tool-btn tool-btn--stationery"
+              data-tool="pen"
+              title="Stilografica (P) · Clicca di nuovo per configurare"
+              aria-label="Stilografica"
+              aria-haspopup="dialog"
+              aria-expanded="false">
+              <svg class="ui-icon-dock" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12 19 7-7 3 3-7 7-3-3z"/>
+                <path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+                <path d="m2 2 7.586 7.586"/>
+                <circle cx="11" cy="11" r="2"/>
+              </svg>
+              <span class="tool-color-dot" aria-hidden="true"></span>
+              <svg class="tool-btn-chevron" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m3 4.5 3 3 3-3"/>
+              </svg>
+            </button>
+
+            <button id="btnTool-highlighter" type="button"
+              class="ui-dock-btn ui-dock-btn--tool dock-tool-btn tool-btn tool-btn--stationery"
+              data-tool="highlighter"
+              title="Evidenziatore (H) · Clicca di nuovo per configurare"
+              aria-label="Evidenziatore"
+              aria-haspopup="dialog"
+              aria-expanded="false">
+              <svg class="ui-icon-dock" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m9 11-6 6v3h9l3-3"/>
+                <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>
+              </svg>
+              <span class="tool-color-dot" aria-hidden="true"></span>
+              <svg class="tool-btn-chevron" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m3 4.5 3 3 3-3"/>
+              </svg>
+            </button>
+          </div>
+
+          <button id="btnTool-eraser" type="button"
+            class="ui-dock-btn ui-dock-btn--tool dock-tool-btn tool-btn tool-btn--stationery"
+            data-tool="eraser"
+            title="Gomma (E) · Clicca di nuovo per configurare"
+            aria-label="Gomma"
+            aria-haspopup="dialog"
+            aria-expanded="false">
+            <svg class="ui-icon-dock" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/>
+              <path d="M22 21H7"/>
+              <path d="m5 11 9 9"/>
+            </svg>
+            <svg class="tool-btn-chevron" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m3 4.5 3 3 3-3"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="ui-dock-divider"></div>
+
+        <!-- Palette colori rapida (1-tap; attenuata quando Gomma è attiva) -->
+        <div id="colorPalette" class="ui-dock-group">
+          <button type="button" class="color-swatch ui-dock-swatch rounded-full bg-slate-900 dark:bg-slate-100 border-2 border-white dark:border-slate-800 ring-2 ring-indigo-600 ring-offset-1 ring-offset-white dark:ring-offset-slate-900" data-color="#000000" title="Nero" aria-label="Colore Nero"></button>
+          <button type="button" class="color-swatch ui-dock-swatch rounded-full bg-blue-600 border-2 border-white dark:border-slate-800" data-color="#2563eb" title="Blu" aria-label="Colore Blu"></button>
+          <button type="button" class="color-swatch ui-dock-swatch rounded-full bg-emerald-600 border-2 border-white dark:border-slate-800" data-color="#059669" title="Verde" aria-label="Colore Verde"></button>
+          <button type="button" class="color-swatch ui-dock-swatch rounded-full bg-rose-600 border-2 border-white dark:border-slate-800" data-color="#e11d48" title="Rosso" aria-label="Colore Rosso"></button>
+          <button type="button" class="color-swatch ui-dock-swatch rounded-full bg-amber-500 border-2 border-white dark:border-slate-800" data-color="#d97706" title="Arancio" aria-label="Colore Arancio"></button>
+          <div id="recentColorsContainer" class="hidden items-center space-x-1"></div>
+          <button type="button" id="customColorPicker"
+            class="ui-dock-color-trigger"
+            title="Colore personalizzato"
+            aria-label="Colore personalizzato"
+            aria-haspopup="true"
+            aria-expanded="false">
+            <span class="ui-dock-color-trigger__inner" id="customColorPickerInner"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODALITÀ TESTO -->
+    <div id="secondaryPanel-text" class="secondary-toolbar-panel hidden" data-menu="text">
+      <div class="secondary-toolbar-scroll">
+        <div class="ui-dock-group" title="Carattere">
+          <span class="ui-dock-label">Font</span>
+          <select id="textFontSelect" class="ui-dock-select" aria-label="Carattere testo">
+            <option value="sans">Sans-serif</option>
+            <option value="serif">Serif</option>
+            <option value="mono">Monospace</option>
+            <option value="hand">Calligrafico</option>
+          </select>
+        </div>
+
+        <div class="ui-dock-divider"></div>
+
+        <div class="ui-dock-group" title="Dimensione testo">
+          <span class="ui-dock-label">Dim.</span>
+          <button type="button" id="textSizeDecBtn" class="ui-dock-btn text-dock-btn" title="Riduci dimensione">A-</button>
+          <select id="textSizeSelect" class="ui-dock-select ui-dock-select--compact" aria-label="Dimensione font">
+            <option value="12">12</option>
+            <option value="14">14</option>
+            <option value="16">16</option>
+            <option value="18" selected>18</option>
+            <option value="20">20</option>
+            <option value="24">24</option>
+            <option value="28">28</option>
+            <option value="32">32</option>
+            <option value="36">36</option>
+            <option value="48">48</option>
+            <option value="60">60</option>
+          </select>
+          <button type="button" id="textSizeIncBtn" class="ui-dock-btn text-dock-btn" title="Aumenta dimensione">A+</button>
+        </div>
+
+        <div class="ui-dock-divider"></div>
+
+        <div class="ui-dock-group">
+          <button type="button" id="textBoldBtn" class="ui-dock-btn text-dock-btn font-bold" title="Grassetto">B</button>
+          <button type="button" id="textItalicBtn" class="ui-dock-btn text-dock-btn italic font-serif" title="Corsivo">I</button>
+        </div>
+
+        <div class="ui-dock-divider"></div>
+
+        <div class="ui-dock-group" title="Allineamento">
+          <button type="button" class="ui-dock-btn text-dock-btn text-align-btn" data-align="left" title="Allinea a sinistra" aria-label="Allinea a sinistra">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="21" x2="3" y1="6" y2="6"/><line x1="15" x2="3" y1="12" y2="12"/><line x1="17" x2="3" y1="18" y2="18"/></svg>
+          </button>
+          <button type="button" class="ui-dock-btn text-dock-btn text-align-btn" data-align="center" title="Centra" aria-label="Centra testo">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="21" x2="3" y1="6" y2="6"/><line x1="17" x2="7" y1="12" y2="12"/><line x1="19" x2="5" y1="18" y2="18"/></svg>
+          </button>
+          <button type="button" class="ui-dock-btn text-dock-btn text-align-btn" data-align="right" title="Allinea a destra" aria-label="Allinea a destra">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="21" x2="3" y1="6" y2="6"/><line x1="21" x2="9" y1="12" y2="12"/><line x1="21" x2="7" y1="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div class="ui-dock-divider"></div>
+
+        <div id="textColorPalette" class="ui-dock-group">
+          <button type="button" class="text-color-swatch ui-dock-swatch rounded-full bg-slate-900 dark:bg-slate-100 border-2 border-white dark:border-slate-800 ring-2 ring-indigo-600 ring-offset-1 ring-offset-white dark:ring-offset-slate-900" data-color="#000000" title="Nero" aria-label="Testo Nero"></button>
+          <button type="button" class="text-color-swatch ui-dock-swatch rounded-full bg-blue-600 border-2 border-white dark:border-slate-800" data-color="#2563eb" title="Blu" aria-label="Testo Blu"></button>
+          <button type="button" class="text-color-swatch ui-dock-swatch rounded-full bg-emerald-600 border-2 border-white dark:border-slate-800" data-color="#059669" title="Verde" aria-label="Testo Verde"></button>
+          <button type="button" class="text-color-swatch ui-dock-swatch rounded-full bg-rose-600 border-2 border-white dark:border-slate-800" data-color="#e11d48" title="Rosso" aria-label="Testo Rosso"></button>
+          <button type="button" class="text-color-swatch ui-dock-swatch rounded-full bg-amber-500 border-2 border-white dark:border-slate-800" data-color="#d97706" title="Arancio" aria-label="Testo Arancio"></button>
+          <input type="color" id="textCustomColorPicker"
+            class="ui-dock-color-picker"
+            title="Colore testo personalizzato" aria-label="Colore testo personalizzato" value="#000000">
+        </div>
+
+        <div class="ui-dock-divider"></div>
+
+        <div class="ui-dock-group">
+          <button type="button" id="textEditBtn" class="ui-dock-btn text-dock-btn" disabled title="Modifica casella selezionata">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+            <span>Modifica</span>
+          </button>
+          <button type="button" id="textDeleteBtn" class="ui-dock-btn ui-dock-btn--danger text-dock-btn" disabled title="Elimina casella selezionata">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+            <span>Elimina</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODALITÀ SELEZIONE -->
+    <div id="secondaryPanel-selection" class="secondary-toolbar-panel hidden" data-menu="selection">
+      <div class="secondary-toolbar-scroll">
+        <div class="ui-dock-group" title="Modalità di selezione">
+          <button type="button" class="ui-dock-btn text-dock-btn lasso-mode-btn" data-lasso-mode="freehand" title="Lazo a mano libera">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 22a5 5 0 0 1-2-4"/>
+              <path d="M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8-4.5 8-10 8a12 12 0 0 1-5-1"/>
+              <path d="M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/>
+            </svg>
+            <span>Lazo</span>
+          </button>
+          <button type="button" class="ui-dock-btn text-dock-btn lasso-mode-btn" data-lasso-mode="rect" title="Selezione rettangolare">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="4 3"/>
+            </svg>
+            <span>Rettangolo</span>
+          </button>
+        </div>
+
+        <div class="ui-dock-divider"></div>
+
+        <div class="ui-dock-group" title="Elementi inclusi nella selezione">
+          <label class="ui-dock-toggle" title="Includi tratti e forme nella selezione">
+            <input type="checkbox" id="lassoFilterInk" checked class="ui-dock-checkbox">
+            <span>Inchiostro</span>
+          </label>
+          <label class="ui-dock-toggle" title="Includi caselle di testo nella selezione">
+            <input type="checkbox" id="lassoFilterText" checked class="ui-dock-checkbox">
+            <span>Testo</span>
+          </label>
+        </div>
+
+        <div class="ui-dock-divider"></div>
+
+        <div class="ui-dock-group">
+          <button type="button" id="lassoCopyBtn" class="ui-dock-btn text-dock-btn" disabled title="Copia selezione (Ctrl+C)">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+              <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+            </svg>
+            <span>Copia</span>
+          </button>
+          <button type="button" id="lassoCutBtn" class="ui-dock-btn text-dock-btn" disabled title="Taglia selezione (Ctrl+X)">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="6" cy="6" r="3"/>
+              <path d="M8.12 8.12 12 12"/>
+              <path d="M20 4 8.12 15.88"/>
+              <circle cx="6" cy="18" r="3"/>
+              <path d="M14.8 14.8 20 20"/>
+            </svg>
+            <span>Taglia</span>
+          </button>
+          <button type="button" id="lassoPasteBtn" class="ui-dock-btn text-dock-btn" disabled title="Incolla nella pagina corrente (Ctrl+V)">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
+              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+            </svg>
+            <span>Incolla</span>
+          </button>
+          <button type="button" id="lassoDuplicateBtn" class="ui-dock-btn text-dock-btn" disabled title="Duplica selezione (Ctrl+D)">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+              <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+              <path d="M15 12v6"/><path d="M12 15h6"/>
+            </svg>
+            <span>Duplica</span>
+          </button>
+          <button type="button" id="lassoDeleteBtn" class="ui-dock-btn ui-dock-btn--danger text-dock-btn" disabled title="Elimina selezione (Canc)">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+              <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+              <line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>
+            </svg>
+            <span>Elimina</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    </nav>
+  </div>
+</div>
+
+<!-- ============================================================
+     POPOVER CONFIGURAZIONE STRUMENTO (#toolConfigPopover)
+     Aperto cliccando sullo strumento già attivo in Riga 2.
+     ============================================================ -->
+<div id="toolConfigPopover" class="ui-popover-surface fixed hidden z-[55]" role="dialog" aria-labelledby="toolConfigTitle">
+  <div class="flex items-center justify-between gap-3 mb-2.5">
+    <div class="flex items-center gap-1.5 min-w-0">
+      <span id="toolConfigTitle" class="page-popover-title !mb-0 truncate">Penna</span>
+    </div>
+    <button id="closeToolConfigBtn" type="button"
+      class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg leading-none w-6 h-6 flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+      aria-label="Chiudi impostazioni strumento">×</button>
+  </div>
+
+  <!-- Sezione penna / matita / stilografica / evidenziatore -->
+  <div id="toolConfigStrokeSection" class="tool-config-section">
+    <div class="tool-config-field">
+      <div class="tool-config-field-head">
+        <label for="strokeWidthSlider" class="tool-config-label">Spessore</label>
+        <span id="strokeWidthValue" class="ui-dock-value tabular-nums">3</span>
+      </div>
+      <input type="range" id="strokeWidthSlider" min="1" max="25" value="3" class="w-full">
+    </div>
+
+    <div class="tool-config-field">
+      <div class="tool-config-field-head">
+        <label for="toolOpacitySlider" class="tool-config-label">Opacità</label>
+        <span id="opacityValue" class="ui-dock-value tabular-nums">100%</span>
+      </div>
+      <input type="range" id="toolOpacitySlider" min="10" max="100" value="100" class="w-full">
+    </div>
+
+    <div class="tool-config-field">
+      <div class="tool-config-field-head">
+        <label for="smoothingSlider" class="tool-config-label">Levigatura</label>
+        <span id="smoothingValue" class="ui-dock-value tabular-nums">50</span>
+      </div>
+      <input type="range" id="smoothingSlider" min="0" max="100" value="50" class="w-full" aria-label="Levigatura del tratto">
+    </div>
+
+    <div id="strokeStyleRow" class="tool-config-field tool-config-style-block">
+      <span class="tool-config-label">Stile tratto</span>
+      <div class="tool-config-styles">
+        <button type="button" class="ui-dock-btn ui-dock-btn--style stroke-style-btn" data-style="solid" title="Solido" aria-label="Tratto solido">
+          <svg viewBox="0 0 32 12" fill="none" aria-hidden="true">
+            <line x1="2" y1="6" x2="30" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button type="button" class="ui-dock-btn ui-dock-btn--style stroke-style-btn" data-style="dashed" title="Tratteggiato" aria-label="Tratto tratteggiato">
+          <svg viewBox="0 0 32 12" fill="none" aria-hidden="true">
+            <line x1="2" y1="6" x2="30" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 4"/>
+          </svg>
+        </button>
+        <button type="button" class="ui-dock-btn ui-dock-btn--style stroke-style-btn" data-style="dashed-large" title="Tratteggio largo" aria-label="Tratto tratteggio largo">
+          <svg viewBox="0 0 32 12" fill="none" aria-hidden="true">
+            <line x1="2" y1="6" x2="30" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="9 5"/>
+          </svg>
+        </button>
+        <button type="button" class="ui-dock-btn ui-dock-btn--style stroke-style-btn" data-style="dotted" title="Punteggiato" aria-label="Tratto punteggiato">
+          <svg viewBox="0 0 32 12" fill="none" aria-hidden="true">
+            <line x1="2" y1="6" x2="30" y2="6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="0.1 5"/>
+          </svg>
+        </button>
+        <button type="button" class="ui-dock-btn ui-dock-btn--style stroke-style-btn" data-style="dash-dot" title="Tratto-punto" aria-label="Tratto tratto-punto">
+          <svg viewBox="0 0 32 12" fill="none" aria-hidden="true">
+            <line x1="2" y1="6" x2="30" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 3 0.1 3"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sezione gomma -->
+  <div id="toolConfigEraserSection" class="tool-config-section hidden">
+    <div class="tool-config-field">
+      <span class="tool-config-label">Dimensione</span>
+      <div class="flex items-center justify-between gap-1 pt-0.5">
+        <button type="button" class="ui-dock-btn ui-dock-btn--eraser eraser-level-btn" data-eraser-level="1" title="Piccola" aria-label="Gomma piccola">
+          <span style="width:6px;height:6px;"></span>
+        </button>
+        <button type="button" class="ui-dock-btn ui-dock-btn--eraser eraser-level-btn" data-eraser-level="2" title="Medio-piccola" aria-label="Gomma medio-piccola">
+          <span style="width:11px;height:11px;"></span>
+        </button>
+        <button type="button" class="ui-dock-btn ui-dock-btn--eraser eraser-level-btn" data-eraser-level="3" title="Media" aria-label="Gomma media">
+          <span style="width:16px;height:16px;"></span>
+        </button>
+        <button type="button" class="ui-dock-btn ui-dock-btn--eraser eraser-level-btn" data-eraser-level="4" title="Medio-grande" aria-label="Gomma medio-grande">
+          <span style="width:21px;height:21px;"></span>
+        </button>
+        <button type="button" class="ui-dock-btn ui-dock-btn--eraser eraser-level-btn" data-eraser-level="5" title="Grande" aria-label="Gomma grande">
+          <span style="width:26px;height:26px;"></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="tool-config-field">
+      <label for="eraserModeSelect" class="tool-config-label">Modalità</label>
+      <select id="eraserModeSelect" class="ui-dock-select w-full">
+        <option value="stroke">Tratto intero</option>
+        <option value="point">Raggio puntuale</option>
+      </select>
+    </div>
+
+    <div class="pt-2 border-t border-slate-200 dark:border-slate-700/80">
+      <button id="clearPageBtn" type="button" class="ui-dock-btn ui-dock-btn--danger text-dock-btn w-full justify-center" title="Pulisci tutta la pagina corrente">
         <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 6h18"/>
           <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
@@ -540,11 +541,81 @@
       </button>
     </div>
   </div>
-</ink-tool-dock>
+</div>
 
-<!-- POPOVER FOGLIO (non è un dock: one-shot, si chiude dopo la scelta) -->
-<div id="pagePopover" class="hidden">
-  <div class="page-popover-title">Foglio</div>
+<!-- ============================================================
+     POPOVER FORME (#shapesPopover)
+     Dropdown rapido dal menu "Forme" senza alterare la Riga 2.
+     ============================================================ -->
+<div id="shapesPopover" class="ui-popover-surface fixed hidden z-[55]" role="dialog" aria-labelledby="shapesPopoverTitle">
+  <div class="flex items-center justify-between gap-3 mb-2">
+    <span id="shapesPopoverTitle" class="page-popover-title !mb-0">Forme &amp; Riconoscimento</span>
+    <button id="closeShapesPopoverBtn" type="button"
+      class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg leading-none w-6 h-6 flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+      aria-label="Chiudi menu forme">×</button>
+  </div>
+
+  <div class="shapes-popover-grid">
+    <label class="ui-dock-toggle" title="Tieni premuto per linea con snap orizzontale/verticale · Raddrizza al rilascio solo se molto dritta">
+      <input type="checkbox" id="snapLinesToggle" checked class="ui-dock-checkbox">
+      <span>Linee</span>
+    </label>
+    <label class="ui-dock-toggle" title="Riconosce cerchi ed ellissi tenendo premuto">
+      <input type="checkbox" id="snapCirclesToggle" checked class="ui-dock-checkbox">
+      <span>Cerchi</span>
+    </label>
+    <label class="ui-dock-toggle" title="Riconosce i rettangoli tenendo premuto">
+      <input type="checkbox" id="snapRectanglesToggle" checked class="ui-dock-checkbox">
+      <span>Rettangoli</span>
+    </label>
+    <label class="ui-dock-toggle" title="Riconosce i triangoli tenendo premuto">
+      <input type="checkbox" id="snapTrianglesToggle" checked class="ui-dock-checkbox">
+      <span>Triangoli</span>
+    </label>
+    <label class="ui-dock-toggle" title="Riconosce le frecce al rilascio (1 tratto o punta a V su linea)">
+      <input type="checkbox" id="snapArrowsToggle" checked class="ui-dock-checkbox">
+      <span>Frecce</span>
+    </label>
+    <label class="ui-dock-toggle" title="Riconosce simboli matematici al rilascio: ( ), [ ], { }, ∑, ⇒">
+      <input type="checkbox" id="snapMathSymbolsToggle" checked class="ui-dock-checkbox">
+      <span>Simboli mat.</span>
+    </label>
+    <label class="ui-dock-toggle col-span-2" title="Riconosce le lettere greche al rilascio (α, β, γ, θ, λ, μ, π, σ, φ, ψ, ω, Δ, Σ, Ω…)">
+      <input type="checkbox" id="snapGreekLettersToggle" checked class="ui-dock-checkbox">
+      <span>Lettere greche</span>
+    </label>
+  </div>
+
+  <div class="pt-2.5 mt-2.5 border-t border-slate-200 dark:border-slate-700/80">
+    <div class="page-popover-label mb-1.5">Zero angolo linee</div>
+    <div class="grid grid-cols-2 gap-1.5" id="lineAngleOriginGroup" role="group" aria-label="Origine zero angolo linee"
+         title="Imposta dove si trova lo 0° (senso orario) quando crei una linea dritta">
+      <button type="button" id="lineAngleOriginXBtn"
+        class="ui-dock-btn text-dock-btn line-angle-origin-btn active justify-center"
+        data-angle-origin="x"
+        aria-pressed="true"
+        title="Trigonometrico: 0° lungo l'asse X (→ destra), in senso orario">
+        <span>Asse X (0° →)</span>
+      </button>
+      <button type="button" id="lineAngleOriginYBtn"
+        class="ui-dock-btn text-dock-btn line-angle-origin-btn justify-center"
+        data-angle-origin="y"
+        aria-pressed="false"
+        title="Topografico: 0° lungo l'asse Y (↑ Nord), in senso orario">
+        <span>Asse Y (0° ↑)</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- POPOVER FOGLIO (one-shot, ancorato al tasto Foglio) -->
+<div id="pagePopover" class="ui-popover-surface fixed hidden z-[55]" role="dialog" aria-labelledby="pagePopoverTitle">
+  <div class="flex items-center justify-between gap-3 mb-2">
+    <span id="pagePopoverTitle" class="page-popover-title !mb-0">Foglio</span>
+    <button id="closePagePopoverBtn" type="button"
+      class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg leading-none w-6 h-6 flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+      aria-label="Chiudi impostazioni foglio">×</button>
+  </div>
 
   <div class="page-popover-section">
     <span class="page-popover-label">Pattern</span>

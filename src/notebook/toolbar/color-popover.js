@@ -201,10 +201,6 @@ export function createColorPopoverController({
       'aria-expanded',
       trigger.id === 'customColorPicker' ? 'true' : 'false'
     );
-    document.getElementById('opacityBtn')?.setAttribute(
-      'aria-expanded',
-      trigger.id === 'opacityBtn' ? 'true' : 'false'
-    );
 
     reposition();
   }
@@ -215,7 +211,6 @@ export function createColorPopoverController({
     if (popover) popover.classList.add('hidden');
     _colorPopoverTrigger = null;
     document.getElementById('customColorPicker')?.setAttribute('aria-expanded', 'false');
-    document.getElementById('opacityBtn')?.setAttribute('aria-expanded', 'false');
     if (wasOpen) {
       _commitPendingRecentColor();
     }
@@ -229,7 +224,6 @@ export function createColorPopoverController({
 
   function setup() {
     const trigger = document.getElementById('customColorPicker');
-    const opacityBtn = document.getElementById('opacityBtn');
     const popover = document.getElementById('colorPickerPopover');
     if (!trigger || !popover) return;
 
@@ -336,7 +330,7 @@ export function createColorPopoverController({
 
     document.addEventListener('pointerdown', (e) => {
       if (popover.classList.contains('hidden')) return;
-      if (popover.contains(e.target) || trigger.contains(e.target) || opacityBtn?.contains(e.target)) return;
+      if (popover.contains(e.target) || trigger.contains(e.target)) return;
       hide();
     });
   }

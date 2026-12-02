@@ -130,3 +130,65 @@ export function createDockAutoHideController({
     getInactivityDelayMs: () => delayMs
   };
 }
+
+const SECONDARY_MODE_IDS = new Set(['writing', 'text', 'selection']);
+
+/**
+ * Risolve la transizione di modalità e stato compresso/espanso della Riga 2
+ * al click su una voce del menu principale in Riga 1.
+ *
+ * @param {object} params
+ * @param {string} params.clickedMenu
+ * @param {'writing'|'text'|'selection'} params.currentMainMenu
+ * @param {boolean} [params.isCollapsed=false]
+ * @param {boolean} [params.isAutoHidden=false]
+ * @param {boolean} [params.hasQuickPopoverOpen=false]
+ * @returns {{
+ *   kind: 'popover' | 'mode',
+ *   nextMainMenu: 'writing'|'text'|'selection',
+ *   nextCollapsed: boolean,
+ *   revealAutoHide: boolean
+ * }}
+ */
+export function resolveSecondaryToolbarMenuAction({
+  clickedMenu,
+  currentMainMenu,
+  isCollapsed = false,
+  isAutoHidden = false,
+  hasQuickPopoverOpen = false
+} = {}) {
+  const safeCurrent = SECONDARY_MODE_IDS.has(currentMainMenu) ? currentMainMenu : 'writing';
+
+  if (!SECONDARY_MODE_IDS.has(clickedMenu)) {
+    return {
+      kind: 'popover',
+      nextMainMenu: safeCurrent,
+      nextCollapsed: !!isCollapsed,
+      revealAutoHide: true
+    };
+  }
+
+  if (clickedMenu === safeCurrent) {
+    if (isAutoHidden || hasQuickPopoverOpen) {
+      return {
+        kind: 'mode',
+        nextMainMenu: safeCurrent,
+        nextCollapsed: false,
+        revealAutoHide: true
+      };
+    }
+    return {
+      kind: 'mode',
+      nextMainMenu: safeCurrent,
+      nextCollapsed: !isCollapsed,
+      revealAutoHide: false
+    };
+  }
+
+  return {
+    kind: 'mode',
+    nextMainMenu: clickedMenu,
+    nextCollapsed: false,
+    revealAutoHide: true
+  };
+}

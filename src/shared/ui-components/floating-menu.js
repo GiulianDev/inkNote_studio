@@ -107,20 +107,24 @@ export function registerExternalMenuCloser(id, closeFn) {
 export function getEditorTopObstructionBottom() {
   if (typeof document === 'undefined') return 56;
   let maxBottom = 0;
-  const header = document.getElementById('mainHeader');
-  if (header) {
-    const r = header.getBoundingClientRect();
+  const topBar = document.getElementById('editorTopBar') || document.getElementById('mainHeader');
+  if (topBar) {
+    const r = topBar.getBoundingClientRect();
     if (r.height > 0 && r.bottom > maxBottom) {
       maxBottom = r.bottom;
     }
   }
-  if (!document.body.classList.contains('dock-auto-hidden')) {
-    document.querySelectorAll('.ui-dock:not(.hidden)').forEach(dock => {
-      const r = dock.getBoundingClientRect();
+  if (
+    !document.body.classList.contains('dock-auto-hidden') &&
+    !document.body.classList.contains('secondary-toolbar-collapsed')
+  ) {
+    const secToolbar = document.getElementById('secondaryToolbar');
+    if (secToolbar) {
+      const r = secToolbar.getBoundingClientRect();
       if (r.height > 0 && r.width > 0 && r.top < 180 && r.bottom > maxBottom) {
         maxBottom = r.bottom;
       }
-    });
+    }
   }
   return Math.max(12, Math.round(maxBottom + 8));
 }

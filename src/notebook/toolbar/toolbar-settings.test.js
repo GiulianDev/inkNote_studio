@@ -128,4 +128,43 @@ describe('toolbar-settings: activeTool & last-saved persistence', () => {
     assert.equal(normalizedInvalid.lineAngleOrigin, 'x');
     assert.equal(state.lineAngleOrigin, 'x');
   });
+
+  it('stores smoothing independently per writing tool and migrates legacy top-level smoothing', () => {
+    // Migrazione da quaderno legacy senza tools.*.smoothing
+    const legacy = initToolbarSettings({
+      activeTool: 'pen',
+      smoothing: 72,
+      tools: {
+        pen: { color: '#000000', width: 4, opacity: 1, style: 'solid' },
+        marker: { color: '#2563eb', width: 5, opacity: 0.9, style: 'solid' }
+      }
+    });
+    assert.equal(legacy.tools.pen.smoothing, 72);
+    assert.equal(legacy.tools.marker.smoothing, 72);
+    assert.equal(state.smoothing, 0.72);
+
+    // Modifica indipendente di pencil senza intaccare marker o pen
+    const curTools = getToolbarSettingsForSave().tools;
+    updateToolbarSettings({
+      activeTool: 'pencil',
+      tools: {
+        ...curTools,
+        pencil: { ...curTools.pencil, smoothing: 18 },
+        marker: { ...curTools.marker, smoothing: 84 }
+      }
+    });
+    assert.equal(state.smoothing, 0.18);
+    assert.equal(getToolbarSettingsForSave().tools.pen.smoothing, 72);
+    assert.equal(getToolbarSettingsForSave().tools.pencil.smoothing, 18);
+    assert.equal(getToolbarSettingsForSave().tools.marker.smoothing, 84);
+
+    // Cambio strumento aggiorna state.smoothing al valore dello strumento attivo
+    updateToolbarSettings({ activeTool: 'marker' });
+    assert.equal(state.smoothing, 0.84);
+    assert.equal(getToolbarSettingsForSave().smoothing, 84);
+
+    updateToolbarSettings({ activeTool: 'pencil' });
+    assert.equal(state.smoothing, 0.18);
+    assert.equal(getToolbarSettingsForSave().smoothing, 18);
+  });
 });

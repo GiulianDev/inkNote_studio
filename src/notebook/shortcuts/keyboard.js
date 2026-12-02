@@ -4,7 +4,11 @@
 
 import { state } from '../../shared/core/state.js';
 import { showToast, showStatusBadge } from '../../shared/ui-components/toast.js';
-import { setTool } from '../toolbar/toolbar.js';
+import {
+  setTool,
+  isAnyEditorPopoverOpen,
+  closeAllEditorMenus
+} from '../toolbar/toolbar.js';
 import { forceSave } from '../../shared/persistence/autosave.js';
 import { flushHistory, handleHistoryKeyboard } from '../history/history.js';
 import { createManualSaveRunner } from './manual-save.js';
@@ -68,6 +72,7 @@ export function setupKeyboardShortcuts() {
     if (key === 'escape') {
       if (_isEditorInteractive()) {
         if (isSelectionStylePopoverOpen()) { hideSelectionStylePopover(); return; }
+        if (isAnyEditorPopoverOpen()) { closeAllEditorMenus(); return; }
         if (state.editingTextBoxId) { commitActiveTextBox(); return; }
         if (state.selectedTextBoxId) { clearTextBoxSelection(); return; }
         if (hasLassoSelection()) { clearSelection(); return; }

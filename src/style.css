@@ -321,10 +321,14 @@ kbd,
 }
 
 header,
+#editorTopBar,
+#secondaryToolbar,
 .ui-dock,
 ink-tool-dock,
 .context-dock,
-#pagePopover {
+#pagePopover,
+#shapesPopover,
+#toolConfigPopover {
   touch-action: manipulation;
 }
 
@@ -449,8 +453,8 @@ body.compact-mode #viewport {
   #selectionMenu, #textSelectionMenu, .text-box-editor-wrap,
   #pullPageIndicator, #libraryView,
   #newNotebookModal, #settingsModal, #shortcutsModal, #undoRedoContainer,
-  .ui-dock, ink-tool-dock, .context-dock,
-  .ui-menu, ink-menu, .ui-menu-backdrop, #colorPickerPopover, #pagePopover {
+  #editorTopBar, #secondaryToolbar, .ui-dock, ink-tool-dock, .context-dock,
+  .ui-menu, ink-menu, .ui-menu-backdrop, #colorPickerPopover, #pagePopover, #shapesPopover, #toolConfigPopover {
     display: none !important;
   }
 
@@ -583,7 +587,9 @@ body.printing-pdf #printContainer {
 }
 body.printing-pdf #viewport,
 body.printing-pdf #libraryView,
+body.printing-pdf #editorTopBar,
 body.printing-pdf #mainHeader,
+body.printing-pdf #secondaryToolbar,
 body.printing-pdf #subbar,
 body.printing-pdf #subbarCollapseContainer,
 body.printing-pdf #subbarExpandContainer,
@@ -602,6 +608,8 @@ body.printing-pdf #toolbarMenuPanel,
 body.printing-pdf #userAuthMenu,
 body.printing-pdf #colorPickerPopover,
 body.printing-pdf #pagePopover,
+body.printing-pdf #shapesPopover,
+body.printing-pdf #toolConfigPopover,
 body.printing-pdf #newNotebookModal {
   display: none !important;
 }
@@ -928,4 +936,17 @@ body.dark .settings-seg-btn.is-active {
   background: var(--ink-bg-surface);
   color: var(--ink-accent-text);
   border-color: var(--ink-accent-border);
+}
+
+/* ============================================================
+   PROGRESS DIALOG — barra indeterminata su compositor
+   ============================================================ */
+@keyframes inkProgressSlide {
+  0%   { transform: translateX(-110%); }
+  100% { transform: translateX(300%); }
+}
+
+.ink-progress-indeterminate {
+  will-change: transform;
+  animation: inkProgressSlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }

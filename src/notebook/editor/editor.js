@@ -16,6 +16,12 @@ import {
   normalizeNotebookTitle
 } from '../../shared/persistence/notebook-title.js';
 import { createOpenGuard } from './open-guard.js';
+import {
+  countPageWorkUnits,
+  shouldYieldPageBatch,
+  getPoolRenderOrder,
+  formatNotebookOpeningTitle
+} from './open-loader-plan.js';
 import { packStrokes, unpackStrokes } from '../../shared/persistence/serialization.js';
 import { showProgressDialog } from '../../shared/ui-components/progress-dialog.js';
 import {
@@ -42,7 +48,7 @@ import {
 import { abortCurrentDrawing } from '../tools/dispatcher.js';
 import {
   initToolbarSettings, resetToolbarSettings,
-  getToolbarSettings, getToolbarSettingsForSave
+  getToolbarSettings, getActiveToolConfig, getToolbarSettingsForSave
 } from '../toolbar/toolbar-settings.js';
 import {
   pushEditorBackState,
@@ -52,19 +58,33 @@ import {
 const _openGuard = createOpenGuard();
 let _returningPromise = null;
 let _activeOpenDialog = null;
-let _openDialogTimer = null;
-
-const OPEN_DIALOG_DELAY_MS = 120;
 
 function _yieldToUI() {
   return new Promise(resolve => setTimeout(resolve, 0));
 }
 
-function _ensureOpenDialog(title) {
-  if (_openDialogTimer) {
-    clearTimeout(_openDialogTimer);
-    _openDialogTimer = null;
+function _yieldToPaint() {
+  if (typeof document !== 'undefined' && document.hidden) {
+    return _yieldToUI();
   }
+  return new Promise(resolve => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve();
+    };
+    const fallback = setTimeout(finish, 50);
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        clearTimeout(fallback);
+        finish();
+      }, 0);
+    });
+  });
+}
+
+function _ensureOpenDialog(title) {
   if (!_activeOpenDialog) {
     _activeOpenDialog = showProgressDialog(title);
   } else {
@@ -74,10 +94,6 @@ function _ensureOpenDialog(title) {
 }
 
 function _closeOpenDialog() {
-  if (_openDialogTimer) {
-    clearTimeout(_openDialogTimer);
-    _openDialogTimer = null;
-  }
   if (_activeOpenDialog) {
     _activeOpenDialog.close();
     _activeOpenDialog = null;
@@ -173,13 +189,8 @@ export async function openNotebook(id) {
   pushEditorBackState(id);
   _closeOpenDialog();
 
-  // Mostra il dialog solo se l'apertura supera 120ms (o subito se c'è un upgrade formato)
-  _openDialogTimer = setTimeout(() => {
-    _openDialogTimer = null;
-    if (!_openGuard.isCurrent(myToken)) return;
-    const dlg = _ensureOpenDialog('Apertura quaderno...');
-    dlg.update({ done: 0, total: 0, label: 'Lettura quaderno dal database...' });
-  }, OPEN_DIALOG_DELAY_MS);
+  const openDlg = _ensureOpenDialog('Apertura quaderno...');
+  openDlg.update({ done: 0, total: 0, label: 'Lettura quaderno dal database...' });
 
   let nb;
   try {
@@ -210,6 +221,9 @@ export async function openNotebook(id) {
   const unpackedByPageId = new Map();
 
   try {
+    nb.title = normalizeNotebookTitle(nb.title, DEFAULT_NOTEBOOK_TITLE);
+    openDlg.setTitle(formatNotebookOpeningTitle(nb.title));
+
     const needsUpgrade = !!nb._needsFormatUpgrade;
     const orderReconstructed = !!nb._orderReconstructed;
     const legacyPageIds = Array.isArray(nb._legacyPageIds) ? nb._legacyPageIds : [];
@@ -262,13 +276,13 @@ export async function openNotebook(id) {
       }
 
       if (!_openGuard.isCurrent(myToken)) return;
+      openDlg.setTitle(formatNotebookOpeningTitle(nb.title));
     }
 
     delete nb._needsFormatUpgrade;
     delete nb._orderReconstructed;
     delete nb._legacyPageIds;
 
-    nb.title = normalizeNotebookTitle(nb.title, DEFAULT_NOTEBOOK_TITLE);
     setCurrentNotebook(nb);
     const docTitleEl = document.getElementById('docTitle');
     if (docTitleEl) docTitleEl.value = nb.title;
@@ -291,6 +305,7 @@ export async function openNotebook(id) {
     if (nb.pages && nb.pages.length > 0) {
       const total = nb.pages.length;
       const frag = document.createDocumentFragment();
+      let pendingWorkUnits = 0;
       for (let i = 0; i < total; i++) {
         if (!_openGuard.isCurrent(myToken)) return;
         const pageData = nb.pages[i];
@@ -304,10 +319,12 @@ export async function openNotebook(id) {
           { parent: frag, alreadyUnpacked: !!preUnpacked }
         );
 
+        pendingWorkUnits += countPageWorkUnits(pageData);
         if (_activeOpenDialog) {
           _activeOpenDialog.update({ done: i + 1, total, label: 'Preparazione pagine' });
         }
-        if (total > 10 && (i % 8 === 7)) {
+        if (shouldYieldPageBatch({ index: i, total, pendingWorkUnits })) {
+          pendingWorkUnits = 0;
           await _yieldToUI();
         }
       }
@@ -325,10 +342,11 @@ export async function openNotebook(id) {
     );
     state.activePageIndex = Math.max(0, targetIndex);
 
+    const renderOrder = getPoolRenderOrder(state.activePageIndex, state.pages.length, 2);
     if (_activeOpenDialog) {
       _activeOpenDialog.update({
-        done: state.pages.length,
-        total: state.pages.length,
+        done: 0,
+        total: renderOrder.length,
         label: 'Rendering iniziale...'
       });
     }
@@ -338,38 +356,53 @@ export async function openNotebook(id) {
       detail: { id: nb.id }
     }));
 
-    await new Promise(resolve => {
-      requestAnimationFrame(() => {
-        if (!_openGuard.isCurrent(myToken)) {
-          resolve();
-          return;
+    // Cede un frame affinché il browser dipinga il loader sopra l'editor
+    // prima del rendering ad alta densità dei canvas delle pagine.
+    await _yieldToPaint();
+    if (!_openGuard.isCurrent(myToken)) return;
+
+    const targetPage = state.pages[state.activePageIndex];
+    if (targetPage) {
+      const vp = document.getElementById('viewport');
+      viewport.scale = 1.0;
+      const pageLeft = targetPage.wrapper.offsetLeft;
+      const pageW = targetPage.wrapper.offsetWidth || PAGE_WIDTH;
+      viewport.x = vp.clientWidth / 2 - (pageLeft + pageW / 2) * viewport.scale;
+      viewport.y = -targetPage.wrapper.offsetTop * viewport.scale + getViewportDockClearance();
+      invalidateClampCache();
+      const c = clampViewport(viewport.x, viewport.y);
+      viewport.x = c.x;
+      viewport.y = c.y;
+      applyTransform(false);
+
+      for (let step = 0; step < renderOrder.length; step++) {
+        if (!_openGuard.isCurrent(myToken)) return;
+        pagePool.forceAssign(renderOrder[step], { forceRedraw: true });
+        if (_activeOpenDialog) {
+          _activeOpenDialog.update({
+            done: step + 1,
+            total: renderOrder.length,
+            label: 'Rendering pagine'
+          });
         }
-        const targetPage = state.pages[state.activePageIndex];
-        if (targetPage) {
-          const vp = document.getElementById('viewport');
-          viewport.scale = 1.0;
-          const pageLeft = targetPage.wrapper.offsetLeft;
-          const pageW = targetPage.wrapper.offsetWidth || PAGE_WIDTH;
-          viewport.x = vp.clientWidth / 2 - (pageLeft + pageW / 2) * viewport.scale;
-          viewport.y = -targetPage.wrapper.offsetTop * viewport.scale + getViewportDockClearance();
-          invalidateClampCache();
-          const c = clampViewport(viewport.x, viewport.y);
-          viewport.x = c.x;
-          viewport.y = c.y;
-          applyTransform(false);
-          pagePool.updateAround(state.activePageIndex, true);
-        } else {
-          centerViewport();
-          refreshCanvasResolution(true);
+        if (step < renderOrder.length - 1) {
+          await _yieldToUI();
         }
-        resolve();
-      });
-    });
+      }
+      if (!_openGuard.isCurrent(myToken)) return;
+      pagePool.updateAround(state.activePageIndex, false);
+    } else {
+      centerViewport();
+      refreshCanvasResolution(true);
+    }
 
     if (!_openGuard.isCurrent(myToken)) return;
 
     refreshPageCounter();
     resetHistory();
+
+    await _yieldToPaint();
+    if (!_openGuard.isCurrent(myToken)) return;
 
     if (wasUpgraded) {
       showToast(`Quaderno "${nb.title}" aggiornato al nuovo formato`, '✨');
@@ -478,11 +511,15 @@ export function closeNotebookIfOpen(id) {
 
 function applyToolbarControlsToUI() {
   const s = getToolbarSettings();
+  const conf = getActiveToolConfig();
+  const activeSmoothing = (conf && typeof conf.smoothing === 'number')
+    ? conf.smoothing
+    : s.smoothing;
 
   const slider = document.getElementById('smoothingSlider');
   const label  = document.getElementById('smoothingValue');
-  if (slider) slider.value = s.smoothing;
-  if (label)  label.innerText = s.smoothing;
+  if (slider) slider.value = activeSmoothing;
+  if (label)  label.innerText = activeSmoothing;
 
   const eraserModeSel = document.getElementById('eraserModeSelect');
   if (eraserModeSel) eraserModeSel.value = s.eraserMode;

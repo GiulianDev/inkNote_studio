@@ -186,6 +186,7 @@
  * @property {number} pressureSpeedWeight  0..100
  * @property {number} scrollSensitivity    0..100
  * @property {boolean} palmRejection
+ * @property {boolean} horizontalScrollLock
  */
 
 // ============================================================
@@ -193,12 +194,14 @@
 // ============================================================
 
 /**
- * Configurazione per-tool di colore e spessore.
+ * Configurazione per-tool di colore, spessore, opacità, stile e levigatura.
  *
  * @typedef {Object} ToolConfig
  * @property {string} color hex
  * @property {number} width 1..25
  * @property {number} opacity 0.1..1.0
+ * @property {string} [style]
+ * @property {number} [smoothing] 0..100
  */
 
 /**

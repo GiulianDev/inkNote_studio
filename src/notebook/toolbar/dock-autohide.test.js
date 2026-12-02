@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   createDockAutoHideController,
   DOCK_BUFFER_STATES,
-  DEFAULT_WRITING_INACTIVITY_MS
+  DEFAULT_WRITING_INACTIVITY_MS,
+  resolveSecondaryToolbarMenuAction
 } from './dock-autohide.js';
 
 function createFakeClock(initialMs = 1000) {
@@ -204,4 +205,78 @@ test('revealNow and setEnabled(false) cancel pending buffer immediately', () => 
   assert.equal(ctrl.isHidden(), false);
   assert.equal(clock.activeTimerCount(), 0);
   assert.deepEqual(events, [true, false, true, false]);
+});
+
+test('resolveSecondaryToolbarMenuAction toggles collapse on active mode and reveals on autohide or mode switch', () => {
+  // Click active writing while expanded -> collapses
+  assert.deepEqual(
+    resolveSecondaryToolbarMenuAction({
+      clickedMenu: 'writing',
+      currentMainMenu: 'writing',
+      isCollapsed: false,
+      isAutoHidden: false,
+      hasQuickPopoverOpen: false
+    }),
+    { kind: 'mode', nextMainMenu: 'writing', nextCollapsed: true, revealAutoHide: false }
+  );
+
+  // Click active writing while collapsed -> expands
+  assert.deepEqual(
+    resolveSecondaryToolbarMenuAction({
+      clickedMenu: 'writing',
+      currentMainMenu: 'writing',
+      isCollapsed: true,
+      isAutoHidden: false,
+      hasQuickPopoverOpen: false
+    }),
+    { kind: 'mode', nextMainMenu: 'writing', nextCollapsed: false, revealAutoHide: false }
+  );
+
+  // Click active writing while hidden by autohide -> reveals immediately and stays expanded
+  assert.deepEqual(
+    resolveSecondaryToolbarMenuAction({
+      clickedMenu: 'writing',
+      currentMainMenu: 'writing',
+      isCollapsed: false,
+      isAutoHidden: true,
+      hasQuickPopoverOpen: false
+    }),
+    { kind: 'mode', nextMainMenu: 'writing', nextCollapsed: false, revealAutoHide: true }
+  );
+
+  // Click active writing while Forme/Foglio popover is open -> keeps expanded (closes popover)
+  assert.deepEqual(
+    resolveSecondaryToolbarMenuAction({
+      clickedMenu: 'writing',
+      currentMainMenu: 'writing',
+      isCollapsed: false,
+      isAutoHidden: false,
+      hasQuickPopoverOpen: true
+    }),
+    { kind: 'mode', nextMainMenu: 'writing', nextCollapsed: false, revealAutoHide: true }
+  );
+
+  // Click different mode while collapsed -> switches mode and expands Row 2
+  assert.deepEqual(
+    resolveSecondaryToolbarMenuAction({
+      clickedMenu: 'text',
+      currentMainMenu: 'writing',
+      isCollapsed: true,
+      isAutoHidden: false,
+      hasQuickPopoverOpen: false
+    }),
+    { kind: 'mode', nextMainMenu: 'text', nextCollapsed: false, revealAutoHide: true }
+  );
+
+  // Click Forme / Foglio -> popover action preserves collapsed state
+  assert.deepEqual(
+    resolveSecondaryToolbarMenuAction({
+      clickedMenu: 'shapes',
+      currentMainMenu: 'writing',
+      isCollapsed: true,
+      isAutoHidden: false,
+      hasQuickPopoverOpen: false
+    }),
+    { kind: 'popover', nextMainMenu: 'writing', nextCollapsed: true, revealAutoHide: true }
+  );
 });

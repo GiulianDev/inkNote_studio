@@ -21,10 +21,10 @@ export const VALID_TOOLS = ['pen', 'pencil', 'marker', 'highlighter', 'eraser', 
 export const DEFAULT_TOOLBAR_SETTINGS = {
   activeTool: 'marker',
   tools: {
-    pen:         { color: '#000000', width: 3, opacity: 1.0, style: 'solid' },
-    pencil:      { color: '#000000', width: 3, opacity: 1.0, style: 'solid' },
-    marker:      { color: '#000000', width: 3, opacity: 0.9, style: 'solid' },
-    highlighter: { color: HIGHLIGHTER_DEFAULT_COLOR, width: 3, opacity: 0.35, style: 'solid' }
+    pen:         { color: '#000000', width: 3, opacity: 1.0, style: 'solid', smoothing: 50 },
+    pencil:      { color: '#000000', width: 3, opacity: 1.0, style: 'solid', smoothing: 50 },
+    marker:      { color: '#000000', width: 3, opacity: 0.9, style: 'solid', smoothing: 50 },
+    highlighter: { color: HIGHLIGHTER_DEFAULT_COLOR, width: 3, opacity: 0.35, style: 'solid', smoothing: 50 }
   },
   eraserSize: 3,
   eraserMode: 'stroke',
@@ -116,7 +116,11 @@ function _applyCompactToDOM(compact) {
 }
 
 function _syncRuntime() {
-  state.smoothing    = _current.smoothing / 100;
+  const conf = _current.tools[_activeTool];
+  const resolvedSmoothing = (conf && typeof conf.smoothing === 'number')
+    ? conf.smoothing
+    : (_current.smoothing ?? 50);
+  state.smoothing    = resolvedSmoothing / 100;
   state.compactMode  = !!_current.compactMode;
   state.eraserSize   = _current.eraserSize;
   state.eraserMode   = _current.eraserMode;
@@ -145,7 +149,6 @@ function _syncRuntime() {
   state.patternColor = _current.patternColor || null;
   state.textStyle    = { ..._current.text };
 
-  const conf = _current.tools[_activeTool];
   if (conf) {
     state.currentColor   = conf.color;
     state.strokeWidth    = conf.width;
@@ -165,6 +168,12 @@ function _normalizeHexOrNull(v) {
   return null;
 }
 
+function _clampSmoothing(v, fallback = 50) {
+  return (typeof v === 'number' && Number.isFinite(v))
+    ? Math.max(0, Math.min(100, Math.round(v)))
+    : fallback;
+}
+
 function _normalize(raw) {
   const merged = {
     ...DEFAULT_TOOLBAR_SETTINGS,
@@ -172,7 +181,10 @@ function _normalize(raw) {
     tools: { ...DEFAULT_TOOLBAR_SETTINGS.tools, ...((raw && raw.tools) || {}) }
   };
   merged.activeTool = _normalizeActiveTool(merged.activeTool);
+  const legacySmoothing = _clampSmoothing(raw?.smoothing, DEFAULT_TOOLBAR_SETTINGS.smoothing);
+
   for (const name of ['pen', 'pencil', 'marker']) {
+    const rawTool = (raw && raw.tools && raw.tools[name]) || null;
     const t = merged.tools[name] || {};
     merged.tools[name] = {
       color: typeof t.color === 'string' ? t.color : DEFAULT_TOOLBAR_SETTINGS.tools[name].color,
@@ -180,9 +192,11 @@ function _normalize(raw) {
       opacity: typeof t.opacity === 'number'
         ? Math.max(0.1, Math.min(1.0, t.opacity))
         : _defaultOpacityFor(name),
-      style: _normalizeStyle(t.style)
+      style: _normalizeStyle(t.style),
+      smoothing: _clampSmoothing(rawTool?.smoothing, legacySmoothing)
     };
   }
+  const rawHl = (raw && raw.tools && raw.tools.highlighter) || null;
   const hl = merged.tools.highlighter || {};
   const hlColor = _isLegacyHighlighterBlack(hl.color) ? HIGHLIGHTER_DEFAULT_COLOR : hl.color;
   merged.tools.highlighter = {
@@ -191,7 +205,8 @@ function _normalize(raw) {
     opacity: typeof hl.opacity === 'number'
       ? Math.max(0.1, Math.min(1.0, hl.opacity))
       : _defaultOpacityFor('highlighter'),
-    style: _normalizeStyle(hl.style)
+    style: _normalizeStyle(hl.style),
+    smoothing: _clampSmoothing(rawHl?.smoothing, legacySmoothing)
   };
 
   // Migrazione legacy: autoShapeEnabled → snapLines/snapShapes
@@ -242,7 +257,10 @@ function _normalize(raw) {
   merged.lassoMode       = merged.lassoMode === 'rect' ? 'rect' : 'freehand';
   merged.lassoSelectInk  = merged.lassoSelectInk !== false;
   merged.lassoSelectText = merged.lassoSelectText !== false;
-  merged.smoothing       = Math.max(0, Math.min(100, merged.smoothing ?? 50));
+  const activeConfForSmoothing = merged.tools[merged.activeTool];
+  merged.smoothing       = activeConfForSmoothing
+    ? activeConfForSmoothing.smoothing
+    : legacySmoothing;
   merged.recentColors = Array.isArray(merged.recentColors) ? merged.recentColors.slice() : [];
 
   merged.paperColor   = _normalizeHexOrNull(merged.paperColor);
@@ -355,11 +373,36 @@ export function updateToolbarSettings(partial, opts = {}) {
     delete patch.activeTool;
   }
 
+  // Se il chiamante passa smoothing a livello top-level senza aver modificato
+  // esplicitamente `patch.tools[_activeTool].smoothing`, applicalo allo strumento attivo.
+  if (typeof patch.smoothing === 'number' && Number.isFinite(patch.smoothing)) {
+    const nextSmoothing = _clampSmoothing(patch.smoothing, _current.smoothing);
+    patch.smoothing = nextSmoothing;
+    const prevToolSmoothing = _current.tools?.[_activeTool]?.smoothing;
+    const passedToolConf = patch.tools && patch.tools[_activeTool];
+    const activeToolConf = passedToolConf || _current.tools?.[_activeTool];
+    const toolSmoothingExplicitlyChanged =
+      passedToolConf &&
+      typeof passedToolConf.smoothing === 'number' &&
+      passedToolConf.smoothing !== prevToolSmoothing;
+    if (activeToolConf && !toolSmoothingExplicitlyChanged) {
+      patch.tools = {
+        ..._current.tools,
+        ...(patch.tools || {}),
+        [_activeTool]: { ...activeToolConf, smoothing: nextSmoothing }
+      };
+    }
+  }
+
   const changedKeys = Object.keys(patch);
   if (changedKeys.length > 0) {
     _current = _normalize({ ..._current, ...patch, activeTool: _activeTool });
   } else {
     _current.activeTool = _activeTool;
+    const activeConf = _current.tools[_activeTool];
+    if (activeConf && typeof activeConf.smoothing === 'number') {
+      _current.smoothing = activeConf.smoothing;
+    }
   }
 
   _syncRuntime();

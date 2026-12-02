@@ -922,13 +922,15 @@ body.dark .ui-cp-sv-area {
     font-size: 0.71rem;
   }
 
-  #dockSelection .text-dock-btn {
+  #dockSelection .text-dock-btn,
+  #secondaryPanel-selection .text-dock-btn {
     padding: 0 5px;
     gap: 3px;
     font-size: 0.69rem;
   }
 
-  #dockSelection .text-dock-btn .ui-icon-sm {
+  #dockSelection .text-dock-btn .ui-icon-sm,
+  #secondaryPanel-selection .text-dock-btn .ui-icon-sm {
     width: 14px;
     height: 14px;
   }

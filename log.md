@@ -1,5 +1,28 @@
 # InkNote Studio — Changelog
 
+## v0.3.4 — 2026-12-02
+- **Slittamento a scomparsa della seconda riga toolbar e toggle su voce attiva (`dock-autohide.js`, `toolbar.html`, `toolbar.css`, `toolbar.js`, `pages.js`, `pages-sidebar.js`, `ui-bindings.js`, `floating-menu.js`, `settings-modal.html`)**:
+  - Ancorata la seconda riga (`#secondaryToolbar`) sotto `#mainHeader` tramite `#secondaryToolbarClip` (`position: absolute; top: 100%; overflow: hidden`) così sia l’**autohide durante la scrittura** (`autoHideDock`) sia la chiusura manuale **fanno scivolare la barra dietro la prima riga** senza lasciare fasce vuote e senza spostare il foglio sotto la penna (inclusa la modalità schermo intero).
+  - Introdotto il **toggle rapido con click sulla voce attiva** di Riga 1 (`Scrittura`, `Testo`, `Selezione`) per comprimere o riespandere manualmente la seconda riga senza aggiungere pulsanti o chevron extra; il cambio modalità o il ri-click durante l'autohide riespande automaticamente la barra.
+  - Aggiornati il margine iniziale del foglio, l'allineamento della sidebar pagine, il pannello Annulla/Ripristina e il calcolo degli ingombri ai due stati espanso/nascosto.
+
+## v0.3.3 — 2026-12-02
+- **Toolbar a due righe stile GoodNotes, popover strumenti, levigatura indipendente e dropdown rapidi (`app-settings.js`, `toolbar-settings.js`, `toolbar.html`, `toolbar.css`, `toolbar.js`, `color-popover.js`, `ui-bindings.js`, `editor.js`, `pages.js`, `pages-sidebar.js`, `floating-menu.js`, `keyboard.js`)**:
+  - Mantenuta intatta la prima riga dell'header (`#mainHeader`) riducendo il menu centrale a 5 voci (`Scrittura`, `Testo`, `Selezione`, `Forme`, `Foglio`), spostando la **Gomma** insieme a Penna, Matita, Stilografica ed Evidenziatore nella nuova **seconda barra integrata** (`#secondaryToolbar`) insieme alla palette colori rapida (attenuata e inerte quando la Gomma è attiva).
+  - Introdotto il popover di configurazione strumento (`#toolConfigPopover`) cliccando sullo strumento già attivo in Riga 2: per penne e matite include Spessore, Opacità, **Levigatura indipendente per ogni strumento** e Stile tratto; per l'Evidenziatore Spessore, Opacità e Levigatura; per la Gomma Dimensione, Modalità e Pulisci pagina.
+  - Convertiti **Forme** (`#shapesPopover`) e **Foglio** (`#pagePopover`) in dropdown rapidi ancorati sotto i rispettivi pulsanti della prima riga senza alterare la seconda barra né lo strumento attivo, aggiornando i calcoli di ingombro per sidebar pagine, HUD Annulla/Ripristina e viewport in modalità standard e schermo intero.
+
+## v0.3.2 — 2026-12-02
+- **Blocco scorrimento orizzontale e centramento stile GoodNotes (`settings-modal.html`, `settings-modal.js`, `app-settings.js`, `viewport-bounds.js`, `transform.js`, `gestures.js`, `pages.js`)**:
+  - Aggiunta nelle impostazioni (*Input & Penna*) l’opzione **Blocca scorrimento orizzontale** (attiva di default).
+  - Quando attiva, mantiene il foglio centrato in orizzontale (inclusi i livelli di zoom-out e i cambi di dimensione finestra) azzerando la deriva laterale su pan, momentum e trackpad; non appena lo zoom-in porta la pagina oltre la larghezza disponibile dello schermo, lo scorrimento orizzontale torna fluido fino ai bordi del foglio.
+  - Quando disattivata, mantiene invariato il comportamento libero originale.
+
+## v0.3.1 — 2026-12-01
+- **Sidebar pagine in overlay e loader immediato all'apertura del quaderno (`pages-sidebar.css`, `editor.js`, `open-loader-plan.js`, `progress-dialog.js`, `src/style.css`)**:
+  - Convertita la sidebar delle pagine in pannello flottante in overlay sopra al foglio (`box-shadow: var(--ink-elevation-float)` coerente con il dock contestuale), rimuovendo il restringimento/spostamento di `#viewport` all'apertura e chiusura così il foglio resta perfettamente fermo.
+  - Reso immediato il dialog di caricamento in `openNotebook()` (eliminando il ritardo cieco di `120 ms` e il `backdrop-blur-sm`), con spinner, stato di avanzamento, yield garantito per il repaint prima del rendering ad alta densità, ordinamento `pagePool` centrato sulla pagina attiva (`open-loader-plan.js`) e chiusura dopo il completamento del primo frame renderizzato.
+
 ## v0.2.28 — 2026-12-01
 - **Menu Condividi focalizzato e Schermo intero nelle Impostazioni (`toolbar.html`, `toolbar.js`, `settings-modal.html`, `settings-modal.js`)**:
   - Rimossa la sezione *Vista e aiuto* (`Schermo intero` e `Scorciatoie da tastiera`) dal menu `#toolbarMenuPanel`, mantenendolo dedicato esclusivamente a esportazione e condivisione (dato che la guida e le scorciatoie sono già accessibili dal pulsante `?` nelle Impostazioni e dal tasto `?`).

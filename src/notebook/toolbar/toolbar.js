@@ -56,7 +56,8 @@ import {
 } from '../tools/text.js';
 import {
   createDockAutoHideController,
-  DEFAULT_WRITING_INACTIVITY_MS
+  DEFAULT_WRITING_INACTIVITY_MS,
+  resolveSecondaryToolbarMenuAction
 } from './dock-autohide.js';
 import {
   initAppFullscreenSync,
@@ -66,8 +67,13 @@ import {
 import {
   createFloatingMenu,
   closeAllFloatingMenus,
-  registerExternalMenuCloser
+  registerExternalMenuCloser,
+  isFloatingMenuOpen
 } from '../../shared/ui-components/floating-menu.js';
+import {
+  computeFloatingMenuPosition,
+  getVisualViewportRect
+} from '../../shared/ui-components/floating-menu-position.js';
 import { createHorizontalLongPressReorder } from '../../shared/ui-components/horizontal-drag-reorder.js';
 import './tool-dock.js';
 
@@ -78,20 +84,35 @@ let _hintShownThisSession = false;
 // MENU CONTESTUALE (runtime-only)
 // ============================================================
 
-/** @type {'writing'|'text'|'selection'|'shapes'|'eraser'|'page'} */
+/** @type {'writing'|'text'|'selection'} */
 let _mainMenu = 'writing';
-let _dockCollapsed = false;
+let _secondaryCollapsed = false;
+let _toolConfigOpenFor = null;
 
 const _dockAutoHide = createDockAutoHideController({
   inactivityDelayMs: DEFAULT_WRITING_INACTIVITY_MS,
   enabled: false,
   onVisibilityChange: (hidden) => {
     document.body.classList.toggle('dock-auto-hidden', hidden);
+    if (hidden) {
+      closeAllEditorMenus();
+    }
+    _syncMainMenuButtonsUI();
+    emit('toolbar:menu-changed', { menu: _mainMenu, collapsed: _secondaryCollapsed || hidden });
   }
 });
 
 const WRITING_TOOLS = ['pen', 'pencil', 'marker', 'highlighter'];
+const STATIONERY_TOOLS = ['marker', 'pencil', 'pen', 'highlighter', 'eraser'];
 const STYLE_CAPABLE_TOOLS = ['pen', 'pencil', 'marker'];
+const SECONDARY_MODES = ['writing', 'text', 'selection'];
+const TOOL_LABELS = {
+  marker: 'Penna',
+  pencil: 'Matita',
+  pen: 'Stilografica',
+  highlighter: 'Evidenziatore',
+  eraser: 'Gomma'
+};
 let _lastWritingTool = 'marker';
 
 const MENU_TO_DEFAULT_TOOL = {
@@ -99,7 +120,6 @@ const MENU_TO_DEFAULT_TOOL = {
   text:      'text',
   selection: 'lasso',
   shapes:    null,
-  eraser:    'eraser',
   page:      null
 };
 
@@ -119,10 +139,6 @@ const MENU_META = {
   shapes: {
     label: 'Forme',
     svg: '<svg class="ui-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"/><rect x="3" y="14" width="7" height="7" rx="1"/><circle cx="17.5" cy="17.5" r="3.5"/></svg>'
-  },
-  eraser: {
-    label: 'Gomma',
-    svg: '<svg class="ui-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>'
   },
   page: {
     label: 'Foglio',
@@ -145,8 +161,12 @@ export function mountToolbar() {
   mount.remove();
   _setupColorPopover();
   _setupMenuOverflow();
+  _setupToolConfigPopover();
+  _setupShapesPopover();
   _setupPagePopover();
   registerExternalMenuCloser('colorPopover', hideColorPickerPopover);
+  registerExternalMenuCloser('toolConfigPopover', hideToolConfigPopover);
+  registerExternalMenuCloser('shapesPopover', hideShapesPopover);
   registerExternalMenuCloser('pagePopover', hidePagePopover);
   _setupDockButtons();
   _setupMainMenuDrag();
@@ -154,6 +174,7 @@ export function mountToolbar() {
   _setMainMenu('writing', { silent: true });
   applyMainMenuOrderToUI();
   applyWritingToolsOrderToUI();
+  _syncToolColorDots();
   _dockAutoHide.setEnabled(!!getSettings().autoHideDock);
 
   onSettingsChanged(({ changed }) => {
@@ -297,6 +318,7 @@ function _setupMainMenuDrag() {
     dropOutsideThresholdPx: DRAG_HIDE_THRESHOLD_PX,
     capturePointer: false,
     onDragStart: () => {
+      closeAllEditorMenus();
       if (!_hintShownThisSession) {
         _hintShownThisSession = true;
         showToast('Trascina per riordinare, giù per nascondere', '↔️');
@@ -327,6 +349,7 @@ function _setupWritingToolsDrag() {
     capturePointer: false,
     canDragItem: (btn) => !!btn.dataset.tool,
     onDragStart: () => {
+      hideToolConfigPopover();
       if (!_toolHintShownThisSession) {
         _toolHintShownThisSession = true;
         showToast('Trascina orizzontalmente per riordinare gli strumenti', '↔️');
@@ -402,9 +425,9 @@ const TOOL_TO_MENU = {
   pencil: 'writing',
   marker: 'writing',
   highlighter: 'writing',
+  eraser: 'writing',
   text: 'text',
-  lasso: 'selection',
-  eraser: 'eraser'
+  lasso: 'selection'
 };
 
 function _syncPageCursorsForActiveTool() {
@@ -414,20 +437,34 @@ function _syncPageCursorsForActiveTool() {
   });
 }
 
+function _syncMainMenuButtonsUI() {
+  const shapesOpen = isShapesPopoverOpen();
+  const pageOpen = isPagePopoverOpen();
+  const highlightedMenu = shapesOpen ? 'shapes' : (pageOpen ? 'page' : _mainMenu);
+  const row2Open = !_secondaryCollapsed && !_dockAutoHide.isHidden();
+
+  document.querySelectorAll('.main-menu-btn').forEach(btn => {
+    const menu = btn.dataset.menu;
+    btn.classList.toggle('active', menu === highlightedMenu);
+    if (SECONDARY_MODES.includes(menu)) {
+      btn.setAttribute('aria-expanded', menu === _mainMenu && row2Open ? 'true' : 'false');
+    }
+  });
+  document.getElementById('menuBtn-shapes')?.setAttribute('aria-expanded', shapesOpen ? 'true' : 'false');
+  document.getElementById('menuBtn-page')?.setAttribute('aria-expanded', pageOpen ? 'true' : 'false');
+}
+
 function _syncToolbarModeToActiveTool() {
   if (WRITING_TOOLS.includes(state.activeTool)) {
     _lastWritingTool = state.activeTool;
   }
   _mainMenu = TOOL_TO_MENU[state.activeTool] || 'writing';
-  _dockCollapsed = false;
+  _secondaryCollapsed = false;
   setDockDrawingHidden(false, { immediate: true });
-  hidePagePopover();
+  closeAllEditorMenus();
   _applyMenuToDOM();
   applyMainMenuOrderToUI();
-
-  document.querySelectorAll('.main-menu-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.menu === _mainMenu);
-  });
+  _syncMainMenuButtonsUI();
 
   applyActiveToolToUI();
   applySnapTogglesToUI();
@@ -444,16 +481,14 @@ function _activateLassoKeepingSelection() {
   if (state.activeTool === 'text') {
     clearTextBoxSelection();
   }
+  closeAllEditorMenus();
   updateToolbarSettings({ activeTool: 'lasso' });
   _mainMenu = 'selection';
-  _dockCollapsed = false;
+  _secondaryCollapsed = false;
   setDockDrawingHidden(false, { immediate: true });
   _applyMenuToDOM();
   applyMainMenuOrderToUI();
-
-  document.querySelectorAll('.main-menu-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.menu === _mainMenu);
-  });
+  _syncMainMenuButtonsUI();
 
   applyActiveToolToUI();
   applyEraserLevelToUI();
@@ -468,67 +503,80 @@ function _activateLassoKeepingSelection() {
 function _setMainMenu(menu, opts = {}) {
   if (!MAIN_MENU_IDS.includes(menu)) return;
 
-  const wasDrawingHidden = _dockAutoHide.isHidden();
-  if (!opts.silent) {
+  if (opts.silent) {
+    if (SECONDARY_MODES.includes(menu)) {
+      _mainMenu = menu;
+      _secondaryCollapsed = false;
+    }
+    _applyMenuToDOM();
+    applyMainMenuOrderToUI();
+    _syncMainMenuButtonsUI();
+    return;
+  }
+
+  const action = resolveSecondaryToolbarMenuAction({
+    clickedMenu: menu,
+    currentMainMenu: _mainMenu,
+    isCollapsed: _secondaryCollapsed,
+    isAutoHidden: _dockAutoHide.isHidden(),
+    hasQuickPopoverOpen: isShapesPopoverOpen() || isPagePopoverOpen()
+  });
+
+  if (action.revealAutoHide) {
     setDockDrawingHidden(false, { immediate: true });
   }
 
-  if (opts.toggle && menu === _mainMenu) {
-    _dockCollapsed = wasDrawingHidden ? false : !_dockCollapsed;
-  } else {
-    _dockCollapsed = false;
+  // Forme e Foglio sono popover rapidi a discesa: non alterano Riga 2 né lo strumento attivo
+  if (action.kind === 'popover') {
+    if (menu === 'shapes') toggleShapesPopover();
+    else if (menu === 'page') togglePagePopover();
+    return;
   }
 
-  const defaultTool = menu === 'writing' ? _lastWritingTool : MENU_TO_DEFAULT_TOOL[menu];
-  if (!opts.silent && defaultTool && state.activeTool !== defaultTool) {
-    if (state.activeTool === 'text' && defaultTool !== 'text') {
-      clearTextBoxSelection();
+  const prevMenu = _mainMenu;
+  closeAllEditorMenus();
+
+  _mainMenu = action.nextMainMenu;
+  _secondaryCollapsed = action.nextCollapsed;
+
+  if (_mainMenu !== prevMenu) {
+    const defaultTool = _mainMenu === 'writing' ? _lastWritingTool : MENU_TO_DEFAULT_TOOL[_mainMenu];
+    if (defaultTool && state.activeTool !== defaultTool) {
+      if (state.activeTool === 'text' && defaultTool !== 'text') {
+        clearTextBoxSelection();
+      }
+      if (state.activeTool === 'lasso' && defaultTool !== 'lasso') {
+        clearSelection();
+      }
+      updateToolbarSettings({ activeTool: defaultTool });
     }
-    if (state.activeTool === 'lasso' && defaultTool !== 'lasso') {
-      clearSelection();
-    }
-    updateToolbarSettings({ activeTool: defaultTool });
   }
 
-  _mainMenu = menu;
   _applyMenuToDOM();
   applyMainMenuOrderToUI();
+  _syncMainMenuButtonsUI();
 
-  document.querySelectorAll('.main-menu-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.menu === menu);
-  });
-
-  if (menu === 'page' && !_dockCollapsed) {
-    showPagePopover();
-  } else {
-    hidePagePopover();
-  }
-
-  if (!opts.silent) {
-    applyActiveToolToUI();
-    applySnapTogglesToUI();
-    applyEraserLevelToUI();
-    applyStrokeStyleToUI();
-    applyTextControlsToUI();
-    applyLassoControlsToUI();
-    _syncPageCursorsForActiveTool();
-  }
+  applyActiveToolToUI();
+  applySnapTogglesToUI();
+  applyEraserLevelToUI();
+  applyStrokeStyleToUI();
+  applyTextControlsToUI();
+  applyLassoControlsToUI();
+  _syncPageCursorsForActiveTool();
 }
 
 function _applyMenuToDOM() {
-  const docks = {
-    writing:   document.getElementById('dockWriting'),
-    text:      document.getElementById('dockText'),
-    selection: document.getElementById('dockSelection'),
-    shapes:    document.getElementById('dockShapes'),
-    eraser:    document.getElementById('dockEraser')
+  const panels = {
+    writing:   document.getElementById('secondaryPanel-writing'),
+    text:      document.getElementById('secondaryPanel-text'),
+    selection: document.getElementById('secondaryPanel-selection')
   };
-  for (const [name, el] of Object.entries(docks)) {
+  for (const [name, el] of Object.entries(panels)) {
     if (!el) continue;
-    el.classList.toggle('hidden', _dockCollapsed || name !== _mainMenu);
+    el.classList.toggle('hidden', name !== _mainMenu);
   }
-  if (_dockCollapsed || _mainMenu !== 'page') hidePagePopover();
-  emit('toolbar:menu-changed', { menu: _mainMenu, collapsed: _dockCollapsed });
+  document.body.classList.toggle('secondary-toolbar-collapsed', _secondaryCollapsed);
+  emit('toolbar:menu-changed', { menu: _mainMenu, collapsed: _secondaryCollapsed || _dockAutoHide.isHidden() });
 }
 
 // ============================================================
@@ -539,47 +587,50 @@ export function setTool(toolName) {
   if (state.activeTool === 'text' && toolName !== 'text') {
     clearTextBoxSelection();
   }
+  closeAllEditorMenus();
   updateToolbarSettings({ activeTool: toolName });
   clearSelection();
 
-  if (WRITING_TOOLS.includes(toolName)) {
-    _lastWritingTool = toolName;
-    _mainMenu = 'writing';
+  let nextMenu = _mainMenu;
+  if (WRITING_TOOLS.includes(toolName) || toolName === 'eraser') {
+    if (WRITING_TOOLS.includes(toolName)) {
+      _lastWritingTool = toolName;
+    }
+    nextMenu = 'writing';
   } else if (toolName === 'text') {
-    _mainMenu = 'text';
+    nextMenu = 'text';
   } else if (toolName === 'lasso') {
-    _mainMenu = 'selection';
-  } else if (toolName === 'eraser') {
-    _mainMenu = 'eraser';
+    nextMenu = 'selection';
   }
 
-  _dockCollapsed = false;
+  if (nextMenu !== _mainMenu) {
+    _secondaryCollapsed = false;
+  }
+  _mainMenu = nextMenu;
+
   setDockDrawingHidden(false, { immediate: true });
   _applyMenuToDOM();
   applyMainMenuOrderToUI();
-
-  document.querySelectorAll('.main-menu-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.menu === _mainMenu);
-  });
-
-  document.querySelectorAll('.tool-btn').forEach(btn => {
-    btn.classList.remove('active', 'bg-white', 'dark:bg-slate-700', 'text-indigo-600', 'dark:text-indigo-300', 'shadow-sm');
-  });
-  const activeBtn = document.getElementById(`btnTool-${toolName}`);
-  if (activeBtn) {
-    activeBtn.classList.add('active');
-  }
+  _syncMainMenuButtonsUI();
 
   applyActiveToolToUI();
   applyEraserLevelToUI();
-  // La riga "Stile" va aggiornata/nascosta anche per eraser/lasso,
-  // dove applyActiveToolToUI fa return early. Chiamata esplicita.
   applyStrokeStyleToUI();
   applyTextControlsToUI();
   applyLassoControlsToUI();
   _syncPageCursorsForActiveTool();
 
   document.dispatchEvent(new CustomEvent('inknote:tool-changed', { detail: { tool: toolName } }));
+}
+
+function _syncToolColorDots() {
+  const settings = getToolbarSettings();
+  WRITING_TOOLS.forEach(name => {
+    const btn = document.getElementById(`btnTool-${name}`);
+    if (!btn) return;
+    const hex = normalizeHexColor(settings.tools?.[name]?.color, '#000000');
+    btn.style.setProperty('--tool-ink-color', hex);
+  });
 }
 
 export function applyActiveToolToUI() {
@@ -594,10 +645,12 @@ export function applyActiveToolToUI() {
     activeBtn.classList.add('active');
   }
 
+  _syncToolColorDots();
   _syncWritingColorPaletteUI();
 
   if (state.activeTool === 'eraser' || state.activeTool === 'lasso' || state.activeTool === 'text') return;
 
+  const settings = getToolbarSettings();
   const conf = getActiveToolConfig();
 
   const widthSlider = document.getElementById('strokeWidthSlider');
@@ -606,8 +659,23 @@ export function applyActiveToolToUI() {
   if (widthLabel)  widthLabel.innerText = conf.width;
 
   const opacityVal = conf.opacity != null ? conf.opacity : 1.0;
+  const opacityPct = Math.round(opacityVal * 100);
+  const toolOpacitySlider = document.getElementById('toolOpacitySlider');
   const opacityEl = document.getElementById('opacityValue');
-  if (opacityEl) opacityEl.innerText = `${Math.round(opacityVal * 100)}%`;
+  const popOpacitySlider = document.getElementById('popoverOpacitySlider');
+  const popOpacityEl = document.getElementById('popoverOpacityValue');
+  if (toolOpacitySlider) toolOpacitySlider.value = String(opacityPct);
+  if (opacityEl) opacityEl.innerText = `${opacityPct}%`;
+  if (popOpacitySlider) popOpacitySlider.value = String(opacityPct);
+  if (popOpacityEl) popOpacityEl.innerText = `${opacityPct}%`;
+
+  const smoothingVal = typeof conf.smoothing === 'number'
+    ? conf.smoothing
+    : (settings.smoothing ?? 50);
+  const smoothingSlider = document.getElementById('smoothingSlider');
+  const smoothingLabel  = document.getElementById('smoothingValue');
+  if (smoothingSlider) smoothingSlider.value = String(smoothingVal);
+  if (smoothingLabel)  smoothingLabel.innerText = String(smoothingVal);
 
   applyStrokeStyleToUI();
 }
@@ -659,12 +727,19 @@ function _getWritingToolConfigForPalette() {
 }
 
 function _syncWritingColorPaletteUI() {
+  const isEraser = state.activeTool === 'eraser';
+  const palette = document.getElementById('colorPalette');
+  if (palette) {
+    palette.classList.toggle('is-eraser-inert', isEraser);
+    palette.setAttribute('aria-disabled', isEraser ? 'true' : 'false');
+  }
+
   const conf = _getWritingToolConfigForPalette();
   const activeHex = normalizeHexColor(conf.color, '#000000');
 
   let matchedPresetOrRecent = false;
   document.querySelectorAll('#colorPalette .color-swatch').forEach(el => {
-    const match = colorsEqual(el.dataset.color, activeHex);
+    const match = !isEraser && colorsEqual(el.dataset.color, activeHex);
     el.classList.toggle('ring-2', match);
     el.classList.toggle('ring-indigo-600', match);
     el.classList.toggle('ring-offset-1', match);
@@ -674,7 +749,7 @@ function _syncWritingColorPaletteUI() {
   });
 
   document.querySelectorAll('#recentColorsContainer .recent-color-swatch').forEach(el => {
-    const match = colorsEqual(el.dataset.color, activeHex);
+    const match = !isEraser && colorsEqual(el.dataset.color, activeHex);
     el.classList.toggle('ring-2', match);
     el.classList.toggle('ring-indigo-600', match);
     el.classList.toggle('ring-offset-1', match);
@@ -690,12 +765,13 @@ function _syncWritingColorPaletteUI() {
   }
   if (trigger) {
     trigger.style.setProperty('--custom-color-value', activeHex);
-    const highlightCustom = !matchedPresetOrRecent;
+    const highlightCustom = !isEraser && !matchedPresetOrRecent;
     trigger.classList.toggle('ring-2', highlightCustom);
     trigger.classList.toggle('ring-indigo-600', highlightCustom);
     trigger.classList.toggle('ring-offset-1', highlightCustom);
     trigger.classList.toggle('ring-offset-white', highlightCustom);
     trigger.classList.toggle('dark:ring-offset-slate-900', highlightCustom);
+    trigger.disabled = isEraser;
   }
 }
 
@@ -741,6 +817,7 @@ export function renderRecentColors() {
         btn.title = color.toUpperCase();
         btn.setAttribute('aria-label', `Colore recente ${color.toUpperCase()}`);
         btn.addEventListener('click', () => {
+          if (state.activeTool === 'eraser') return;
           _colorPopover.clearPendingRecent();
           selectColor(color, btn, { commitRecent: false });
         });
@@ -769,6 +846,8 @@ export function selectColor(colorHex, _element = null, opts = {}) {
     tools: { ...current.tools, [toolName]: { ...tool, color: norm } }
   });
 
+  _syncToolColorDots();
+
   if (opts.commitRecent === true) {
     saveRecentColor(norm, toolName);
   } else {
@@ -784,7 +863,7 @@ export function selectColor(colorHex, _element = null, opts = {}) {
 }
 
 export function updateStrokeWidth(val) {
-  const width = parseInt(val);
+  const width = parseInt(val, 10);
   const current = getToolbarSettings();
   const toolName = getActiveTool();
   const tool = current.tools[toolName];
@@ -797,7 +876,7 @@ export function updateStrokeWidth(val) {
 }
 
 export function updateOpacity(val) {
-  const raw = parseInt(val);
+  const raw = parseInt(val, 10);
   const opacity = Math.max(0.1, Math.min(1.0, raw / 100));
   const current = getToolbarSettings();
   const toolName = getActiveTool();
@@ -807,8 +886,15 @@ export function updateOpacity(val) {
     tools: { ...current.tools, [toolName]: { ...tool, opacity } }
   });
   _colorPopover.refreshPreview();
+  const pct = Math.round(opacity * 100);
   const opacityEl = document.getElementById('opacityValue');
-  if (opacityEl) opacityEl.innerText = `${Math.round(opacity * 100)}%`;
+  const toolOpacitySlider = document.getElementById('toolOpacitySlider');
+  const popOpacityEl = document.getElementById('popoverOpacityValue');
+  const popOpacitySlider = document.getElementById('popoverOpacitySlider');
+  if (opacityEl) opacityEl.innerText = `${pct}%`;
+  if (toolOpacitySlider) toolOpacitySlider.value = String(pct);
+  if (popOpacityEl) popOpacityEl.innerText = `${pct}%`;
+  if (popOpacitySlider) popOpacitySlider.value = String(pct);
 }
 
 // ============================================================
@@ -950,12 +1036,23 @@ export function applySnapTogglesToUI() {
 }
 
 // ============================================================
-// SMOOTHING
+// SMOOTHING (indipendente per strumento di scrittura)
 // ============================================================
 
 export function updateSmoothing(val) {
-  const intVal = parseInt(val);
-  updateToolbarSettings({ smoothing: intVal });
+  const parsed = parseInt(val, 10);
+  const intVal = Number.isFinite(parsed) ? Math.max(0, Math.min(100, parsed)) : 50;
+  const current = getToolbarSettings();
+  const toolName = getActiveTool();
+  const tool = current.tools?.[toolName];
+  if (tool) {
+    updateToolbarSettings({
+      smoothing: intVal,
+      tools: { ...current.tools, [toolName]: { ...tool, smoothing: intVal } }
+    });
+  } else {
+    updateToolbarSettings({ smoothing: intVal });
+  }
   const label = document.getElementById('smoothingValue');
   if (label) label.innerText = intVal;
 }
@@ -984,22 +1081,184 @@ export function selectEraserLevel(level) {
 }
 
 // ============================================================
-// PAGE POPOVER (Foglio)
+// POPOVER CONFIGURAZIONE STRUMENTO (#toolConfigPopover)
+// ============================================================
+
+function _positionAnchoredPopover(popover, trigger, fallbackWidth, fallbackHeight) {
+  if (!popover || !trigger) return;
+  const r = trigger.getBoundingClientRect();
+  if (!r || (r.width === 0 && r.height === 0)) return;
+  const pos = computeFloatingMenuPosition({
+    triggerRect: r,
+    menuWidth: popover.offsetWidth || fallbackWidth,
+    menuHeight: popover.offsetHeight || fallbackHeight,
+    viewportRect: getVisualViewportRect(),
+    align: 'center',
+    gap: 8,
+    margin: 8
+  });
+  popover.style.left = `${pos.left}px`;
+  popover.style.top = `${pos.top}px`;
+}
+
+function _setupToolConfigPopover() {
+  const popover = document.getElementById('toolConfigPopover');
+  if (!popover) return;
+
+  document.getElementById('closeToolConfigBtn')
+    ?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      hideToolConfigPopover();
+    });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!isToolConfigPopoverOpen()) return;
+    if (popover.contains(e.target)) return;
+    const activeTrigger = _toolConfigOpenFor
+      ? document.getElementById(`btnTool-${_toolConfigOpenFor}`)
+      : null;
+    if (activeTrigger?.contains(e.target)) return;
+    hideToolConfigPopover();
+  });
+}
+
+export function isToolConfigPopoverOpen() {
+  const popover = document.getElementById('toolConfigPopover');
+  return Boolean(popover && !popover.classList.contains('hidden'));
+}
+
+export function showToolConfigPopover(toolName, triggerEl = null) {
+  const popover = document.getElementById('toolConfigPopover');
+  const trigger = triggerEl || document.getElementById(`btnTool-${toolName}`);
+  if (!popover || !trigger || !STATIONERY_TOOLS.includes(toolName)) return;
+
+  closeAllEditorMenus({ keep: 'toolConfigPopover' });
+  _toolConfigOpenFor = toolName;
+
+  const titleEl = document.getElementById('toolConfigTitle');
+  if (titleEl) titleEl.textContent = TOOL_LABELS[toolName] || 'Strumento';
+
+  const isEraser = toolName === 'eraser';
+  document.getElementById('toolConfigStrokeSection')?.classList.toggle('hidden', isEraser);
+  document.getElementById('toolConfigEraserSection')?.classList.toggle('hidden', !isEraser);
+
+  if (isEraser) {
+    applyEraserLevelToUI();
+  } else {
+    applyActiveToolToUI();
+    applyStrokeStyleToUI();
+  }
+
+  popover.classList.remove('hidden');
+  document.querySelectorAll('.tool-btn--stationery').forEach(btn => {
+    btn.setAttribute('aria-expanded', btn.dataset.tool === toolName ? 'true' : 'false');
+  });
+
+  _positionAnchoredPopover(popover, trigger, 248, isEraser ? 210 : 270);
+}
+
+export function hideToolConfigPopover() {
+  const popover = document.getElementById('toolConfigPopover');
+  if (popover) popover.classList.add('hidden');
+  _toolConfigOpenFor = null;
+  document.querySelectorAll('.tool-btn--stationery').forEach(btn => {
+    btn.setAttribute('aria-expanded', 'false');
+  });
+}
+
+export function toggleToolConfigPopover(toolName, triggerEl = null) {
+  if (isToolConfigPopoverOpen() && _toolConfigOpenFor === toolName) {
+    hideToolConfigPopover();
+  } else {
+    showToolConfigPopover(toolName, triggerEl);
+  }
+}
+
+function _repositionToolConfigPopover() {
+  if (!isToolConfigPopoverOpen() || !_toolConfigOpenFor) return;
+  const popover = document.getElementById('toolConfigPopover');
+  const trigger = document.getElementById(`btnTool-${_toolConfigOpenFor}`);
+  _positionAnchoredPopover(popover, trigger, 248, _toolConfigOpenFor === 'eraser' ? 210 : 270);
+}
+
+// ============================================================
+// POPOVER FORME (#shapesPopover) — dropdown rapido da "Forme"
+// ============================================================
+
+function _setupShapesPopover() {
+  const popover = document.getElementById('shapesPopover');
+  if (!popover) return;
+
+  document.getElementById('closeShapesPopoverBtn')
+    ?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      hideShapesPopover();
+    });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!isShapesPopoverOpen()) return;
+    if (popover.contains(e.target)) return;
+    const trigger = document.getElementById('menuBtn-shapes');
+    if (trigger?.contains(e.target)) return;
+    hideShapesPopover();
+  });
+}
+
+export function isShapesPopoverOpen() {
+  const popover = document.getElementById('shapesPopover');
+  return Boolean(popover && !popover.classList.contains('hidden'));
+}
+
+export function showShapesPopover() {
+  const popover = document.getElementById('shapesPopover');
+  const trigger = document.getElementById('menuBtn-shapes');
+  if (!popover || !trigger) return;
+
+  closeAllEditorMenus({ keep: 'shapesPopover' });
+  applySnapTogglesToUI();
+  popover.classList.remove('hidden');
+  _syncMainMenuButtonsUI();
+  _positionAnchoredPopover(popover, trigger, 276, 235);
+}
+
+export function hideShapesPopover() {
+  const popover = document.getElementById('shapesPopover');
+  if (popover) popover.classList.add('hidden');
+  _syncMainMenuButtonsUI();
+}
+
+export function toggleShapesPopover() {
+  if (isShapesPopoverOpen()) hideShapesPopover();
+  else showShapesPopover();
+}
+
+function _repositionShapesPopover() {
+  if (!isShapesPopoverOpen()) return;
+  const popover = document.getElementById('shapesPopover');
+  const trigger = document.getElementById('menuBtn-shapes');
+  _positionAnchoredPopover(popover, trigger, 276, 235);
+}
+
+// ============================================================
+// PAGE POPOVER (Foglio) — dropdown rapido ancorato a "Foglio"
 // ============================================================
 
 function _setupPagePopover() {
+  const popover = document.getElementById('pagePopover');
+  if (!popover) return;
+
+  document.getElementById('closePagePopoverBtn')
+    ?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      hidePagePopover();
+    });
+
   document.querySelectorAll('.page-pattern-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       changeBackgroundPattern(btn.dataset.pattern);
       _setActivePatternButton(btn.dataset.pattern);
       hidePagePopover();
-      _mainMenu = 'writing';
-      _applyMenuToDOM();
-      applyMainMenuOrderToUI();
-      document.querySelectorAll('.main-menu-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.menu === 'writing');
-      });
     });
   });
 
@@ -1014,6 +1273,19 @@ function _setupPagePopover() {
       e.stopPropagation();
       resetPageColors();
     });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!isPagePopoverOpen()) return;
+    if (popover.contains(e.target)) return;
+    const trigger = document.getElementById('menuBtn-page');
+    if (trigger?.contains(e.target)) return;
+    hidePagePopover();
+  });
+}
+
+export function isPagePopoverOpen() {
+  const popover = document.getElementById('pagePopover');
+  return Boolean(popover && !popover.classList.contains('hidden'));
 }
 
 export function updatePaperColor(hex) {
@@ -1072,16 +1344,32 @@ function _redrawAllPagesThrottled() {
 
 export function showPagePopover() {
   const popover = document.getElementById('pagePopover');
-  if (!popover) return;
+  const trigger = document.getElementById('menuBtn-page');
+  if (!popover || !trigger) return;
   closeAllEditorMenus({ keep: 'pagePopover' });
   _setActivePatternButton(state.bgPattern);
   applyPageColorsToUI();
   popover.classList.remove('hidden');
+  _syncMainMenuButtonsUI();
+  _positionAnchoredPopover(popover, trigger, 260, 270);
 }
 
 export function hidePagePopover() {
   const popover = document.getElementById('pagePopover');
   if (popover) popover.classList.add('hidden');
+  _syncMainMenuButtonsUI();
+}
+
+export function togglePagePopover() {
+  if (isPagePopoverOpen()) hidePagePopover();
+  else showPagePopover();
+}
+
+function _repositionPagePopover() {
+  if (!isPagePopoverOpen()) return;
+  const popover = document.getElementById('pagePopover');
+  const trigger = document.getElementById('menuBtn-page');
+  _positionAnchoredPopover(popover, trigger, 260, 270);
 }
 
 function _setActivePatternButton(pattern) {
@@ -1193,10 +1481,18 @@ function _tryShowMenu(menu) {
 // ============================================================
 
 function _setupDockButtons() {
-  ['pen', 'pencil', 'marker', 'highlighter'].forEach(name => {
+  STATIONERY_TOOLS.forEach(name => {
     const btn = document.getElementById(`btnTool-${name}`);
     if (!btn) return;
-    btn.addEventListener('click', () => setTool(name));
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.activeTool === name) {
+        toggleToolConfigPopover(name, btn);
+      } else {
+        closeAllEditorMenus();
+        setTool(name);
+      }
+    });
   });
 
   document.querySelectorAll('.eraser-level-btn').forEach(btn => {
@@ -1228,17 +1524,6 @@ function _setupDockButtons() {
     });
   });
 
-  document.getElementById('opacityBtn')
-    ?.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (_colorPopover.isOpenFor(e.currentTarget)) {
-        hideColorPickerPopover();
-      } else {
-        showColorPickerPopover(e.currentTarget);
-      }
-    });
-
   // Stile tratto
   document.querySelectorAll('.stroke-style-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
@@ -1252,13 +1537,13 @@ function _setupDockButtons() {
 }
 
 // ============================================================
-// DOCK TESTO
+// DOCK TESTO (#secondaryPanel-text)
 // ============================================================
 
 const TEXT_SIZE_PRESETS = [12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 60];
 
 function _setupTextDockControls() {
-  const dock = document.getElementById('dockText');
+  const dock = document.getElementById('secondaryPanel-text');
   if (!dock) return;
 
   // Evita che i click sui pulsanti rubino il focus durante la digitazione
@@ -1380,11 +1665,11 @@ export function applyTextControlsToUI() {
 }
 
 // ============================================================
-// DOCK SELEZIONE (#dockSelection)
+// DOCK SELEZIONE (#secondaryPanel-selection)
 // ============================================================
 
 function _setupSelectionDockControls() {
-  const dock = document.getElementById('dockSelection');
+  const dock = document.getElementById('secondaryPanel-selection');
   if (!dock) return;
 
   dock.querySelectorAll('.lasso-mode-btn').forEach(btn => {
@@ -1467,11 +1752,25 @@ const _colorPopover = createColorPopoverController({
 });
 
 export function showColorPickerPopover(triggerEl = null) {
+  if (state.activeTool === 'eraser') return;
   _colorPopover.show(triggerEl);
 }
 
 export function repositionColorPickerPopover() {
   _colorPopover.reposition();
+}
+
+export function repositionEditorPopovers() {
+  _colorPopover.reposition();
+  _repositionToolConfigPopover();
+  _repositionShapesPopover();
+  _repositionPagePopover();
+}
+
+export function isAnyEditorPopoverOpen() {
+  const cp = document.getElementById('colorPickerPopover');
+  const cpOpen = Boolean(cp && !cp.classList.contains('hidden'));
+  return isToolConfigPopoverOpen() || isShapesPopoverOpen() || isPagePopoverOpen() || cpOpen || isFloatingMenuOpen();
 }
 
 export function hideColorPickerPopover() {

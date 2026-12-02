@@ -154,43 +154,247 @@ body.dark .main-menu-btn.active {
 }
 
 /* ============================================================
-   POPOVER FOGLIO — stesso pattern del dock:
-   width: max-content + min-width per non collassare.
+   RIGA 2 DINAMICA (#secondaryToolbar)
    ============================================================ */
 
-#pagePopover {
-  position: fixed;
-  top: 60px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 36;
-
-  width: max-content;
-  min-width: 248px;
-  max-width: calc(100vw - 16px);
-
-  background: var(--ink-bg-surface);
-  border: 1px solid var(--ink-border);
-  border-radius: 12px;
-  box-shadow: var(--ink-elevation-float);
-  padding: 12px;
-  animation: uiDockEnter .14s ease-out;
-  transition: opacity .12s ease;
+#editorTopBar {
+  position: relative;
 }
 
-body.dock-auto-hidden #pagePopover {
+.secondary-toolbar-clip {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  overflow: hidden;
+  padding-bottom: 10px;
+  margin-bottom: -10px;
+  pointer-events: none;
+  z-index: 29;
+}
+
+.secondary-toolbar {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  background: var(--ink-bg-surface);
+  box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.08);
+  pointer-events: auto;
+  transform: translateY(0);
+  opacity: 1;
+  visibility: visible;
+  transition:
+    transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.16s ease,
+    visibility 0s linear 0s;
+  will-change: transform, opacity;
+  z-index: 29;
+}
+
+body.dark .secondary-toolbar {
+  box-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.45);
+}
+
+body:not(.compact-mode).dock-auto-hidden #secondaryToolbar,
+body:not(.compact-mode).secondary-toolbar-collapsed #secondaryToolbar {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    transform 0.2s cubic-bezier(0.4, 0, 1, 1),
+    opacity 0.14s ease,
+    visibility 0s linear 0.2s;
+}
+
+body.dock-auto-hidden #toolConfigPopover,
+body.dock-auto-hidden #shapesPopover,
+body.dock-auto-hidden #pagePopover,
+body.secondary-toolbar-collapsed #toolConfigPopover {
   opacity: 0 !important;
   pointer-events: none !important;
 }
 
-#pagePopover.hidden {
+.secondary-toolbar-panel {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.secondary-toolbar-panel.hidden {
   display: none !important;
 }
 
-body.dark #pagePopover {
-  background: var(--ink-bg-surface);
-  border-color: var(--ink-border);
-  box-shadow: var(--ink-elevation-float);
+.secondary-toolbar-scroll {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.45rem;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding: 2px 4px;
+}
+
+.secondary-toolbar-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+#secondaryToolbar .ui-dock-group {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  width: max-content;
+  max-width: none;
+}
+
+#secondaryToolbar .ui-dock-btn,
+#secondaryToolbar .ui-dock-select,
+#secondaryToolbar .ui-dock-toggle,
+#secondaryToolbar .ui-dock-divider {
+  flex-shrink: 0;
+}
+
+/* Pulsanti cancelleria con indicatore colore + chevron configurazione */
+.tool-btn--stationery {
+  position: relative;
+  gap: 0.2rem;
+  padding-left: var(--dock-px, 10px);
+  padding-right: calc(var(--dock-px, 10px) - 2px);
+}
+
+.tool-color-dot {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 2.5px;
+  border-radius: 9999px;
+  background-color: var(--tool-ink-color, #000000);
+  opacity: 0.85;
+  transition: width 0.12s ease, opacity 0.12s ease;
+}
+
+.tool-btn--stationery.active .tool-color-dot {
+  width: 18px;
+  opacity: 1;
+}
+
+.tool-btn-chevron {
+  width: 10px;
+  height: 10px;
+  opacity: 0;
+  margin-left: -1px;
+  transition: opacity 0.12s ease, transform 0.15s ease;
+  flex-shrink: 0;
+}
+
+.tool-btn--stationery:hover .tool-btn-chevron {
+  opacity: 0.45;
+}
+
+.tool-btn--stationery.active .tool-btn-chevron {
+  opacity: 0.85;
+}
+
+.tool-btn--stationery[aria-expanded="true"] .tool-btn-chevron {
+  opacity: 1;
+  transform: rotate(180deg);
+}
+
+/* Palette inerte quando Gomma è attiva */
+#colorPalette.is-eraser-inert {
+  opacity: 0.36;
+  pointer-events: none;
+  filter: grayscale(0.35);
+}
+
+/* ============================================================
+   POPOVER RAPIDI (#pagePopover, #shapesPopover, #toolConfigPopover)
+   ============================================================ */
+
+#pagePopover,
+#shapesPopover,
+#toolConfigPopover {
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 12px;
+  animation: uiMenuEnter .14s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity .12s ease;
+}
+
+#pagePopover {
+  min-width: 248px;
+}
+
+#shapesPopover {
+  width: 276px;
+}
+
+#toolConfigPopover {
+  width: 248px;
+}
+
+#pagePopover.hidden,
+#shapesPopover.hidden,
+#toolConfigPopover.hidden {
+  display: none !important;
+}
+
+.shapes-popover-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.tool-config-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tool-config-section.hidden {
+  display: none !important;
+}
+
+.tool-config-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tool-config-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tool-config-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ink-text-secondary);
+}
+
+.tool-config-styles {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.tool-config-styles .ui-dock-btn--style {
+  flex: 1 1 0;
+  width: auto;
+  height: 30px;
 }
 
 .page-popover-title {
@@ -279,8 +483,6 @@ body.dark .page-pattern-btn.active {
   border-color: var(--ink-accent-border);
 }
 
-/* Stili Menu ⋯ centralizzati in src/style.css (.ui-menu / <ink-menu>) */
-
 /* ============================================================
    HANDEDNESS
    ============================================================ */
@@ -290,8 +492,6 @@ body.handed-left header {
 
 /* ============================================================
    COMPACT MODE (fullscreen nell'editor)
-   Mantiene accessibili: Torna alla libreria (icona), mainMenuBar,
-   Menu ⋯, Impostazioni, Esci fullscreen e Account utente.
    ============================================================ */
 
 body.compact-mode #headerLeft > .min-w-0,
@@ -328,7 +528,7 @@ body.compact-mode #headerRight .dock-icon-btn {
 body.compact-mode #mainHeader {
   display: inline-flex;
   position: fixed;
-  top: 12px;
+  top: 10px;
   left: 50%;
   transform: translateX(-50%);
   width: auto;
@@ -344,6 +544,40 @@ body.compact-mode #mainHeader {
   gap: 4px;
 }
 
+body.compact-mode .secondary-toolbar-clip {
+  display: contents;
+}
+
+body.compact-mode #secondaryToolbar {
+  position: fixed;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  min-height: 0;
+  padding: 4px 10px;
+  background: rgba(255, 255, 255, 0.94);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--ink-border);
+  border-radius: 12px;
+  box-shadow: var(--ink-elevation-float);
+  z-index: 41;
+}
+
+body.compact-mode.dock-auto-hidden #secondaryToolbar,
+body.compact-mode.secondary-toolbar-collapsed #secondaryToolbar {
+  transform: translate(-50%, -52px) scale(0.96);
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    transform 0.2s cubic-bezier(0.4, 0, 1, 1),
+    opacity 0.14s ease,
+    visibility 0s linear 0.2s;
+}
+
 body.compact-mode #mainMenuBar {
   overflow-x: auto;
   scrollbar-width: none;
@@ -354,18 +588,15 @@ body.compact-mode #mainMenuBar::-webkit-scrollbar {
   display: none;
 }
 
-body.compact-mode.dark #mainHeader {
+body.compact-mode.dark #mainHeader,
+body.compact-mode.dark #secondaryToolbar {
   background: rgba(24, 25, 28, 0.94);
   border-color: var(--ink-border);
   box-shadow: var(--ink-elevation-float);
 }
 
-body.compact-mode #pagePopover {
-  top: 76px;
-}
-
 /* ============================================================
-   RESPONSIVE — mainbar
+   RESPONSIVE — mainbar & riga 2
    ============================================================ */
 
 @media (min-width: 768px) {
@@ -414,6 +645,11 @@ body.compact-mode #pagePopover {
   #mainHeader {
     padding: 4px 10px;
     gap: 6px;
+  }
+
+  #secondaryToolbar {
+    padding-left: 8px;
+    padding-right: 8px;
   }
 
   #headerLeft {
@@ -472,6 +708,37 @@ body.compact-mode #pagePopover {
   }
 }
 
+@media (max-width: 640px) {
+  #secondaryToolbar .secondary-toolbar-scroll {
+    gap: 0.35rem;
+  }
+
+  #secondaryToolbar .ui-dock-group {
+    flex-wrap: nowrap;
+    width: max-content;
+    max-width: none;
+    gap: 3px;
+  }
+
+  #secondaryToolbar .ui-dock-divider {
+    display: block;
+    height: 18px;
+    flex-shrink: 0;
+  }
+
+  #secondaryToolbar .ui-dock-btn.text-dock-btn,
+  #secondaryToolbar .ui-dock-select,
+  #secondaryToolbar .ui-dock-toggle {
+    flex-shrink: 0;
+  }
+
+  #pagePopover,
+  #shapesPopover,
+  #toolConfigPopover {
+    padding: 10px;
+  }
+}
+
 @media (max-width: 480px) {
   #mainHeader {
     padding: 4px 8px;
@@ -482,6 +749,11 @@ body.compact-mode #pagePopover {
     max-width: calc(100vw - 12px);
     padding: 4px 6px;
     gap: 4px;
+  }
+
+  body.compact-mode #secondaryToolbar {
+    max-width: calc(100vw - 12px);
+    padding: 4px 6px;
   }
 
   #headerRight {
@@ -512,11 +784,35 @@ body.compact-mode #pagePopover {
     height: 34px;
     padding: 0;
   }
-}
 
-@media (max-width: 640px) {
-  #pagePopover {
-    padding: 10px;
+  #secondaryToolbar {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+
+  #secondaryToolbar .secondary-toolbar-scroll {
+    gap: 0.25rem;
+  }
+
+  #secondaryToolbar .ui-dock-group {
+    flex-wrap: nowrap;
+    width: max-content;
+    max-width: none;
+    gap: 2px;
+  }
+
+  #secondaryToolbar .tool-btn--stationery {
+    height: 36px;
+    padding-left: 5px;
+    padding-right: 4px;
+    gap: 0.1rem;
+  }
+
+  #secondaryToolbar .ui-dock-swatch,
+  #secondaryToolbar .ui-dock-color-trigger,
+  #secondaryToolbar .ui-dock-color-picker {
+    width: 20px;
+    height: 20px;
   }
 }
 
@@ -614,7 +910,7 @@ body.dark .page-colors-reset:hover {
 }
 
 /* ============================================================
-   DRAG & DROP MAINBAR (long-press)
+   DRAG & DROP MAINBAR & STRUMENTI SCRITTURA (long-press)
    ============================================================ */
 
 body.menu-dragging,
@@ -682,21 +978,13 @@ body.dark .main-menu-btn.will-hide {
 }
 
 #mainMenuBar.drop-outside {
-  /* Feedback visivo quando il puntatore è "fuori" (intent: nascondi) */
   outline: 2px dashed #ef4444;
   outline-offset: 4px;
   border-radius: 12px;
 }
 
-/* Stili voci "Modalità nascoste" gestiti da .ui-menu-item */
-
 /* ============================================================
-   SVG ICONS (Lucide) — dimensioni e comportamento
-   - .ui-icon:   18px, per mainbar e header (dimensione standard)
-   - .ui-icon-sm: 16px, per icone secondarie accanto a testo
-   - .ui-icon-dock: 22px, per i tool del dock Writing
-   Usano stroke currentColor → ereditano light/dark/active senza
-   regole extra.
+   SVG ICONS (Lucide)
    ============================================================ */
 
 .ui-icon {
@@ -723,11 +1011,7 @@ body.dark .main-menu-btn.will-hide {
 body[data-dock-size="small"] .ui-icon-dock { width: 18px; height: 18px; }
 body[data-dock-size="large"] .ui-icon-dock { width: 26px; height: 26px; }
 
-/* ---- Compact mode: mainbar compatta, icone leggermente più piccole ---- */
-
 body.compact-mode .ui-icon { width: 16px; height: 16px; }
-
-/* ---- Mainbar menu button: allinea icona e label ---- */
 
 .main-menu-btn > * { pointer-events: none; }
 
@@ -735,7 +1019,9 @@ body.compact-mode .ui-icon { width: 16px; height: 16px; }
    PRINT
    ============================================================ */
 @media print {
-  header, .ui-dock, ink-tool-dock, .context-dock, #pagePopover, .ui-menu, ink-menu, .ui-menu-backdrop, #colorPickerPopover {
+  #editorTopBar, #secondaryToolbar, header, .ui-dock, ink-tool-dock, .context-dock,
+  #pagePopover, #shapesPopover, #toolConfigPopover,
+  .ui-menu, ink-menu, .ui-menu-backdrop, #colorPickerPopover {
     display: none !important;
   }
 }

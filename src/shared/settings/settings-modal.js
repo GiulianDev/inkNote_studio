@@ -188,6 +188,8 @@ export function openSettingsModal() {
   if (libTextEl) libTextEl.checked = !!s.libraryShowTextBelow;
   const fingerEl = document.getElementById('palmRejectionCheck');
   if (fingerEl) fingerEl.checked = s.palmRejection === false;
+  const hLockEl = document.getElementById('horizontalScrollLockCheck');
+  if (hLockEl) hLockEl.checked = s.horizontalScrollLock !== false;
 
   _setValue('pressureSensitivitySlider', s.pressureSensitivity);
   _setValue('pressureLightSlider',       s.pressureLight);
@@ -247,6 +249,8 @@ export function confirmSettings() {
   const libraryShowTextBelow = libTextEl ? !!libTextEl.checked : !!s.libraryShowTextBelow;
   const fingerEl     = document.getElementById('palmRejectionCheck');
   const palmRejection = fingerEl ? !fingerEl.checked : s.palmRejection;
+  const hLockEl      = document.getElementById('horizontalScrollLockCheck');
+  const horizontalScrollLock = hLockEl ? !!hLockEl.checked : s.horizontalScrollLock !== false;
 
   const pressureSensitivity = _getIntValue('pressureSensitivitySlider', s.pressureSensitivity);
   const pressureLight       = _getIntValue('pressureLightSlider', s.pressureLight);
@@ -263,6 +267,7 @@ export function confirmSettings() {
     autoHideDock,
     libraryShowTextBelow,
     palmRejection,
+    horizontalScrollLock,
     pressureSensitivity,
     pressureLight,
     pressureHeavy,
@@ -342,6 +347,11 @@ function _bindAll() {
   document.getElementById('palmRejectionCheck')
     ?.addEventListener('change', (e) => {
       updateSettings({ palmRejection: !e.target.checked }, { persist: false });
+    });
+
+  document.getElementById('horizontalScrollLockCheck')
+    ?.addEventListener('change', (e) => {
+      updateSettings({ horizontalScrollLock: !!e.target.checked }, { persist: false });
     });
 
   [

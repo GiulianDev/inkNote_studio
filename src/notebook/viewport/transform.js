@@ -5,26 +5,20 @@
 // ============================================================
 
 import { viewport, state } from '../../shared/core/state.js';
+import { computeHorizontalBounds } from './viewport-bounds.js';
 
 let _viewportChangeHandler = null;
 export function setViewportChangeHandler(fn) { _viewportChangeHandler = fn; }
 
 // ------------------------------------------------------------
-// CLAMP RIGOROSO (bounded, spostabile fino ai bordi)
+// CLAMP RIGOROSO + CENTRAMENTO STILE GOODNOTES
 // ------------------------------------------------------------
-// Il contenuto può essere spostato liberamente, ma il suo bordo
-// sinistro non può superare il bordo sinistro del viewport, e il
-// suo bordo destro non può superare il bordo destro.
-//
-// Formula unificata (vale per contenuto stretto E largo):
-//   minX = min(0, vw - contentW)
-//   maxX = max(0, vw - contentW)
-//
-// Fix 1: contentW e contentH sono calcolati UNA VOLTA a scale=1
-// (cachati in _clampCache) e moltiplicati per viewport.scale ad
-// ogni chiamata. Così offsetWidth/offsetHeight (che forzano
-// reflow) vengono letti solo quando cambiano pagine o window size,
-// NON ad ogni frame di pinch/zoom.
+// Quando horizontalScrollLock è attivo (default):
+//   - Se il foglio scalato rientra nello schermo, X è centrata.
+//   - Se il foglio scalato supera la larghezza del viewport (zoom-in
+//     o schermo stretto), X può scorrere in orizzontale fino ai bordi.
+// Quando horizontalScrollLock è disattivo:
+//   - Comportamento libero originale [min(0, vw - contentW), max(0, vw - contentW)].
 // ------------------------------------------------------------
 
 let _clampCache = null;
@@ -48,7 +42,9 @@ function _computeClampBounds() {
     const contentW1 = container.offsetWidth;
     const contentH1 = container.offsetHeight;
     if (contentW1 <= 0 || contentH1 <= 0) return null;
-    base = { key: cacheKey, vw, vh, contentW1, contentH1 };
+    const firstPage = state.pages[0]?.wrapper || container.querySelector('.page-wrapper');
+    const pageW1 = (firstPage && firstPage.offsetWidth > 0) ? firstPage.offsetWidth : contentW1;
+    base = { key: cacheKey, vw, vh, contentW1, contentH1, pageW1 };
     _clampCache = base;
   }
 
@@ -57,15 +53,23 @@ function _computeClampBounds() {
   const vh = base.vh;
   const contentW = base.contentW1 * viewport.scale;
   const contentH = base.contentH1 * viewport.scale;
+  const pageW = base.pageW1 * viewport.scale;
 
   const TOP_OVERSCROLL_PX = 160;
   const BOTTOM_OVERSCROLL_PX = 80;
 
-  const deltaX = vw - contentW;
+  const hBounds = computeHorizontalBounds({
+    vw,
+    contentW,
+    pageW,
+    horizontalScrollLock: state.horizontalScrollLock !== false
+  });
   const deltaY = vh - contentH;
   const bounds = {
-    minX: Math.min(0, deltaX),
-    maxX: Math.max(0, deltaX),
+    minX: hBounds.minX,
+    maxX: hBounds.maxX,
+    centeredX: hBounds.centeredX,
+    isLockedCentered: hBounds.isLockedCentered,
     minY: Math.min(0, deltaY - BOTTOM_OVERSCROLL_PX),
     maxY: Math.max(TOP_OVERSCROLL_PX, deltaY)
   };

@@ -341,12 +341,17 @@ function _updateTabTitle() {
 
 function _syncSidebarTop() {
   const header = document.getElementById('mainHeader');
+  const topBar = document.getElementById('editorTopBar') || header;
   const sidebar = document.getElementById('pagesSidebar');
-  if (!header || !sidebar) return;
+  if (!topBar || !sidebar) return;
 
-  const activeDock = document.querySelector('.ui-dock:not(.hidden)');
-  const dockHidden = document.body.classList.contains('dock-auto-hidden') || !activeDock;
-  const dockRect = !dockHidden ? activeDock.getBoundingClientRect() : null;
+  const isCompactMode = document.body.classList.contains('compact-mode');
+  const secondaryToolbar = document.getElementById('secondaryToolbar');
+  const dockHidden =
+    document.body.classList.contains('dock-auto-hidden') ||
+    document.body.classList.contains('secondary-toolbar-collapsed') ||
+    !secondaryToolbar;
+  const dockRect = !dockHidden ? secondaryToolbar.getBoundingClientRect() : null;
   const dockVisible = Boolean(dockRect && dockRect.width > 0 && dockRect.height > 0);
   const sidebarPosition = sidebar.dataset.position === 'right' ? 'right' : 'left';
   const sidebarWidth = sidebar.getBoundingClientRect().width ||
@@ -354,13 +359,14 @@ function _syncSidebarTop() {
     180;
 
   const nextTop = resolveSidebarViewportTop({
-    headerRect: header.getBoundingClientRect(),
+    headerRect: topBar.getBoundingClientRect(),
     dockRect,
     dockVisible,
-    isCompactMode: document.body.classList.contains('compact-mode'),
+    isCompactMode,
     sidebarPosition,
     sidebarWidth,
     viewportWidth: window.innerWidth || document.documentElement.clientWidth || 1024,
+    dockGap: isCompactMode ? 8 : 0,
     lastTop: _lastHeaderTopPx
   });
   if (nextTop === null) return;
@@ -380,15 +386,16 @@ function _scheduleSyncSidebarTop() {
 
 function _observeHeaderHeight() {
   const header = document.getElementById('mainHeader');
-  if (!header) return;
+  const topBar = document.getElementById('editorTopBar');
+  const secondaryToolbar = document.getElementById('secondaryToolbar');
+  if (!header && !topBar) return;
   if (typeof ResizeObserver !== 'undefined' && !_headerResizeObserver) {
     _headerResizeObserver = new ResizeObserver(() => {
       _scheduleSyncSidebarTop();
     });
-    _headerResizeObserver.observe(header);
-    document.querySelectorAll('.ui-dock').forEach((dockEl) => {
-      _headerResizeObserver.observe(dockEl);
-    });
+    if (topBar) _headerResizeObserver.observe(topBar);
+    if (header) _headerResizeObserver.observe(header);
+    if (secondaryToolbar) _headerResizeObserver.observe(secondaryToolbar);
   }
   if (typeof MutationObserver !== 'undefined' && !_dockMutationObserver) {
     _dockMutationObserver = new MutationObserver(() => {
@@ -398,15 +405,19 @@ function _observeHeaderHeight() {
       attributes: true,
       attributeFilter: ['class']
     });
-    document.querySelectorAll('.ui-dock').forEach((dockEl) => {
-      _dockMutationObserver.observe(dockEl, {
+    if (secondaryToolbar) {
+      _dockMutationObserver.observe(secondaryToolbar, {
         attributes: true,
         attributeFilter: ['class']
       });
-    });
+    }
   }
-  header.addEventListener('transitionend', (e) => {
-    if (e.target !== header) return;
+  (topBar || header)?.addEventListener('transitionend', (e) => {
+    if (e.target !== (topBar || header)) return;
+    _scheduleSyncSidebarTop();
+  });
+  secondaryToolbar?.addEventListener('transitionend', (e) => {
+    if (e.target !== secondaryToolbar) return;
     _scheduleSyncSidebarTop();
   });
 }

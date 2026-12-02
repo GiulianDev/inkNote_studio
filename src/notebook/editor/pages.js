@@ -138,9 +138,12 @@ export function getViewportDockClearance() {
   const vp = document.getElementById('viewport');
   if (!vp) return 80;
   const vpRect = vp.getBoundingClientRect();
-  const activeDock = document.querySelector('.ui-dock:not(.hidden), #pagePopover:not(.hidden)');
-  const dockHidden = document.body.classList.contains('dock-auto-hidden') || !activeDock;
-  const dockRect = !dockHidden ? activeDock.getBoundingClientRect() : null;
+  const secToolbar = document.getElementById('secondaryToolbar');
+  const dockHidden =
+    document.body.classList.contains('dock-auto-hidden') ||
+    document.body.classList.contains('secondary-toolbar-collapsed') ||
+    !secToolbar;
+  const dockRect = !dockHidden ? secToolbar.getBoundingClientRect() : null;
   const dockVisible = Boolean(dockRect && dockRect.height > 0 && dockRect.width > 0);
   return computeDockTopClearance({
     viewportTop: vpRect.top,
@@ -163,6 +166,9 @@ export function centerViewport() {
     viewport.x = (vp.clientWidth - PAGE_WIDTH) / 2;
   }
   viewport.y = getViewportDockClearance();
+  const c = clampViewport(viewport.x, viewport.y);
+  viewport.x = c.x;
+  viewport.y = c.y;
   applyTransform();
 }
 
@@ -230,6 +236,9 @@ export function installViewportResizeObserver() {
     _lastVpH = newH;
 
     invalidateClampCache();
+    const c = clampViewport(viewport.x, viewport.y);
+    viewport.x = c.x;
+    viewport.y = c.y;
     applyTransform();
   });
 
@@ -596,3 +605,16 @@ function restorePageFromSnapshot(snap) {
 }
 
 on('history:restore', restorePageFromSnapshot);
+
+on('settings:changed', ({ changed } = {}) => {
+  if (!Array.isArray(changed) || !changed.includes('horizontalScrollLock')) return;
+  if (state.pages.length === 0) return;
+  invalidateClampCache();
+  const c = clampViewport(viewport.x, viewport.y);
+  if (c.x !== viewport.x || c.y !== viewport.y) {
+    viewport.x = c.x;
+    viewport.y = c.y;
+    applyTransform(true);
+    scheduleResolutionRefresh();
+  }
+});

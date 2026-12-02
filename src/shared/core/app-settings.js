@@ -23,7 +23,7 @@ import { emit, on } from './events.js';
 const STORAGE_KEY = 'inknote_settings';
 
 /** Menu validi per la mainbar (allineato a toolbar.js). */
-export const MAIN_MENU_IDS = ['writing', 'text', 'selection', 'shapes', 'eraser', 'page'];
+export const MAIN_MENU_IDS = ['writing', 'text', 'selection', 'shapes', 'page'];
 
 /** Strumenti di scrittura ordinabili nel dock (ordine default: Penna -> Matita -> Stilografica -> Evidenziatore). */
 export const WRITING_TOOL_IDS = ['marker', 'pencil', 'pen', 'highlighter'];
@@ -40,6 +40,7 @@ export const DEFAULT_SETTINGS = {
   pressureSpeedWeight: 20,
   scrollSensitivity: 50,
   palmRejection: true,
+  horizontalScrollLock: true,
   autoHideDock: false,
 
   // Sidebar pagine (thumbnails, drag, delete)
@@ -51,8 +52,8 @@ export const DEFAULT_SETTINGS = {
   },
 
   // Personalizzazione mainbar e ordine strumenti scrittura (gestite da toolbar.js)
-  mainMenuOrder:     ['writing', 'text', 'selection', 'shapes', 'eraser', 'page'],
-  mainMenuHidden:    [],  // max 3 (min 3 visibili)
+  mainMenuOrder:     ['writing', 'text', 'selection', 'shapes', 'page'],
+  mainMenuHidden:    [],  // max 2 (min 3 visibili)
   writingToolsOrder: ['marker', 'pencil', 'pen', 'highlighter'],
 
   // Preferenze libreria (ordinamento, filtro preferiti, vista & testo sotto cover)
@@ -121,6 +122,7 @@ function _normalizeSettings(raw) {
   };
 
   out.autoHideDock = !!out.autoHideDock;
+  out.horizontalScrollLock = out.horizontalScrollLock !== false;
 
   const validSorts = ['updatedAt', 'createdAt', 'title', 'pageCount'];
   if (!validSorts.includes(out.librarySortBy)) out.librarySortBy = 'updatedAt';
@@ -172,6 +174,7 @@ function _syncRuntime(settings) {
   // Derivato: fingerWriting è l'inverso di palmRejection.
   // Letto da gestures.js e dispatcher.js per decidere chi disegna.
   state.fingerWriting = !state.palmRejection;
+  state.horizontalScrollLock = settings.horizontalScrollLock !== false;
   state.settings      = Object.freeze({ ...settings });
 }
 

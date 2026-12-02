@@ -96,7 +96,7 @@ body.pages-sidebar-right:not(.pages-sidebar-open) .pages-sidebar-tab .pages-tab-
 body.pages-sidebar-right.pages-sidebar-open .pages-sidebar-tab .pages-tab-icon-open  { display: block; }
 body.pages-sidebar-right.pages-sidebar-open .pages-sidebar-tab .pages-tab-icon-close { display: none;  }
 
-/* --- Sidebar --- */
+/* --- Sidebar (floating overlay sopra al foglio, stile dock) --- */
 .pages-sidebar {
   position: fixed;
   top: var(--pages-sidebar-header-height);
@@ -107,23 +107,34 @@ body.pages-sidebar-right.pages-sidebar-open .pages-sidebar-tab .pages-tab-icon-c
   flex-direction: column;
   background: var(--ink-bg-surface);
   border-right: 1px solid var(--ink-border);
+  box-shadow: var(--ink-elevation-float);
   touch-action: pan-y;
-  animation: pagesSidebarIn 0.15s ease-out;
+  transition: top 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: pagesSidebarInLeft 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 body.dark .pages-sidebar {
   background: var(--ink-bg-surface);
   border-right-color: var(--ink-border);
+  box-shadow: var(--ink-elevation-float);
 }
 
 .pages-sidebar[data-position="left"]  { left: 0;  border-right: 1px solid var(--ink-border); border-left: none; }
-.pages-sidebar[data-position="right"] { right: 0; border-left: 1px solid var(--ink-border);  border-right: none; }
+.pages-sidebar[data-position="right"] { right: 0; border-left: 1px solid var(--ink-border);  border-right: none; animation-name: pagesSidebarInRight; }
 body.dark .pages-sidebar[data-position="left"]  { border-right-color: var(--ink-border); }
 body.dark .pages-sidebar[data-position="right"] { border-left-color: var(--ink-border); }
 
 .pages-sidebar.hidden { display: none; }
 
-@keyframes pagesSidebarIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pagesSidebarInLeft {
+  from { opacity: 0; transform: translateX(-10px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes pagesSidebarInRight {
+  from { opacity: 0; transform: translateX(10px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
 
 /* --- Header della sidebar --- */
 .pages-sidebar-header {
@@ -347,25 +358,7 @@ body.hcg-sortable-dragging {
   cursor: grabbing;
 }
 
-/* --- Layout PUSH --- */
-body.pages-sidebar-open.pages-sidebar-left #viewport {
-  margin-left: var(--pages-sidebar-width);
-  width: calc(100vw - var(--pages-sidebar-width));
-}
-body.pages-sidebar-open.pages-sidebar-right #viewport {
-  margin-right: var(--pages-sidebar-width);
-  width: calc(100vw - var(--pages-sidebar-width));
-}
-
-/* Compact mode (schermo intero): la sidebar resta disponibile usando --pages-sidebar-header-height */
-body.compact-mode.pages-sidebar-open.pages-sidebar-left #viewport {
-  margin-left: var(--pages-sidebar-width);
-  width: calc(100vw - var(--pages-sidebar-width));
-}
-body.compact-mode.pages-sidebar-open.pages-sidebar-right #viewport {
-  margin-right: var(--pages-sidebar-width);
-  width: calc(100vw - var(--pages-sidebar-width));
-}
+/* Overlay sopra al viewport: il foglio resta fermo e non subisce spostamenti o resize */
 
 /* Mobile & Touch */
 @media (hover: none), (pointer: coarse) {
