@@ -2,18 +2,57 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.3.3",
-  "builtAt": "2026-12-02T15:57:20.896Z",
+  "version": "0.3.8",
+  "builtAt": "2026-12-02T19:50:58.770Z",
   "date": "2026-12-02",
   "currentNotes": [
-    "**Toolbar a due righe stile GoodNotes, popover strumenti, levigatura indipendente e dropdown rapidi (`app-settings.js`, `toolbar-settings.js`, `toolbar.html`, `toolbar.css`, `toolbar.js`, `color-popover.js`, `ui-bindings.js`, `editor.js`, `pages.js`, `pages-sidebar.js`, `floating-menu.js`, `keyboard.js`)**:",
-    "Mantenuta intatta la prima riga dell'header (`#mainHeader`) riducendo il menu centrale a 5 voci (`Scrittura`, `Testo`, `Selezione`, `Forme`, `Foglio`), spostando la **Gomma** insieme a Penna, Matita, Stilografica ed Evidenziatore nella nuova **seconda barra integrata** (`#secondaryToolbar`) insieme alla palette colori rapida (attenuata e inerte quando la Gomma è attiva).",
-    "Introdotto il popover di configurazione strumento (`#toolConfigPopover`) cliccando sullo strumento già attivo in Riga 2: per penne e matite include Spessore, Opacità, **Levigatura indipendente per ogni strumento** e Stile tratto; per l'Evidenziatore Spessore, Opacità e Levigatura; per la Gomma Dimensione, Modalità e Pulisci pagina.",
-    "Convertiti **Forme** (`#shapesPopover`) e **Foglio** (`#pagePopover`) in dropdown rapidi ancorati sotto i rispettivi pulsanti della prima riga senza alterare la seconda barra né lo strumento attivo, aggiornando i calcoli di ingombro per sidebar pagine, HUD Annulla/Ripristina e viewport in modalità standard e schermo intero."
+    "**Hover su strumenti e modalità senza cambio strumento automatico (`toolbar.js`, `toolbar-hover-preview.js`, `toolbar-hover-preview.test.js`, `ui-bindings.js`)**:",
+    "Passando in hover o prossimità penna sugli strumenti di Riga 2 (`Penna`, `Matita`, `Stilografica`, `Evidenziatore`, `Gomma`) o attraversando/entrando nel popover `#toolConfigPopover`, lo strumento attivo selezionato (es. `Gomma`) resta invariato finché l'utente non clicca lo strumento oppure non modifica uno dei suoi parametri.",
+    "Applicato lo stesso comportamento alle voci di Riga 1 (`Scrittura`, `Testo`, `Selezione`): passare in hover e attraversare `#secondaryToolbar` mostra e mantiene visibile solo l'anteprima del pannello senza cambiare `activeTool`, che si aggiorna solo su click esplicito della voce o dei pulsanti strumento/selezione (`Lazo`, `Rettangolo`).",
+    "Modificando un parametro dentro `#toolConfigPopover` (spessore, opacità, levigatura, stile tratto, dimensione o modalità gomma) tramite `resolveConfigPopoverTargetTool` e `resolveToolToActivateOnPopoverEdit`, la modifica viene applicata allo strumento del popover e quest'ultimo viene contestualmente selezionato come strumento attivo mantenendo aperto il popover."
   ],
-  "notesSourceVersion": "0.3.3",
+  "notesSourceVersion": "0.3.8",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.3.8",
+      "date": "2026-12-02",
+      "items": [
+        "**Hover su strumenti e modalità senza cambio strumento automatico (`toolbar.js`, `toolbar-hover-preview.js`, `toolbar-hover-preview.test.js`, `ui-bindings.js`)**:",
+        "Passando in hover o prossimità penna sugli strumenti di Riga 2 (`Penna`, `Matita`, `Stilografica`, `Evidenziatore`, `Gomma`) o attraversando/entrando nel popover `#toolConfigPopover`, lo strumento attivo selezionato (es. `Gomma`) resta invariato finché l'utente non clicca lo strumento oppure non modifica uno dei suoi parametri.",
+        "Applicato lo stesso comportamento alle voci di Riga 1 (`Scrittura`, `Testo`, `Selezione`): passare in hover e attraversare `#secondaryToolbar` mostra e mantiene visibile solo l'anteprima del pannello senza cambiare `activeTool`, che si aggiorna solo su click esplicito della voce o dei pulsanti strumento/selezione (`Lazo`, `Rettangolo`).",
+        "Modificando un parametro dentro `#toolConfigPopover` (spessore, opacità, levigatura, stile tratto, dimensione o modalità gomma) tramite `resolveConfigPopoverTargetTool` e `resolveToolToActivateOnPopoverEdit`, la modifica viene applicata allo strumento del popover e quest'ultimo viene contestualmente selezionato come strumento attivo mantenendo aperto il popover."
+      ]
+    },
+    {
+      "version": "0.3.7",
+      "date": "2026-12-02",
+      "items": [
+        "**Barra secondaria sempre nascosta in `autoHideDock` senza scrittura con le dita (`dock-autohide.js`, `dock-autohide.test.js`, `toolbar.js`, `settings-modal.html`)**:",
+        "Quando **Nascondi barra strumenti mentre scrivi** (`autoHideDock`) è attivo e la **Scrittura con il dito** è disattiva (uso con penna o mouse), la seconda riga della toolbar rimane ora chiusa per impostazione predefinita e non riappare da sola dopo i tratti di penna, aprendosi solo all'hover/prossimità (Surface Pen, mouse o Apple Pencil compatibile) o tramite tap esplicito su Riga 1 e richiudendosi appena si riprende a scrivere o si esce dai menu.",
+        "Quando invece **Scrittura con il dito** è attiva, la seconda barra mantiene il ritorno automatico dopo la breve pausa di inattività (`~1,2 s`)."
+      ]
+    },
+    {
+      "version": "0.3.6",
+      "date": "2026-12-02",
+      "items": [
+        "**Conferma con `Invio` nei titoli di quaderni e raccolte (`library-page.html`, `library-new-modal.js`, `library-modals.js`, `toolbar.html`, `ui-bindings.js`)**:",
+        "Racchiuse le modali **Nuovo Quaderno**, **Nuova/Modifica Raccolta** e **Modifica Quaderno** in un `<form>` dedicato con `enterkeyhint=\"done\"`, pulsante di conferma `type=\"submit\"` e gestione `Enter` / `NumpadEnter` (`!isComposing`), così premendo Invio dopo aver digitato il titolo viene salvato e confermato subito senza andare a capo.",
+        "Aggiunto feedback visivo se si conferma una raccolta o un titolo vuoto e supporto alla conferma rapida con `Invio` anche sul campo `#docTitle` nell'intestazione dell'editor.",
+        "**Chiusura automatica dei menu aperti da hover/prossimità all'uscita del puntatore (`toolbar-hover-preview.js`, `toolbar.js`, `toolbar-hover-preview.test.js`)**:",
+        "Quando `autoHideDock` è attivo, spostando il mouse o la penna fuori da `#secondaryToolbar`, `#toolConfigPopover`, `#shapesPopover` o `#pagePopover` dopo averli aperti o consolidati tramite hover/click con puntatore `mouse`/`pen`, il menu o popover si richiude automaticamente (mantenendo aperto l'insieme finché ci si sposta verso un sottomenu figlio o durante il trascinamento di slider e selettori colore, e lasciando invariata l'interazione `touch`)."
+      ]
+    },
+    {
+      "version": "0.3.5",
+      "date": "2026-12-02",
+      "items": [
+        "**Anteprima all'hover / prossimità penna per Riga 2 e popover strumenti con `autoHideDock` (`toolbar-hover-preview.js`, `toolbar-hover-preview.test.js`, `toolbar.js`, `toolbar.css`)**:",
+        "Quando **Nascondi dock durante la scrittura** (`autoHideDock`) è attivo, passare con mouse o penna in avvicinamento (`pointerType` `mouse` o `pen` con `buttons === 0`) sui pulsanti di Riga 1 (`Scrittura`, `Testo`, `Selezione`, `Forme`, `Foglio`) mostra subito in anteprima la relativa seconda riga (`#secondaryToolbar`) o il rispettivo dropdown rapido senza cambiare strumento né espandere definitivamente la barra; spostando il puntatore all'interno dell'area mostrata l'apertura viene consolidata come da click, mentre uscendone senza entrarvi l'anteprima si richiude ripristinando lo stato precedente.",
+        "Applicata la stessa logica ai singoli strumenti di cancelleria in Riga 2 (`Penna`, `Matita`, `Stilografica`, `Evidenziatore`, `Gomma`) per aprire in anteprima `#toolConfigPopover` con i parametri dello strumento puntato, selezionandolo e mantenendo aperto il popover solo entrando nel menu; i tocchi (`touch`) e il riordino tramite pressione prolungata restano invariati."
+      ]
+    },
     {
       "version": "0.3.4",
       "date": "2026-12-02",
