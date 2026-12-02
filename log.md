@@ -1,5 +1,28 @@
 # InkNote Studio — Changelog
 
+## v0.3.8 — 2026-12-02
+- **Hover su strumenti e modalità senza cambio strumento automatico (`toolbar.js`, `toolbar-hover-preview.js`, `toolbar-hover-preview.test.js`)**:
+  - Passando in hover o prossimità penna sugli strumenti di Riga 2 (`Penna`, `Matita`, `Stilografica`, `Evidenziatore`, `Gomma`) o attraversando/entrando nel popover `#toolConfigPopover`, lo strumento attivo selezionato (es. `Gomma`) resta ora invariato finché l'utente non clicca esplicitamente lo strumento.
+  - Applicato lo stesso comportamento alle voci di Riga 1 (`Scrittura`, `Testo`, `Selezione`): passare in hover e attraversare `#secondaryToolbar` mostra e mantiene visibile solo l'anteprima del pannello senza cambiare `activeTool`, che si aggiorna solo su click esplicito della voce o dei pulsanti strumento/selezione (`Lazo`, `Rettangolo`).
+  - I controlli di spessore, opacità, levigatura e stile tratto in `#toolConfigPopover` agiscono ora sullo strumento mostrato nel popover (`resolveConfigPopoverTargetTool`) lasciando intatto lo strumento attivo corrente.
+
+## v0.3.7 — 2026-12-02
+- **Barra secondaria sempre nascosta in `autoHideDock` senza scrittura con le dita (`dock-autohide.js`, `dock-autohide.test.js`, `toolbar.js`, `settings-modal.html`)**:
+  - Quando **Nascondi barra strumenti mentre scrivi** (`autoHideDock`) è attivo e la **Scrittura con il dito** è disattiva (uso con penna o mouse), la seconda riga della toolbar rimane ora chiusa per impostazione predefinita e non riappare da sola dopo i tratti di penna, aprendosi solo all'hover/prossimità (Surface Pen, mouse o Apple Pencil compatibile) o tramite tap esplicito su Riga 1 e richiudendosi appena si riprende a scrivere o si esce dai menu.
+  - Quando invece **Scrittura con il dito** è attiva, la seconda barra mantiene il ritorno automatico dopo la breve pausa di inattività (`~1,2 s`).
+
+## v0.3.6 — 2026-12-02
+- **Conferma con `Invio` nei titoli di quaderni e raccolte (`library-page.html`, `library-new-modal.js`, `library-modals.js`, `toolbar.html`, `ui-bindings.js`)**:
+  - Racchiuse le modali **Nuovo Quaderno**, **Nuova/Modifica Raccolta** e **Modifica Quaderno** in un `<form>` dedicato con `enterkeyhint="done"`, pulsante di conferma `type="submit"` e gestione `Enter` / `NumpadEnter` (`!isComposing`), così premendo Invio dopo aver digitato il titolo viene salvato e confermato subito senza andare a capo.
+  - Aggiunto feedback visivo se si conferma una raccolta o un titolo vuoto e supporto alla conferma rapida con `Invio` anche sul campo `#docTitle` nell'intestazione dell'editor.
+- **Chiusura automatica dei menu aperti da hover/prossimità all'uscita del puntatore (`toolbar-hover-preview.js`, `toolbar.js`, `toolbar-hover-preview.test.js`)**:
+  - Quando `autoHideDock` è attivo, spostando il mouse o la penna fuori da `#secondaryToolbar`, `#toolConfigPopover`, `#shapesPopover` o `#pagePopover` dopo averli aperti o consolidati tramite hover/click con puntatore `mouse`/`pen`, il menu o popover si richiude automaticamente (mantenendo aperto l'insieme finché ci si sposta verso un sottomenu figlio o durante il trascinamento di slider e selettori colore, e lasciando invariata l'interazione `touch`).
+
+## v0.3.5 — 2026-12-02
+- **Anteprima all'hover / prossimità penna per Riga 2 e popover strumenti con `autoHideDock` (`toolbar-hover-preview.js`, `toolbar-hover-preview.test.js`, `toolbar.js`, `toolbar.css`)**:
+  - Quando **Nascondi dock durante la scrittura** (`autoHideDock`) è attivo, passare con mouse o penna in avvicinamento (`pointerType` `mouse` o `pen` con `buttons === 0`) sui pulsanti di Riga 1 (`Scrittura`, `Testo`, `Selezione`, `Forme`, `Foglio`) mostra subito in anteprima la relativa seconda riga (`#secondaryToolbar`) o il rispettivo dropdown rapido senza cambiare strumento né espandere definitivamente la barra; spostando il puntatore all'interno dell'area mostrata l'apertura viene consolidata come da click, mentre uscendone senza entrarvi l'anteprima si richiude ripristinando lo stato precedente.
+  - Applicata la stessa logica ai singoli strumenti di cancelleria in Riga 2 (`Penna`, `Matita`, `Stilografica`, `Evidenziatore`, `Gomma`) per aprire in anteprima `#toolConfigPopover` con i parametri dello strumento puntato, selezionandolo e mantenendo aperto il popover solo entrando nel menu; i tocchi (`touch`) e il riordino tramite pressione prolungata restano invariati.
+
 ## v0.3.4 — 2026-12-02
 - **Slittamento a scomparsa della seconda riga toolbar e toggle su voce attiva (`dock-autohide.js`, `toolbar.html`, `toolbar.css`, `toolbar.js`, `pages.js`, `pages-sidebar.js`, `ui-bindings.js`, `floating-menu.js`, `settings-modal.html`)**:
   - Ancorata la seconda riga (`#secondaryToolbar`) sotto `#mainHeader` tramite `#secondaryToolbarClip` (`position: absolute; top: 100%; overflow: hidden`) così sia l’**autohide durante la scrittura** (`autoHideDock`) sia la chiusura manuale **fanno scivolare la barra dietro la prima riga** senza lasciare fasce vuote e senza spostare il foglio sotto la penna (inclusa la modalità schermo intero).

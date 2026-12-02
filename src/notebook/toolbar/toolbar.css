@@ -103,14 +103,20 @@ body.dark .main-menu-btn {
   color: var(--ink-text-secondary);
 }
 
-.main-menu-btn:hover {
+.main-menu-btn:hover,
+.main-menu-btn.hover-preview:not(.active) {
   background-color: var(--ink-bg-subtle);
   color: var(--ink-text-primary);
 }
 
-body.dark .main-menu-btn:hover {
+body.dark .main-menu-btn:hover,
+body.dark .main-menu-btn.hover-preview:not(.active) {
   background-color: var(--ink-bg-subtle);
   color: var(--ink-text-primary);
+}
+
+.main-menu-btn.hover-preview:not(.active) {
+  border-color: var(--ink-border-strong);
 }
 
 .main-menu-btn.active {
@@ -199,8 +205,8 @@ body.dark .secondary-toolbar {
   box-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.45);
 }
 
-body:not(.compact-mode).dock-auto-hidden #secondaryToolbar,
-body:not(.compact-mode).secondary-toolbar-collapsed #secondaryToolbar {
+body:not(.compact-mode):not(.dock-hover-preview).dock-auto-hidden #secondaryToolbar,
+body:not(.compact-mode):not(.dock-hover-preview).secondary-toolbar-collapsed #secondaryToolbar {
   transform: translateY(-100%);
   opacity: 0;
   pointer-events: none;
@@ -211,10 +217,10 @@ body:not(.compact-mode).secondary-toolbar-collapsed #secondaryToolbar {
     visibility 0s linear 0.2s;
 }
 
-body.dock-auto-hidden #toolConfigPopover,
-body.dock-auto-hidden #shapesPopover,
-body.dock-auto-hidden #pagePopover,
-body.secondary-toolbar-collapsed #toolConfigPopover {
+body.dock-auto-hidden:not(.dock-popover-hover-preview) #toolConfigPopover,
+body.dock-auto-hidden:not(.dock-popover-hover-preview) #shapesPopover,
+body.dock-auto-hidden:not(.dock-popover-hover-preview) #pagePopover,
+body.secondary-toolbar-collapsed:not(.dock-hover-preview):not(.dock-popover-hover-preview) #toolConfigPopover {
   opacity: 0 !important;
   pointer-events: none !important;
 }
@@ -297,8 +303,13 @@ body.secondary-toolbar-collapsed #toolConfigPopover {
   flex-shrink: 0;
 }
 
-.tool-btn--stationery:hover .tool-btn-chevron {
+.tool-btn--stationery:hover .tool-btn-chevron,
+.tool-btn--stationery.hover-preview .tool-btn-chevron {
   opacity: 0.45;
+}
+
+.tool-btn--stationery.hover-preview:not(.active) {
+  background-color: var(--ink-bg-subtle);
 }
 
 .tool-btn--stationery.active .tool-btn-chevron {
@@ -566,8 +577,8 @@ body.compact-mode #secondaryToolbar {
   z-index: 41;
 }
 
-body.compact-mode.dock-auto-hidden #secondaryToolbar,
-body.compact-mode.secondary-toolbar-collapsed #secondaryToolbar {
+body.compact-mode:not(.dock-hover-preview).dock-auto-hidden #secondaryToolbar,
+body.compact-mode:not(.dock-hover-preview).secondary-toolbar-collapsed #secondaryToolbar {
   transform: translate(-50%, -52px) scale(0.96);
   opacity: 0;
   pointer-events: none;

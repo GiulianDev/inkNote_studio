@@ -40,6 +40,24 @@ export function createNewNotebookModalController({
     if (_modalCtrl) return _modalCtrl;
     const modal = document.getElementById('newNotebookModal');
     if (!modal) return null;
+    const form = modal.querySelector('#newNotebookForm');
+    if (form && !form.dataset.submitBound) {
+      form.dataset.submitBound = '1';
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        confirmCreate();
+      });
+    }
+    const titleInput = modal.querySelector('#modalNbTitle');
+    if (titleInput && !titleInput.dataset.enterBound) {
+      titleInput.dataset.enterBound = '1';
+      titleInput.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.code === 'NumpadEnter') && !e.isComposing) {
+          e.preventDefault();
+          confirmCreate();
+        }
+      });
+    }
     _modalCtrl = registerModal(modal, {
       id: 'newNotebookModal',
       initialFocus: '#modalNbTitle',

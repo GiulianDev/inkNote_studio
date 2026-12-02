@@ -4,7 +4,8 @@ import {
   createDockAutoHideController,
   DOCK_BUFFER_STATES,
   DEFAULT_WRITING_INACTIVITY_MS,
-  resolveSecondaryToolbarMenuAction
+  resolveSecondaryToolbarMenuAction,
+  shouldKeepSecondaryToolbarCollapsedOnAutoHide
 } from './dock-autohide.js';
 
 function createFakeClock(initialMs = 1000) {
@@ -280,3 +281,11 @@ test('resolveSecondaryToolbarMenuAction toggles collapse on active mode and reve
     { kind: 'popover', nextMainMenu: 'writing', nextCollapsed: true, revealAutoHide: true }
   );
 });
+
+test('shouldKeepSecondaryToolbarCollapsedOnAutoHide is true only when autoHideDock is enabled and fingerWriting is disabled', () => {
+  assert.equal(shouldKeepSecondaryToolbarCollapsedOnAutoHide({ autoHideDock: true, fingerWriting: false }), true);
+  assert.equal(shouldKeepSecondaryToolbarCollapsedOnAutoHide({ autoHideDock: true, fingerWriting: true }), false);
+  assert.equal(shouldKeepSecondaryToolbarCollapsedOnAutoHide({ autoHideDock: false, fingerWriting: false }), false);
+  assert.equal(shouldKeepSecondaryToolbarCollapsedOnAutoHide({ autoHideDock: false, fingerWriting: true }), false);
+});
+

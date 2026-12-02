@@ -192,3 +192,20 @@ export function resolveSecondaryToolbarMenuAction({
     revealAutoHide: true
   };
 }
+
+/**
+ * Con `autoHideDock` attivo, se la scrittura con le dita è disattiva (`fingerWriting === false`,
+ * ovvero input con penna o mouse), la seconda barra resta sempre chiusa finché non viene
+ * mostrata tramite hover/prossimità o tap esplicito, senza riapparire automaticamente dopo la scrittura.
+ * Se invece `fingerWriting === true`, ritorna visibile dopo la breve pausa di inattività.
+ *
+ * @param {{ autoHideDock?: boolean, fingerWriting?: boolean }} [opts]
+ * @returns {boolean}
+ */
+export function shouldKeepSecondaryToolbarCollapsedOnAutoHide({
+  autoHideDock = false,
+  fingerWriting = false
+} = {}) {
+  return Boolean(autoHideDock) && !fingerWriting;
+}
+

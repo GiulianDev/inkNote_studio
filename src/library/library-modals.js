@@ -4,6 +4,7 @@
 
 import { escapeHtml } from '../shared/core/helpers.js';
 import { openModalOverlay } from '../shared/ui-components/modal.js';
+import { showToast } from '../shared/ui-components/toast.js';
 
 export const FOLDER_COLORS = [
   { color: '#2563eb', label: 'Cobalto' },
@@ -75,40 +76,43 @@ export function openFolderEditorModal({
           ${modalSubtitle ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(modalSubtitle)}</p>` : ''}
         </div>
 
-        <div class="px-6 py-4 space-y-4 text-xs overflow-y-auto flex-1 custom-scrollbar" style="touch-action: pan-y;">
-          <div>
-            <label for="folderModalNameInput" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Nome Raccolta</label>
-            <input id="folderModalNameInput" type="text" maxlength="80"
-              value="${escapeHtml(startName)}"
-              placeholder="Es. Università, Progetti..."
-              class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-[9px] px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 font-medium text-slate-900 dark:text-white transition">
-          </div>
-          <div>
-            <span class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Colore Raccolta</span>
-            <div id="folderColorSwatches" class="flex items-center flex-wrap gap-2.5 pt-1 pb-1">
-              ${FOLDER_COLORS.map(c => {
-                const active = c.color.toLowerCase() === chosenColor.toLowerCase();
-                return `<button type="button" data-folder-color="${c.color}" title="${c.label}" aria-label="${c.label}"
-                  class="w-7 h-7 rounded-full transition cursor-pointer ${active ? 'ring-2 ring-indigo-600 dark:ring-indigo-400 ring-offset-2 dark:ring-offset-slate-900' : ''}"
-                  style="background-color: ${c.color}; touch-action: manipulation;"></button>`;
-              }).join('')}
+        <form data-modal-form class="flex flex-col flex-1 min-h-0" novalidate>
+          <div class="px-6 py-4 space-y-4 text-xs overflow-y-auto flex-1 custom-scrollbar" style="touch-action: pan-y;">
+            <div>
+              <label for="folderModalNameInput" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Nome Raccolta</label>
+              <input id="folderModalNameInput" type="text" maxlength="80" enterkeyhint="done"
+                value="${escapeHtml(startName)}"
+                placeholder="Es. Università, Progetti..."
+                class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-[9px] px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 font-medium text-slate-900 dark:text-white transition">
+            </div>
+            <div>
+              <span class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Colore Raccolta</span>
+              <div id="folderColorSwatches" class="flex items-center flex-wrap gap-2.5 pt-1 pb-1">
+                ${FOLDER_COLORS.map(c => {
+                  const active = c.color.toLowerCase() === chosenColor.toLowerCase();
+                  return `<button type="button" data-folder-color="${c.color}" title="${c.label}" aria-label="${c.label}"
+                    class="w-7 h-7 rounded-full transition cursor-pointer ${active ? 'ring-2 ring-indigo-600 dark:ring-indigo-400 ring-offset-2 dark:ring-offset-slate-900' : ''}"
+                    style="background-color: ${c.color}; touch-action: manipulation;"></button>`;
+                }).join('')}
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="flex items-center justify-end gap-2 px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 shrink-0">
-          <button type="button" data-modal-cancel style="touch-action: manipulation;"
-            class="px-3.5 py-2 rounded-[9px] text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs cursor-pointer transition">
-            Annulla
-          </button>
-          <button type="button" data-modal-save style="touch-action: manipulation;"
-            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-[9px] cursor-pointer transition">
-            ${isEdit ? 'Salva Modifiche' : 'Crea Raccolta'}
-          </button>
-        </div>
+          <div class="flex items-center justify-end gap-2 px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 shrink-0">
+            <button type="button" data-modal-cancel style="touch-action: manipulation;"
+              class="px-3.5 py-2 rounded-[9px] text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs cursor-pointer transition">
+              Annulla
+            </button>
+            <button type="submit" data-modal-save style="touch-action: manipulation;"
+              class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-[9px] cursor-pointer transition">
+              ${isEdit ? 'Salva Modifiche' : 'Crea Raccolta'}
+            </button>
+          </div>
+        </form>
       </div>
     `;
 
+    const form = overlay.querySelector('[data-modal-form]');
     const nameInput = overlay.querySelector('#folderModalNameInput');
     let settled = false;
     const finish = (result) => {
@@ -137,14 +141,20 @@ export function openFolderEditorModal({
     const submit = () => {
       const name = (nameInput?.value || '').trim();
       if (!name) {
+        showToast('Inserisci un nome per la raccolta', '⚠️');
         nameInput?.focus();
         return;
       }
       cleanup({ name, color: chosenColor });
     };
 
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      submit();
+    });
+
     nameInput?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
+      if ((e.key === 'Enter' || e.code === 'NumpadEnter') && !e.isComposing) {
         e.preventDefault();
         submit();
       }
@@ -161,7 +171,6 @@ export function openFolderEditorModal({
     });
 
     overlay.querySelector('[data-modal-cancel]')?.addEventListener('click', () => cleanup(null));
-    overlay.querySelector('[data-modal-save]')?.addEventListener('click', submit);
   });
 }
 
@@ -181,40 +190,43 @@ export function openNotebookEditorModal({ notebook = null } = {}) {
           <h3 class="text-base font-bold text-slate-900 dark:text-white tracking-tight">Modifica Quaderno</h3>
         </div>
 
-        <div class="px-6 py-4 space-y-4 text-xs overflow-y-auto flex-1 custom-scrollbar" style="touch-action: pan-y;">
-          <div>
-            <label for="notebookModalTitleInput" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Titolo del Quaderno</label>
-            <input id="notebookModalTitleInput" type="text" maxlength="160"
-              value="${escapeHtml(startTitle)}"
-              placeholder="Es. Appunti di Fisica..."
-              class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-[9px] px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 font-medium text-slate-900 dark:text-white transition">
-          </div>
-          <div>
-            <span class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Colore Copertina</span>
-            <div id="notebookCoverSwatches" class="flex items-center flex-wrap gap-2.5 pt-1 pb-1">
-              ${NOTEBOOK_COVER_COLORS.map(c => {
-                const active = c.color.toLowerCase() === chosenColor.toLowerCase();
-                return `<button type="button" data-nb-color="${c.color}" title="${c.label}" aria-label="${c.label}"
-                  class="w-7 h-7 rounded-full transition cursor-pointer ${active ? 'ring-2 ring-indigo-600 dark:ring-indigo-400 ring-offset-2 dark:ring-offset-slate-900' : ''}"
-                  style="background-color: ${c.color}; touch-action: manipulation;"></button>`;
-              }).join('')}
+        <form data-modal-form class="flex flex-col flex-1 min-h-0" novalidate>
+          <div class="px-6 py-4 space-y-4 text-xs overflow-y-auto flex-1 custom-scrollbar" style="touch-action: pan-y;">
+            <div>
+              <label for="notebookModalTitleInput" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Titolo del Quaderno</label>
+              <input id="notebookModalTitleInput" type="text" maxlength="160" enterkeyhint="done"
+                value="${escapeHtml(startTitle)}"
+                placeholder="Es. Appunti di Fisica..."
+                class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-[9px] px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 font-medium text-slate-900 dark:text-white transition">
+            </div>
+            <div>
+              <span class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Colore Copertina</span>
+              <div id="notebookCoverSwatches" class="flex items-center flex-wrap gap-2.5 pt-1 pb-1">
+                ${NOTEBOOK_COVER_COLORS.map(c => {
+                  const active = c.color.toLowerCase() === chosenColor.toLowerCase();
+                  return `<button type="button" data-nb-color="${c.color}" title="${c.label}" aria-label="${c.label}"
+                    class="w-7 h-7 rounded-full transition cursor-pointer ${active ? 'ring-2 ring-indigo-600 dark:ring-indigo-400 ring-offset-2 dark:ring-offset-slate-900' : ''}"
+                    style="background-color: ${c.color}; touch-action: manipulation;"></button>`;
+                }).join('')}
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="flex items-center justify-end gap-2 px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 shrink-0">
-          <button type="button" data-modal-cancel style="touch-action: manipulation;"
-            class="px-3.5 py-2 rounded-[9px] text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs cursor-pointer transition">
-            Annulla
-          </button>
-          <button type="button" data-modal-save style="touch-action: manipulation;"
-            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-[9px] cursor-pointer transition">
-            Salva Modifiche
-          </button>
-        </div>
+          <div class="flex items-center justify-end gap-2 px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 shrink-0">
+            <button type="button" data-modal-cancel style="touch-action: manipulation;"
+              class="px-3.5 py-2 rounded-[9px] text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs cursor-pointer transition">
+              Annulla
+            </button>
+            <button type="submit" data-modal-save style="touch-action: manipulation;"
+              class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-[9px] cursor-pointer transition">
+              Salva Modifiche
+            </button>
+          </div>
+        </form>
       </div>
     `;
 
+    const form = overlay.querySelector('[data-modal-form]');
     const titleInput = overlay.querySelector('#notebookModalTitleInput');
     let settled = false;
     const finish = (result) => {
@@ -243,14 +255,20 @@ export function openNotebookEditorModal({ notebook = null } = {}) {
     const submit = () => {
       const title = (titleInput?.value || '').trim();
       if (!title) {
+        showToast('Inserisci un titolo per il quaderno', '⚠️');
         titleInput?.focus();
         return;
       }
       cleanup({ title, coverColor: chosenColor });
     };
 
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      submit();
+    });
+
     titleInput?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
+      if ((e.key === 'Enter' || e.code === 'NumpadEnter') && !e.isComposing) {
         e.preventDefault();
         submit();
       }
@@ -267,7 +285,6 @@ export function openNotebookEditorModal({ notebook = null } = {}) {
     });
 
     overlay.querySelector('[data-modal-cancel]')?.addEventListener('click', () => cleanup(null));
-    overlay.querySelector('[data-modal-save]')?.addEventListener('click', submit);
   });
 }
 

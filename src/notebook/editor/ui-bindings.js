@@ -139,6 +139,13 @@ export function bindEditorUI() {
   };
   docTitleInput?.addEventListener('change', commitDocTitle);
   docTitleInput?.addEventListener('blur', commitDocTitle);
+  docTitleInput?.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.code === 'NumpadEnter') && !e.isComposing) {
+      e.preventDefault();
+      commitDocTitle();
+      docTitleInput.blur();
+    }
+  });
   document.getElementById('compactExitBtn')
     ?.addEventListener('click', toggleCompactMode);
   document.getElementById('openSettingsBtnHeader')
