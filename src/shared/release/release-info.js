@@ -2,18 +2,52 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.3.8",
-  "builtAt": "2026-12-02T19:50:58.770Z",
-  "date": "2026-12-02",
+  "version": "0.3.9",
+  "builtAt": "2026-12-03T19:03:54.319Z",
+  "date": "2026-12-03",
   "currentNotes": [
-    "**Hover su strumenti e modalità senza cambio strumento automatico (`toolbar.js`, `toolbar-hover-preview.js`, `toolbar-hover-preview.test.js`, `ui-bindings.js`)**:",
-    "Passando in hover o prossimità penna sugli strumenti di Riga 2 (`Penna`, `Matita`, `Stilografica`, `Evidenziatore`, `Gomma`) o attraversando/entrando nel popover `#toolConfigPopover`, lo strumento attivo selezionato (es. `Gomma`) resta invariato finché l'utente non clicca lo strumento oppure non modifica uno dei suoi parametri.",
-    "Applicato lo stesso comportamento alle voci di Riga 1 (`Scrittura`, `Testo`, `Selezione`): passare in hover e attraversare `#secondaryToolbar` mostra e mantiene visibile solo l'anteprima del pannello senza cambiare `activeTool`, che si aggiorna solo su click esplicito della voce o dei pulsanti strumento/selezione (`Lazo`, `Rettangolo`).",
-    "Modificando un parametro dentro `#toolConfigPopover` (spessore, opacità, levigatura, stile tratto, dimensione o modalità gomma) tramite `resolveConfigPopoverTargetTool` e `resolveToolToActivateOnPopoverEdit`, la modifica viene applicata allo strumento del popover e quest'ultimo viene contestualmente selezionato come strumento attivo mantenendo aperto il popover."
+    "**Pulsanti Annulla/Ripristina più grandi, visibili su temi/fogli scuri e regolabili da Impostazioni (`app-settings.js`, `types.js`, `settings-modal.html`, `settings-modal.js`, `hud-layout.js`, `hud-layout.test.js`, `ui-bindings.js`, `notebook-page.html`, `index.html`, `src/style.css`)**:",
+    "Aggiunta la preferenza **Dimensione Annulla / Ripristina** in *Impostazioni → Aspetto* (`Piccolo` `36 px`, `Medio` `44 px` come nuovo default più grande e touch-friendly, `Grande` `52 px`) con anteprima immediata al click, normalizzazione `normalizeUndoRedoSize`, fallback dimensionali `getUndoRedoDimensions` e ricalcolo automatico del posizionamento sicuro nei bordi del viewport.",
+    "Migliorato il contrasto di `#undoRedoContainer` soprattutto in tema scuro e su fogli scuri: superficie rialzata (`rgba(36,38,44,0.97)`), bordo luminoso discreto, ombreggiatura dedicata e icone ad alto contrasto (`--ink-text-primary` da attive e miglior leggibilità anche da disabilitate).",
+    "**Notifiche toast coerenti con il design system in tema chiaro e scuro (`index.html`, `src/style.css`, `toast.js`, `ui-icons.js`, `ui-icons.test.js`)**:",
+    "Sostituite le classi scure/invertite di `#toastNotification` con `.hud-toast`, allineando sfondo (`rgba(255,255,255,0.96)` in chiaro / `rgba(24,25,28,0.96)` in scuro), colore testo (`--ink-text-primary`), bordo hairline (`--ink-border` / `--ink-border-strong`), ombreggiatura (`--ink-elevation-float`), supporto `prefers-reduced-motion` e bordi semantici discreti tramite `data-toast-tone` (`resolveToastTone`).",
+    "Invertita la scala cromatica delle icone semantiche dei toast (`-600` su superficie chiara, `dark:text-*-400` su superficie scura) per garantire pieno contrasto e leggibilità in entrambi i temi.",
+    "**Barra flottante «Incolla» fissata a schermo dopo Copia/Taglia e menu contestuale multipagina (`lazo.js`, `selection-clipboard.js`, `selection-clipboard.test.js`, `notebook-page.html`, `toolbar.js`, `keyboard.js`, `ui-bindings.js`, `editor.js`, `dispatcher.js`, `gestures.js`, `pages.js`, `selection-text.css`)**:",
+    "Dopo **Copia** o **Taglia** (`#copySelectionBtn`, `#cutSelectionBtn`, `Ctrl/Cmd+C`, `Ctrl/Cmd+X`), la selezione sorgente viene subito deselezionata ma la barra flottante `#selectionMenu` resta visibile e **fissata nella propria posizione a schermo** (`data-selection-mode=\"paste-pinned\"`, analogamente ai controlli Annulla/Ripristina) mostrando i soli pulsanti **Incolla** (`#pasteSelectionBtn`) e **Chiudi (`×`)** durante lo scroll, lo zoom e il cambio pagina.",
+    "Cliccando **Incolla** (da barra fissata, dock, `Ctrl/Cmd+V` o menu contestuale `#pasteContextMenu` «Incolla qui») oppure selezionando un nuovo oggetto con il Lazo, la barra esce dallo stato fissato e torna a seguire l'oggetto selezionato; cambiando strumento dalla toolbar, premendo `×` o `Esc` la barra fissata si chiude mantenendo comunque gli appunti in memoria.",
+    "Tracciato l'ID della pagina sorgente nella selezione Lazo (`_selectionPageId`), allocazione sincrona del canvas di destinazione e sincronizzazione immediata della pagina attiva al cambio pagina, su `paste` (con centratura automatica se la destinazione è fuori vista da pagina diversa o cascata progressiva se nella stessa vista) e dopo **Annulla/Ripristina** o spostamento pagina.",
+    "**Visibilità menu flottanti in scroll, zoom e schermo intero (`floating-menu-position.js`, `floating-menu-position.test.js`, `floating-menu.js`, `lazo.js`, `text.js`, `lasso-drag.js`, `notebook-page.html`)**:",
+    "Aggiunta la verifica `isRectVisibleInViewport` per nascondere automaticamente `#selectionMenu` (chiudendo anche `#selectionStylePopover`, solo in modalità ancorata all'oggetto) e `#textSelectionMenu` quando l'area selezionata esce dal viewport visibile o scivola completamente sotto l'header durante lo scorrimento, riaprendoli al rientro in vista.",
+    "Esteso `getEditorTopObstructionBottom()` per considerare `#editorTopBar`, `#mainHeader` e `#secondaryToolbar` visibile (inclusa l'anteprima hover in modalità schermo intero `compact-mode`), abbassando `#selectionMenu` a `z-[39]` sotto la barra superiore e impedendo la ricomparsa spuria su gesture annullate (es. pinch a due dita).",
+    "**Autohide stretto su hover/prossimità, cooldown penna e bridge esteso (`dock-autohide.js`, `dock-autohide.test.js`, `toolbar-hover-preview.js`, `toolbar-hover-preview.test.js`, `toolbar.js`, `settings-modal.html`)**:",
+    "Con `autoHideDock` attivo la seconda barra non si riapre più automaticamente al sollevamento della penna o dopo timer, indipendentemente da scrittura con le dita o palm rejection, restando accessibile solo tramite hover/prossimità o tap su Riga 1.",
+    "Aggiunto un cooldown post-tratto di `320 ms` dopo il `pointerup` della penna sul foglio per evitare riaperture accidentali vicino al bordo superiore in schermo intero e portato a `300 ms` il ritardo di chiusura su uscita hover di seconda riga e popover."
   ],
-  "notesSourceVersion": "0.3.8",
+  "notesSourceVersion": "0.3.9",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.3.9",
+      "date": "2026-12-03",
+      "items": [
+        "**Pulsanti Annulla/Ripristina più grandi, visibili su temi/fogli scuri e regolabili da Impostazioni (`app-settings.js`, `types.js`, `settings-modal.html`, `settings-modal.js`, `hud-layout.js`, `hud-layout.test.js`, `ui-bindings.js`, `notebook-page.html`, `index.html`, `src/style.css`)**:",
+        "Aggiunta la preferenza **Dimensione Annulla / Ripristina** in *Impostazioni → Aspetto* (`Piccolo` `36 px`, `Medio` `44 px` come nuovo default più grande e touch-friendly, `Grande` `52 px`) con anteprima immediata al click, normalizzazione `normalizeUndoRedoSize`, fallback dimensionali `getUndoRedoDimensions` e ricalcolo automatico del posizionamento sicuro nei bordi del viewport.",
+        "Migliorato il contrasto di `#undoRedoContainer` soprattutto in tema scuro e su fogli scuri: superficie rialzata (`rgba(36,38,44,0.97)`), bordo luminoso discreto, ombreggiatura dedicata e icone ad alto contrasto (`--ink-text-primary` da attive e miglior leggibilità anche da disabilitate).",
+        "**Notifiche toast coerenti con il design system in tema chiaro e scuro (`index.html`, `src/style.css`, `toast.js`, `ui-icons.js`, `ui-icons.test.js`)**:",
+        "Sostituite le classi scure/invertite di `#toastNotification` con `.hud-toast`, allineando sfondo (`rgba(255,255,255,0.96)` in chiaro / `rgba(24,25,28,0.96)` in scuro), colore testo (`--ink-text-primary`), bordo hairline (`--ink-border` / `--ink-border-strong`), ombreggiatura (`--ink-elevation-float`), supporto `prefers-reduced-motion` e bordi semantici discreti tramite `data-toast-tone` (`resolveToastTone`).",
+        "Invertita la scala cromatica delle icone semantiche dei toast (`-600` su superficie chiara, `dark:text-*-400` su superficie scura) per garantire pieno contrasto e leggibilità in entrambi i temi.",
+        "**Barra flottante «Incolla» fissata a schermo dopo Copia/Taglia e menu contestuale multipagina (`lazo.js`, `selection-clipboard.js`, `selection-clipboard.test.js`, `notebook-page.html`, `toolbar.js`, `keyboard.js`, `ui-bindings.js`, `editor.js`, `dispatcher.js`, `gestures.js`, `pages.js`, `selection-text.css`)**:",
+        "Dopo **Copia** o **Taglia** (`#copySelectionBtn`, `#cutSelectionBtn`, `Ctrl/Cmd+C`, `Ctrl/Cmd+X`), la selezione sorgente viene subito deselezionata ma la barra flottante `#selectionMenu` resta visibile e **fissata nella propria posizione a schermo** (`data-selection-mode=\"paste-pinned\"`, analogamente ai controlli Annulla/Ripristina) mostrando i soli pulsanti **Incolla** (`#pasteSelectionBtn`) e **Chiudi (`×`)** durante lo scroll, lo zoom e il cambio pagina.",
+        "Cliccando **Incolla** (da barra fissata, dock, `Ctrl/Cmd+V` o menu contestuale `#pasteContextMenu` «Incolla qui») oppure selezionando un nuovo oggetto con il Lazo, la barra esce dallo stato fissato e torna a seguire l'oggetto selezionato; cambiando strumento dalla toolbar, premendo `×` o `Esc` la barra fissata si chiude mantenendo comunque gli appunti in memoria.",
+        "Tracciato l'ID della pagina sorgente nella selezione Lazo (`_selectionPageId`), allocazione sincrona del canvas di destinazione e sincronizzazione immediata della pagina attiva al cambio pagina, su `paste` (con centratura automatica se la destinazione è fuori vista da pagina diversa o cascata progressiva se nella stessa vista) e dopo **Annulla/Ripristina** o spostamento pagina.",
+        "**Visibilità menu flottanti in scroll, zoom e schermo intero (`floating-menu-position.js`, `floating-menu-position.test.js`, `floating-menu.js`, `lazo.js`, `text.js`, `lasso-drag.js`, `notebook-page.html`)**:",
+        "Aggiunta la verifica `isRectVisibleInViewport` per nascondere automaticamente `#selectionMenu` (chiudendo anche `#selectionStylePopover`, solo in modalità ancorata all'oggetto) e `#textSelectionMenu` quando l'area selezionata esce dal viewport visibile o scivola completamente sotto l'header durante lo scorrimento, riaprendoli al rientro in vista.",
+        "Esteso `getEditorTopObstructionBottom()` per considerare `#editorTopBar`, `#mainHeader` e `#secondaryToolbar` visibile (inclusa l'anteprima hover in modalità schermo intero `compact-mode`), abbassando `#selectionMenu` a `z-[39]` sotto la barra superiore e impedendo la ricomparsa spuria su gesture annullate (es. pinch a due dita).",
+        "**Autohide stretto su hover/prossimità, cooldown penna e bridge esteso (`dock-autohide.js`, `dock-autohide.test.js`, `toolbar-hover-preview.js`, `toolbar-hover-preview.test.js`, `toolbar.js`, `settings-modal.html`)**:",
+        "Con `autoHideDock` attivo la seconda barra non si riapre più automaticamente al sollevamento della penna o dopo timer, indipendentemente da scrittura con le dita o palm rejection, restando accessibile solo tramite hover/prossimità o tap su Riga 1.",
+        "Aggiunto un cooldown post-tratto di `320 ms` dopo il `pointerup` della penna sul foglio per evitare riaperture accidentali vicino al bordo superiore in schermo intero e portato a `300 ms` il ritardo di chiusura su uscita hover di seconda riga e popover."
+      ]
+    },
     {
       "version": "0.3.8",
       "date": "2026-12-02",
