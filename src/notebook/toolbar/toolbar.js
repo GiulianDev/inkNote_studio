@@ -65,7 +65,8 @@ import {
   isHoverPreviewPointerEvent,
   shouldAllowHoverPreviewAfterStroke,
   resolveConfigPopoverTargetTool,
-  resolveToolToActivateOnPopoverEdit
+  resolveToolToActivateOnPopoverEdit,
+  canAutoCloseHoverPopover
 } from './toolbar-hover-preview.js';
 import {
   initAppFullscreenSync,
@@ -101,6 +102,7 @@ let _previewToolConfigFor = null;
 let _previewQuickPopover = null;
 let _lastHoverPointerType = 'mouse';
 let _toolPopoverPointerDown = false;
+let _toolPopoverSelectOpen = false;
 let _quickPopoverPointerDown = false;
 let _modeHoverRestoreState = null;
 let _hoverWindowListenersAttached = false;
@@ -640,7 +642,10 @@ const _quickPopoverHoverPreview = createHoverPreviewChannel({
 
 const _toolHoverPreview = createHoverPreviewChannel({
   closeAfterCommitOnLeave: true,
-  canAutoClose: () => !_toolPopoverPointerDown,
+  canAutoClose: () => canAutoCloseHoverPopover({
+    pointerDown: _toolPopoverPointerDown,
+    selectOpen: _toolPopoverSelectOpen
+  }),
   onPreview: (toolName) => {
     if (!STATIONERY_TOOLS.includes(toolName)) return;
     _quickPopoverHoverPreview.dismissNow();
@@ -683,6 +688,7 @@ const _toolHoverPreview = createHoverPreviewChannel({
 
 function _cancelAllHoverPreviews() {
   _toolPopoverPointerDown = false;
+  _toolPopoverSelectOpen = false;
   _quickPopoverPointerDown = false;
   _modeHoverRestoreState = null;
   _toolHoverPreview.dismissNow();
@@ -1659,6 +1665,29 @@ function _setupToolConfigPopover() {
       hideToolConfigPopover();
     });
 
+  const eraserModeSelect = document.getElementById('eraserModeSelect');
+  if (eraserModeSelect) {
+    const markSelectOpen = () => {
+      _toolPopoverSelectOpen = true;
+    };
+    const markSelectClosed = () => {
+      if (!_toolPopoverSelectOpen) return;
+      _toolPopoverSelectOpen = false;
+      _toolHoverPreview.scheduleCloseCheck();
+    };
+    eraserModeSelect.addEventListener('pointerdown', markSelectOpen);
+    eraserModeSelect.addEventListener('mousedown', markSelectOpen);
+    eraserModeSelect.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'F4') {
+        markSelectOpen();
+      } else if (e.key === 'Escape') {
+        markSelectClosed();
+      }
+    });
+    eraserModeSelect.addEventListener('change', markSelectClosed);
+    eraserModeSelect.addEventListener('blur', markSelectClosed);
+  }
+
   document.addEventListener('pointerdown', (e) => {
     if (!isToolConfigPopoverOpen()) return;
     if (popover.contains(e.target)) return;
@@ -1714,6 +1743,7 @@ export function hideToolConfigPopover() {
   const popover = document.getElementById('toolConfigPopover');
   if (popover) popover.classList.add('hidden');
   _toolPopoverPointerDown = false;
+  _toolPopoverSelectOpen = false;
   _toolConfigOpenFor = null;
   _previewToolConfigFor = null;
   _toolHoverPreview.resetIdle({ keepSuppressed: true });

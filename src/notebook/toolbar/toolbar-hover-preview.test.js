@@ -8,7 +8,8 @@ import {
   HOVER_PREVIEW_PHASES,
   DEFAULT_HOVER_PREVIEW_BRIDGE_MS,
   DEFAULT_PEN_HOVER_COOLDOWN_MS,
-  shouldAllowHoverPreviewAfterStroke
+  shouldAllowHoverPreviewAfterStroke,
+  canAutoCloseHoverPopover
 } from './toolbar-hover-preview.js';
 
 function createFakeClock(initialMs = 1000) {
@@ -361,4 +362,14 @@ test('DEFAULT_HOVER_PREVIEW_BRIDGE_MS is 300ms and post-stroke pen cooldown bloc
     true
   );
 });
+
+test('canAutoCloseHoverPopover blocks auto-close while pointer is down, select dropdown is open, or color input is active', () => {
+  assert.equal(canAutoCloseHoverPopover({}), true);
+  assert.equal(canAutoCloseHoverPopover({ pointerDown: false, selectOpen: false, activeTagName: 'SELECT' }), true);
+  assert.equal(canAutoCloseHoverPopover({ pointerDown: true }), false);
+  assert.equal(canAutoCloseHoverPopover({ selectOpen: true }), false);
+  assert.equal(canAutoCloseHoverPopover({ activeTagName: 'INPUT', activeInputType: 'color' }), false);
+  assert.equal(canAutoCloseHoverPopover({ activeTagName: 'INPUT', activeInputType: 'range' }), true);
+});
+
 

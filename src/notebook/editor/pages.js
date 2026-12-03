@@ -31,6 +31,7 @@ import {
 import {
   commitActiveTextBox, resetTextToolState
 } from '../tools/text.js';
+import { finalizePendingShape } from '../tools/shapes/shapes.js';
 import { normalizeTextBoxes } from '../tools/text-helpers.js';
 import {
   applyTransform, applyPinchTransform, clampViewport, invalidateClampCache
@@ -302,6 +303,9 @@ function _syncActivePageFromViewport() {
   if (performance.now() < _programmaticScrollUntil) return;
   const page = getMostCenteredPage();
   if (!page || page.index === state.activePageIndex) return;
+  if (state.pendingShape) {
+    finalizePendingShape();
+  }
   if (hasLassoSelection()) {
     clearSelection();
   }
@@ -484,6 +488,7 @@ export function movePage(from, to) {
   if (from < 0 || from >= state.pages.length) return false;
   if (to < 0 || to >= state.pages.length) return false;
 
+  if (state.pendingShape) finalizePendingShape();
   if (hasLassoSelection()) clearSelection();
   if (state.editingTextBoxId || state.selectedTextBoxId) {
     commitActiveTextBox({ deselect: true });
@@ -569,6 +574,7 @@ export function scrollToPage(index) {
 
   const pageChanged = state.activePageIndex !== index;
   if (pageChanged) {
+    if (state.pendingShape) finalizePendingShape();
     if (hasLassoSelection()) clearSelection();
     if (state.editingTextBoxId || state.selectedTextBoxId) commitActiveTextBox({ deselect: true });
   }

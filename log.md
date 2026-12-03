@@ -1,5 +1,15 @@
 # InkNote Studio — Changelog
 
+## v0.3.10 — 2026-12-03
+- **Chiusura stabile di `#toolConfigPopover` con `autoHideDock` su selezione modalità gomma (`toolbar-hover-preview.js`, `toolbar-hover-preview.test.js`, `toolbar.js`)**:
+  - Introdotto l'helper `canAutoCloseHoverPopover` e il tracciamento dello stato aperto del `<select id="eraserModeSelect">` (`pointerdown`, `mousedown`, `keydown`, `change`, `blur`, `Escape`) affinché l'uscita del puntatore sulle opzioni del menu nativo del browser non chiuda prematuramente `#toolConfigPopover` durante la scelta tra *Tratto intero* e *Raggio puntuale*.
+- **Gestione completa dei popover e menu contestuali dell'editor con il tasto Indietro (`src/main.js`)**:
+  - Esteso `_dismissTopTransientUI()` per intercettare e chiudere in ordine di priorità anche `#pasteContextMenu` (`isPasteContextMenuOpen`), `#toolConfigPopover` (`isToolConfigPopoverOpen`) e `#shapesPopover` (`isShapesPopoverOpen`) prima di uscire dall'editor verso la libreria.
+- **Consolidamento `pendingShape` e storico Undo al cambio/spostamento pagina (`src/notebook/editor/pages.js`)**:
+  - Invocata `finalizePendingShape()` prima di cambiare pagina attiva o riordinare le pagine in `_syncActivePageFromViewport()`, `movePage()` e `scrollToPage()`, evitando che la forma pendente venga registrata dopo il cambio di `activePageIndex` saltando `pushHistory()`.
+- **Aggiornamento report di analisi architetturale e audit (`analisi_architetturale_e_audit_bug_inknote_studio.md`)**:
+  - Aggiornato lo stato delle 5 criticità architetturali, i percorsi post-modularizzazione, la metrica aggiornata dei file più estesi e i 3 nuovi bug individuati e corretti alla versione `v0.3.10`.
+
 ## v0.3.9 — 2026-12-03
 - **Pulsanti Annulla/Ripristina più grandi, visibili su temi/fogli scuri e regolabili da Impostazioni (`app-settings.js`, `types.js`, `settings-modal.html`, `settings-modal.js`, `hud-layout.js`, `hud-layout.test.js`, `ui-bindings.js`, `notebook-page.html`, `index.html`, `src/style.css`)**:
   - Aggiunta la preferenza **Dimensione Annulla / Ripristina** in *Impostazioni → Aspetto* (`Piccolo` `36 px`, `Medio` `44 px` come nuovo default più grande e touch-friendly, `Grande` `52 px`) con anteprima immediata al click, normalizzazione `normalizeUndoRedoSize`, fallback dimensionali `getUndoRedoDimensions` e ricalcolo automatico del posizionamento sicuro nei bordi del viewport.

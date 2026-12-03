@@ -47,7 +47,9 @@ import { redrawSelectionOverlay } from './notebook/tools/selection/lasso-overlay
 import {
   hasLassoSelection,
   hideSelectionStylePopover,
-  isSelectionStylePopoverOpen
+  isSelectionStylePopoverOpen,
+  hidePasteContextMenu,
+  isPasteContextMenuOpen
 } from './notebook/tools/selection/lazo.js';
 import { commitActiveTextBox, resetTextToolState } from './notebook/tools/text.js';
 import { normalizeTextBoxes } from './notebook/tools/text-helpers.js';
@@ -58,7 +60,9 @@ import { openHelpModal } from './notebook/shortcuts/shortcuts-modal.js';
 import {
   renderRecentColors, applyActiveToolToUI,
   applySnapTogglesToUI, applyEraserLevelToUI,
-  mountToolbar, hideColorPickerPopover, hidePagePopover, closeToolbarMenu
+  mountToolbar, hideColorPickerPopover, hidePagePopover, closeToolbarMenu,
+  hideToolConfigPopover, isToolConfigPopoverOpen,
+  hideShapesPopover, isShapesPopoverOpen
 } from './notebook/toolbar/toolbar.js';
 import {
   initEditorHandlers, returnToLibrary, isEditorActive,
@@ -361,6 +365,22 @@ function _dismissTopTransientUI() {
       closeToolbarMenu();
       return 'toolbar-menu';
     }
+    if (isPasteContextMenuOpen()) {
+      hidePasteContextMenu();
+      return 'paste-context-menu';
+    }
+    if (isSelectionStylePopoverOpen()) {
+      hideSelectionStylePopover();
+      return 'selection-style-popover';
+    }
+    if (isToolConfigPopoverOpen()) {
+      hideToolConfigPopover();
+      return 'tool-config-popover';
+    }
+    if (isShapesPopoverOpen()) {
+      hideShapesPopover();
+      return 'shapes-popover';
+    }
     const colorPopover = document.getElementById('colorPickerPopover');
     if (colorPopover && !colorPopover.classList.contains('hidden')) {
       hideColorPickerPopover();
@@ -370,10 +390,6 @@ function _dismissTopTransientUI() {
     if (pagePopover && !pagePopover.classList.contains('hidden')) {
       hidePagePopover();
       return 'page-popover';
-    }
-    if (isSelectionStylePopoverOpen()) {
-      hideSelectionStylePopover();
-      return 'selection-style-popover';
     }
     return null;
   }

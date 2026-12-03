@@ -299,3 +299,25 @@ export function resolveToolToActivateOnPopoverEdit({
   }
   return openForTool !== activeTool ? openForTool : null;
 }
+
+/**
+ * Determina se il canale hover di un popover possa chiudersi automaticamente
+ * all'uscita del puntatore, bloccando la chiusura mentre un controllo nativo
+ * (drag su slider, `<select>` aperto o `<input type="color">` attivo) è in corso.
+ *
+ * @param {{ pointerDown?: boolean, selectOpen?: boolean, activeTagName?: string, activeInputType?: string }} [opts]
+ * @returns {boolean}
+ */
+export function canAutoCloseHoverPopover({
+  pointerDown = false,
+  selectOpen = false,
+  activeTagName = '',
+  activeInputType = ''
+} = {}) {
+  if (pointerDown || selectOpen) return false;
+  const tag = String(activeTagName || '').toUpperCase();
+  const type = String(activeInputType || '').toLowerCase();
+  if (tag === 'INPUT' && type === 'color') return false;
+  return true;
+}
+
