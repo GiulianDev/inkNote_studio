@@ -1,0 +1,108 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  resolveClipboardPasteOffset,
+  computeCenterPasteDelta,
+  DEFAULT_PASTE_STEP_PX
+} from './selection-clipboard.js';
+
+describe('selection-clipboard helpers', () => {
+  it('offsets first copy-paste on the same page, resets to zero on cut or different page, and cascades per target page', () => {
+    // Copia su pageA -> incolla subito su pageA -> offset +20
+    const sameCopy1 = resolveClipboardPasteOffset({
+      sourcePageId: 'pageA',
+      lastTargetPageId: null,
+      targetPageId: 'pageA',
+      targetPasteCount: 0,
+      wasCut: false
+    });
+    assert.deepEqual(sameCopy1, {
+      dx: DEFAULT_PASTE_STEP_PX,
+      dy: DEFAULT_PASTE_STEP_PX,
+      nextTargetPasteCount: 2,
+      nextLastTargetPageId: 'pageA'
+    });
+
+    // Secondo incolla su pageA -> offset +40
+    const sameCopy2 = resolveClipboardPasteOffset({
+      sourcePageId: 'pageA',
+      lastTargetPageId: sameCopy1.nextLastTargetPageId,
+      targetPageId: 'pageA',
+      targetPasteCount: sameCopy1.nextTargetPasteCount,
+      wasCut: false
+    });
+    assert.deepEqual(sameCopy2, {
+      dx: DEFAULT_PASTE_STEP_PX * 2,
+      dy: DEFAULT_PASTE_STEP_PX * 2,
+      nextTargetPasteCount: 3,
+      nextLastTargetPageId: 'pageA'
+    });
+
+    // Copia su pageA -> incolla su pageB -> offset 0
+    const cross1 = resolveClipboardPasteOffset({
+      sourcePageId: 'pageA',
+      lastTargetPageId: null,
+      targetPageId: 'pageB',
+      targetPasteCount: 0,
+      wasCut: false
+    });
+    assert.deepEqual(cross1, {
+      dx: 0,
+      dy: 0,
+      nextTargetPasteCount: 1,
+      nextLastTargetPageId: 'pageB'
+    });
+
+    // Secondo incolla su pageB -> offset +20
+    const cross2 = resolveClipboardPasteOffset({
+      sourcePageId: 'pageA',
+      lastTargetPageId: cross1.nextLastTargetPageId,
+      targetPageId: 'pageB',
+      targetPasteCount: cross1.nextTargetPasteCount,
+      wasCut: false
+    });
+    assert.deepEqual(cross2, {
+      dx: DEFAULT_PASTE_STEP_PX,
+      dy: DEFAULT_PASTE_STEP_PX,
+      nextTargetPasteCount: 2,
+      nextLastTargetPageId: 'pageB'
+    });
+
+    // Taglia su pageA -> primo incolla su pageA -> offset 0
+    const cutSame1 = resolveClipboardPasteOffset({
+      sourcePageId: 'pageA',
+      lastTargetPageId: null,
+      targetPageId: 'pageA',
+      targetPasteCount: 0,
+      wasCut: true
+    });
+    assert.deepEqual(cutSame1, {
+      dx: 0,
+      dy: 0,
+      nextTargetPasteCount: 1,
+      nextLastTargetPageId: 'pageA'
+    });
+  });
+
+  it('centers pasted items on requested canvas point and clamps cleanly inside page bounds', () => {
+    const centered = computeCenterPasteDelta({
+      bbox: { minX: 100, maxX: 200, minY: 100, maxY: 180 },
+      atPoint: { x: 400, y: 500 },
+      pageWidth: 794,
+      pageHeight: 1123,
+      margin: 8
+    });
+    assert.deepEqual(centered, { dx: 250, dy: 360 });
+
+    const clampedNearCorner = computeCenterPasteDelta({
+      bbox: { minX: 100, maxX: 220, minY: 200, maxY: 300 },
+      atPoint: { x: 10, y: 10 },
+      pageWidth: 794,
+      pageHeight: 1123,
+      margin: 8
+    });
+    // minX 100 + dx >= 8 => dx = -92; minY 200 + dy >= 8 => dy = -192
+    assert.deepEqual(clampedNearCorner, { dx: -92, dy: -192 });
+  });
+});

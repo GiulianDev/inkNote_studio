@@ -24,7 +24,8 @@ import {
 import {
   clearSelection, hasLassoSelection, hasLassoClipboard,
   deleteSelection, copySelection, cutSelection, pasteSelection, duplicateSelection,
-  isSelectionStylePopoverOpen, hideSelectionStylePopover
+  isSelectionStylePopoverOpen, hideSelectionStylePopover,
+  isPasteContextMenuOpen, hidePasteContextMenu
 } from '../tools/selection/lazo.js';
 import {
   commitActiveTextBox, clearTextBoxSelection, deleteSelectedTextBox
@@ -71,6 +72,7 @@ export function setupKeyboardShortcuts() {
 
     if (key === 'escape') {
       if (_isEditorInteractive()) {
+        if (isPasteContextMenuOpen()) { hidePasteContextMenu(); return; }
         if (isSelectionStylePopoverOpen()) { hideSelectionStylePopover(); return; }
         if (isAnyEditorPopoverOpen()) { closeAllEditorMenus(); return; }
         if (state.editingTextBoxId) { commitActiveTextBox(); return; }

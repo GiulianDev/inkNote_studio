@@ -9,13 +9,33 @@
  * non premuti (`buttons === 0`), lasciando invariati i tocchi (`touch`) e il drag&drop.
  */
 
-export const DEFAULT_HOVER_PREVIEW_BRIDGE_MS = 140;
+export const DEFAULT_HOVER_PREVIEW_BRIDGE_MS = 300;
+export const DEFAULT_PEN_HOVER_COOLDOWN_MS = 320;
 
 export const HOVER_PREVIEW_PHASES = Object.freeze({
   IDLE: 'idle',
   PREVIEW: 'preview',
   COMMITTED: 'committed'
 });
+
+/**
+ * Evita che l'hover/prossimità della penna apra accidentalmente la seconda riga
+ * o i popover nei primi millisecondi dopo aver sollevato la stilo da un tratto
+ * vicino al bordo superiore (soprattutto in schermo intero).
+ *
+ * @param {{ pointerType?: string, nowMs?: number, lastStrokeEndMs?: number, cooldownMs?: number }} [opts]
+ * @returns {boolean}
+ */
+export function shouldAllowHoverPreviewAfterStroke({
+  pointerType = '',
+  nowMs = 0,
+  lastStrokeEndMs = 0,
+  cooldownMs = DEFAULT_PEN_HOVER_COOLDOWN_MS
+} = {}) {
+  if (pointerType !== 'pen') return true;
+  if (!lastStrokeEndMs || lastStrokeEndMs <= 0) return true;
+  return (nowMs - lastStrokeEndMs) >= Math.max(0, Number(cooldownMs) || 0);
+}
 
 /**
  * Verifica se un evento PointerEvent è idoneo ad attivare/mantenere l'anteprima

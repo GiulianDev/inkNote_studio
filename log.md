@@ -1,5 +1,17 @@
 # InkNote Studio — Changelog
 
+## v0.3.10 — 2026-12-03
+- **Copia/Taglia con menu contestuale «Incolla qui» e gestione multipagina (`lazo.js`, `selection-clipboard.js`, `selection-clipboard.test.js`, `dispatcher.js`, `gestures.js`, `pages.js`, `editor.js`, `keyboard.js`, `notebook-page.html`, `selection-text.css`)**:
+  - Dopo **Copia** (`#copySelectionBtn` o `Ctrl/Cmd+C`), la selezione sorgente viene subito deselezionata e `#selectionMenu` si chiude esattamente come con **Taglia**, evitando barre flottanti appese mentre ci si sposta su altre pagine per incollare.
+  - Introdotto il menu contestuale `#pasteContextMenu` (**Incolla qui**) richiamabile su qualsiasi pagina tramite click destro (`contextmenu`), pressione prolungata con 1 dito (con scrittura con le dita disattivata) o pressione prolungata a vuoto con lo strumento Lazo, per incollare gli elementi copiati o tagliati centrandoli direttamente nel punto scelto.
+  - Tracciato l'ID della pagina sorgente nella selezione Lazo (`_selectionPageId`), allocazione sincrona del canvas di destinazione e sincronizzazione immediata della pagina attiva al cambio pagina, su `paste` (con cascata progressiva se da scorciatoia) e dopo **Annulla/Ripristina** o spostamento pagina.
+- **Visibilità menu flottanti in scroll, zoom e schermo intero (`floating-menu-position.js`, `floating-menu-position.test.js`, `floating-menu.js`, `lazo.js`, `text.js`, `lasso-drag.js`, `notebook-page.html`)**:
+  - Aggiunta la verifica `isRectVisibleInViewport` per nascondere automaticamente `#selectionMenu` (chiudendo anche `#selectionStylePopover`) e `#textSelectionMenu` quando l'area selezionata esce dal viewport visibile o scivola completamente sotto l'header durante lo scorrimento, riaprendoli al rientro in vista.
+  - Esteso `getEditorTopObstructionBottom()` per considerare `#editorTopBar`, `#mainHeader` e `#secondaryToolbar` visibile (inclusa l'anteprima hover in modalità schermo intero `compact-mode`), abbassando `#selectionMenu` a `z-[39]` sotto la barra superiore e impedendo la ricomparsa spuria su gesture annullate (es. pinch a due dita).
+- **Autohide stretto su hover/prossimità, cooldown penna e bridge esteso (`dock-autohide.js`, `dock-autohide.test.js`, `toolbar-hover-preview.js`, `toolbar-hover-preview.test.js`, `toolbar.js`, `settings-modal.html`)**:
+  - Con `autoHideDock` attivo la seconda barra non si riapre più automaticamente al sollevamento della penna o dopo timer, indipendentemente da scrittura con le dita o palm rejection, restando accessibile solo tramite hover/prossimità o tap su Riga 1.
+  - Aggiunto un cooldown post-tratto di `320 ms` dopo il `pointerup` della penna sul foglio per evitare riaperture accidentali vicino al bordo superiore in schermo intero e portato a `300 ms` il ritardo di chiusura su uscita hover di seconda riga e popover.
+
 ## v0.3.8 — 2026-12-02
 - **Hover su strumenti e modalità senza cambio strumento automatico (`toolbar.js`, `toolbar-hover-preview.js`, `toolbar-hover-preview.test.js`, `ui-bindings.js`)**:
   - Passando in hover o prossimità penna sugli strumenti di Riga 2 (`Penna`, `Matita`, `Stilografica`, `Evidenziatore`, `Gomma`) o attraversando/entrando nel popover `#toolConfigPopover`, lo strumento attivo selezionato (es. `Gomma`) resta invariato finché l'utente non clicca lo strumento oppure non modifica uno dei suoi parametri.

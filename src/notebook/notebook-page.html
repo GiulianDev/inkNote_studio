@@ -17,7 +17,7 @@
     </div>
 
     <!-- Barra flottante selezione lazo -->
-    <div id="selectionMenu" class="floating-selector-bar floating-selector-bar--lasso fixed hidden z-[42]" role="toolbar" aria-label="Azioni selezione">
+    <div id="selectionMenu" class="floating-selector-bar floating-selector-bar--lasso fixed hidden z-[39]" role="toolbar" aria-label="Azioni selezione">
         <div class="selector-bar-group">
             <label id="selectionColorControl" class="selector-color-control" title="Colore selezione">
                 <input type="color" id="selectionColorPicker" value="#000000" class="selector-color-input" aria-label="Colore selezione">
@@ -108,6 +108,14 @@
                 </svg>
             </button>
         </div>
+    </div>
+
+    <!-- Menu contestuale rapido "Incolla qui" -->
+    <div id="pasteContextMenu" class="floating-selector-bar fixed hidden z-[48]" role="menu" aria-label="Azioni appunti">
+        <button id="contextPasteHereBtn" type="button" role="menuitem" class="selector-icon-btn primary" title="Incolla qui" aria-label="Incolla qui">
+            <svg class="w-4 h-4 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+            <span>Incolla qui</span>
+        </button>
     </div>
 
     <div id="undoRedoContainer" class="hud-undo-redo fixed flex items-center z-40" style="top: 140px; left: 16px;" role="toolbar" aria-label="Annulla e ripristina">

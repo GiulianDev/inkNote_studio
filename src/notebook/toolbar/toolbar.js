@@ -63,6 +63,7 @@ import {
 import {
   createHoverPreviewChannel,
   isHoverPreviewPointerEvent,
+  shouldAllowHoverPreviewAfterStroke,
   resolveConfigPopoverTargetTool,
   resolveToolToActivateOnPopoverEdit
 } from './toolbar-hover-preview.js';
@@ -103,6 +104,7 @@ let _toolPopoverPointerDown = false;
 let _quickPopoverPointerDown = false;
 let _modeHoverRestoreState = null;
 let _hoverWindowListenersAttached = false;
+let _lastCanvasPenUpAt = 0;
 
 function _shouldPinOnClick() {
   if (!state.settings?.autoHideDock) return true;
@@ -279,7 +281,10 @@ export function mountToolbar() {
 
   window.addEventListener('blur', () => {
     _cancelAllHoverPreviews();
+    _secondaryCollapsed = _shouldDefaultCollapseAutoHide();
     setDockDrawingHidden(false, { immediate: true });
+    _applyMenuToDOM();
+    _syncMainMenuButtonsUI();
   });
 
   on('history:restore', (detail) => {
@@ -541,9 +546,16 @@ function _isHoverPreviewEligible(e) {
     document.body &&
     (document.body.classList.contains('menu-dragging') ||
      document.body.classList.contains('tool-dragging'));
-  return isHoverPreviewPointerEvent(e, {
+  if (!isHoverPreviewPointerEvent(e, {
     enabled: !!state.settings?.autoHideDock,
     isDragging
+  })) {
+    return false;
+  }
+  return shouldAllowHoverPreviewAfterStroke({
+    pointerType: e.pointerType,
+    nowMs: typeof performance !== 'undefined' ? performance.now() : Date.now(),
+    lastStrokeEndMs: _lastCanvasPenUpAt
   });
 }
 
@@ -584,7 +596,7 @@ const _modeHoverPreview = createHoverPreviewChannel({
     _modeHoverRestoreState = null;
     _previewMainMenu = null;
     _syncHoverPreviewBodyClasses();
-    if (restore?.collapsed) {
+    if (restore?.collapsed || state.settings?.autoHideDock) {
       _secondaryCollapsed = true;
     } else if (restore?.autoHidden && state.settings?.autoHideDock) {
       _dockAutoHide.beginWriting();
@@ -718,7 +730,15 @@ function _setupHoverPreview() {
         _lastHoverPointerType = e.pointerType;
       }
     }, true);
-    const handlePointerRelease = () => {
+    const handlePointerRelease = (e) => {
+      if (e && (e.pointerType === 'pen' || e.pointerType === 'eraser')) {
+        const insideToolbar = e.target?.closest?.(
+          '#mainHeader, #secondaryToolbar, #toolConfigPopover, #shapesPopover, #pagePopover, #colorPickerPopover, #toolbarMenuPanel'
+        );
+        if (!insideToolbar) {
+          _lastCanvasPenUpAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        }
+      }
       if (_toolPopoverPointerDown) {
         _toolPopoverPointerDown = false;
         _toolHoverPreview.scheduleCloseCheck();

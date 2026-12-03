@@ -10,11 +10,23 @@ import { showToast } from '../../shared/ui-components/toast.js';
 import { getPullIndicatorIconSvg } from '../../shared/ui-components/ui-icons.js';
 import { getScrollSensitivity } from '../../shared/core/app-settings.js';
 import { abortCurrentDrawing } from '../tools/dispatcher.js';
-import { addNewPage, scheduleResolutionRefresh } from '../editor/pages.js';
+import {
+  addNewPage,
+  scheduleResolutionRefresh,
+  updateActivePageFromViewport
+} from '../editor/pages.js';
+import { pagePool } from '../editor/page-pool.js';
 import {
   canStartTextDragOnTouch, handleTextTapAtClientPoint
 } from '../tools/text.js';
-import { canStartLassoDragOnTouch } from '../tools/selection/lazo.js';
+import {
+  canStartLassoDragOnTouch,
+  hideSelectionStylePopover,
+  hasLassoClipboard,
+  showPasteContextMenu,
+  hidePasteContextMenu,
+  isPasteContextMenuOpen
+} from '../tools/selection/lazo.js';
 import {
   applyTransform, applyPinchTransform,
   clampViewport, invalidateClampCache
@@ -85,6 +97,28 @@ const _velocitySamples = [];
 const _pinchCenter = { x: 0, y: 0 };
 let _tmpP0 = null;
 let _tmpP1 = null;
+
+const TOUCH_LONG_PRESS_PASTE_MS = 480;
+let _touchLongPress = null;
+
+function _cancelTouchLongPress() {
+  if (!_touchLongPress) return;
+  clearTimeout(_touchLongPress.timer);
+  _touchLongPress = null;
+}
+
+function _findPageDataFromTarget(target) {
+  const wrapper = target?.closest?.('.page-wrapper');
+  if (!wrapper) return null;
+  if (wrapper.dataset.pageId) {
+    const byId = state.pages.find(p => p && p.pageId === wrapper.dataset.pageId);
+    if (byId) return byId;
+  }
+  if (wrapper.dataset.index != null) {
+    return state.pages[parseInt(wrapper.dataset.index, 10)] || null;
+  }
+  return null;
+}
 
 // ============================================================
 // HELPER
@@ -209,6 +243,7 @@ function _momentumStep(now) {
       applyTransform(true);
     }
     scheduleResolutionRefresh();
+    updateActivePageFromViewport({ immediate: true });
     return;
   }
 
@@ -259,6 +294,9 @@ export function setupViewportGestures() {
   window.addEventListener('resize', invalidateClampCache);
 
   const onAppBackgrounded = () => {
+    _cancelTouchLongPress();
+    hidePasteContextMenu();
+    hideSelectionStylePopover();
     _palmTracker.resetAll();
     viewport.activePointers.clear();
     _cancelCurrentGesture(false);
@@ -269,6 +307,9 @@ export function setupViewportGestures() {
     if (document.hidden) onAppBackgrounded();
   });
   window.addEventListener('inknote:sidebar-swipe-committed', () => {
+    _cancelTouchLongPress();
+    hidePasteContextMenu();
+    hideSelectionStylePopover();
     _cancelCurrentGesture(true);
     _clearTouchPointers(viewportEl);
     abortCurrentDrawing();
@@ -297,6 +338,7 @@ export function setupViewportGestures() {
   // ----------------------------------------------------------
 
   const _rollbackOnPenArrival = (now) => {
+    _cancelTouchLongPress();
     if (!viewport.isPanning && !viewport.isPinching) return;
     const shouldRollback = _palmTracker.shouldRollbackGestureOnPenArrival({
       isPanning: viewport.isPanning,
@@ -354,7 +396,15 @@ export function setupViewportGestures() {
   // POINTER DOWN
   // ----------------------------------------------------------
   const onPointerDown = (e) => {
+    if (isPasteContextMenuOpen() && !e.target?.closest?.('#pasteContextMenu')) {
+      hidePasteContextMenu();
+    }
+    if (!e.target?.closest?.('#selectionStylePopover, #selectionStyleBtn')) {
+      hideSelectionStylePopover();
+    }
+
     if (_isPenEvent(e)) {
+      _cancelTouchLongPress();
       _cancelMomentum();
       _resetVelocitySamples();
       _scrollAxisLocked = false;
@@ -368,7 +418,7 @@ export function setupViewportGestures() {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
 
     if (e.target && e.target.closest &&
-        e.target.closest('.text-box-editor-wrap, #textSelectionMenu')) {
+        e.target.closest('.text-box-editor-wrap, #textSelectionMenu, #pasteContextMenu')) {
       return;
     }
 
@@ -427,6 +477,7 @@ export function setupViewportGestures() {
     const count = viewport.activePointers.size;
 
     if (count >= 3) {
+      _cancelTouchLongPress();
       _palmTracker.blockGesturesUntil(now + GESTURE_BLOCK_COOLDOWN_MS);
       _cancelCurrentGesture(true);
       _clearTouchPointers(viewportEl);
@@ -450,11 +501,36 @@ export function setupViewportGestures() {
       _startedAtBottom = !!(c0.bounds &&
         Math.abs(viewport.y - c0.bounds.minY) < 2);
 
+      if (e.pointerType === 'touch' && !state.editingTextBoxId && hasLassoClipboard()) {
+        const targetPage = _findPageDataFromTarget(e.target);
+        if (targetPage) {
+          const pointerId = e.pointerId;
+          const clientX = e.clientX;
+          const clientY = e.clientY;
+          _cancelTouchLongPress();
+          const timer = setTimeout(() => {
+            const active = _touchLongPress;
+            _touchLongPress = null;
+            if (!active) return;
+            if (viewport.activePointers.size !== 1 || !viewport.isPanning || _panCommitted || viewport.isPinching || state.isDrawing) {
+              return;
+            }
+            if (!hasLassoClipboard() || state.editingTextBoxId) return;
+            _cancelCurrentGesture(false);
+            _clearTouchPointers(viewportEl);
+            if (!targetPage.canvas) pagePool.forceAssign(targetPage.index);
+            showPasteContextMenu({ clientX, clientY, pageData: targetPage });
+          }, TOUCH_LONG_PRESS_PASTE_MS);
+          _touchLongPress = { timer, pointerId, clientX, clientY };
+        }
+      }
+
       try { viewportEl.setPointerCapture(e.pointerId); } catch {}
       return;
     }
 
     if (count === 2) {
+      _cancelTouchLongPress();
       if (!_readTwoPointers()) return;
       const initDist = Math.hypot(_tmpP1.x - _tmpP0.x, _tmpP1.y - _tmpP0.y);
 
@@ -469,6 +545,8 @@ export function setupViewportGestures() {
       viewport.isPinching = true;
       _pinchCommitted = false;
       _startedAtBottom = false;
+      hideSelectionStylePopover();
+      hidePasteContextMenu();
       abortCurrentDrawing();
 
       viewport.pinchStartDist = initDist;
@@ -495,6 +573,7 @@ export function setupViewportGestures() {
     if (!ptr) return;
 
     if (state.palmRejection && !_panCommitted && !_pinchCommitted && isPalmContact(e, state.platform.isIOS)) {
+      _cancelTouchLongPress();
       _palmTracker.blockGesturesUntil(now + GESTURE_BLOCK_COOLDOWN_MS);
       _cancelCurrentGesture(false);
       _clearTouchPointers(viewportEl);
@@ -515,6 +594,9 @@ export function setupViewportGestures() {
       if (!_panCommitted) {
         if (Math.hypot(dxRaw, dyRaw) < PAN_START_THRESHOLD_PX) return;
         _panCommitted = true;
+        _cancelTouchLongPress();
+        hideSelectionStylePopover();
+        hidePasteContextMenu();
       }
 
       _pushVelocitySample(e.clientX, e.clientY);
@@ -607,6 +689,7 @@ export function setupViewportGestures() {
   // ----------------------------------------------------------
   const onPointerEnd = (e) => {
     if (_isPenEvent(e)) return;
+    _cancelTouchLongPress();
     if (!viewport.activePointers.has(e.pointerId)) return;
 
     viewport.activePointers.delete(e.pointerId);
@@ -656,9 +739,11 @@ export function setupViewportGestures() {
             applyTransform(true);
           }
           scheduleResolutionRefresh();
+          updateActivePageFromViewport({ immediate: true });
         }
       } else if (wasPinching) {
         scheduleResolutionRefresh();
+        updateActivePageFromViewport({ immediate: true });
       }
 
       _resetVelocitySamples();
@@ -708,6 +793,9 @@ export function setupViewportGestures() {
 
   viewportEl.addEventListener('wheel', (e) => {
     e.preventDefault();
+    _cancelTouchLongPress();
+    hideSelectionStylePopover();
+    hidePasteContextMenu();
     _cancelMomentum();
     if (e.ctrlKey) {
       const clampedDelta = Math.max(-50, Math.min(50, e.deltaY));

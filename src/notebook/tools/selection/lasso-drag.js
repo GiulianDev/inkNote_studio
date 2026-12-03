@@ -208,7 +208,7 @@ export function createLassoDragController({
     }
   }
 
-  function end(pageData, wasMoved) {
+  function end(pageData, wasMoved, { skipMenuReveal = false } = {}) {
     const targetPage = pageData || _dragPage || state.pages[state.activePageIndex];
     const hadSnapshot = !!_dragSnapshotCanvas;
 
@@ -257,7 +257,7 @@ export function createLassoDragController({
       setCanvasCursor(targetPage, 'crosshair');
       redrawSelectionOverlay(targetPage);
     }
-    setSelectionMenuInteracting(false);
+    setSelectionMenuInteracting(false, { skipMenuReveal });
 
     if (wasMoved) {
       if (targetPage?.pageId) markPageDirty(targetPage.pageId);

@@ -16,14 +16,18 @@ import { generatePageId } from '../../shared/core/helpers.js';
 import { showToast } from '../../shared/ui-components/toast.js';
 import { showConfirmDialog } from '../../shared/ui-components/confirm-dialog.js';
 import { redrawPageCanvas } from '../render/render.js';
-import { redrawSelectionOverlay } from '../tools/selection/lasso-overlay.js';
 import { attachPointerListeners } from '../tools/dispatcher.js';
 import { pushHistory, syncHistoryToPage, dropPageHistory } from '../history/history.js';
 import { scheduleSave } from '../../shared/persistence/autosave.js';
 import {
   markPageDirty, markPageDeleted, markOrderDirty
 } from '../../shared/persistence/session.js';
-import { clearSelection, hasLassoSelection } from '../tools/selection/lazo.js';
+import {
+  clearSelection,
+  hasLassoSelection,
+  getSelectionPage,
+  hidePasteContextMenu
+} from '../tools/selection/lazo.js';
 import {
   commitActiveTextBox, resetTextToolState
 } from '../tools/text.js';
@@ -292,31 +296,44 @@ export function getMostCenteredPage() {
 }
 
 let _activePageCheckTimer = null;
-const ACTIVE_PAGE_CHECK_INTERVAL = 100;
+const ACTIVE_PAGE_CHECK_INTERVAL = 45;
 
-export function updateActivePageFromViewport() {
+function _syncActivePageFromViewport() {
   if (performance.now() < _programmaticScrollUntil) return;
+  const page = getMostCenteredPage();
+  if (!page || page.index === state.activePageIndex) return;
+  if (hasLassoSelection()) {
+    clearSelection();
+  }
+  if (state.editingTextBoxId || state.selectedTextBoxId) {
+    commitActiveTextBox({ deselect: true });
+  }
+  hidePasteContextMenu();
+  state.activePageIndex = page.index;
+  emit('editor:page-count-changed');
+  syncHistoryToPage();
+  pagePool.updateAround(state.activePageIndex);
+  scheduleSave({ markDirty: false, silent: true });
+
+  window.dispatchEvent(new CustomEvent('inknote:active-page-changed', {
+    detail: { index: page.index, pageId: page.pageId }
+  }));
+}
+
+export function updateActivePageFromViewport({ immediate = false } = {}) {
+  if (performance.now() < _programmaticScrollUntil) return;
+  if (immediate) {
+    if (_activePageCheckTimer !== null) {
+      clearTimeout(_activePageCheckTimer);
+      _activePageCheckTimer = null;
+    }
+    _syncActivePageFromViewport();
+    return;
+  }
   if (_activePageCheckTimer !== null) return;
   _activePageCheckTimer = setTimeout(() => {
     _activePageCheckTimer = null;
-    if (performance.now() < _programmaticScrollUntil) return;
-    const page = getMostCenteredPage();
-    if (!page || page.index === state.activePageIndex) return;
-    if (hasLassoSelection()) {
-      clearSelection();
-    }
-    if (state.editingTextBoxId || state.selectedTextBoxId) {
-      commitActiveTextBox({ deselect: true });
-    }
-    state.activePageIndex = page.index;
-    emit('editor:page-count-changed');
-    syncHistoryToPage();
-    pagePool.updateAround(state.activePageIndex);
-    scheduleSave({ markDirty: false, silent: true });
-
-    window.dispatchEvent(new CustomEvent('inknote:active-page-changed', {
-      detail: { index: page.index, pageId: page.pageId }
-    }));
+    _syncActivePageFromViewport();
   }, ACTIVE_PAGE_CHECK_INTERVAL);
 }
 
@@ -467,9 +484,11 @@ export function movePage(from, to) {
   if (from < 0 || from >= state.pages.length) return false;
   if (to < 0 || to >= state.pages.length) return false;
 
+  if (hasLassoSelection()) clearSelection();
   if (state.editingTextBoxId || state.selectedTextBoxId) {
     commitActiveTextBox({ deselect: true });
   }
+  hidePasteContextMenu();
 
   const container = document.getElementById('canvasContainer');
 
@@ -580,6 +599,19 @@ function restorePageFromSnapshot(snap) {
   }
   if (!page) return;
 
+  const selPage = getSelectionPage();
+  if (hasLassoSelection() && (selPage?.pageId === page.pageId || (!selPage && page.index === state.activePageIndex))) {
+    clearSelection();
+  }
+  const activeTextId = state.editingTextBoxId || state.selectedTextBoxId;
+  if (activeTextId) {
+    const belongsToPage = Array.isArray(page.textBoxes) && page.textBoxes.some(tb => tb && tb.id === activeTextId);
+    if (belongsToPage || page.index === state.activePageIndex) {
+      resetTextToolState();
+    }
+  }
+  hidePasteContextMenu();
+
   page.strokes = unpackStrokes(snap.strokes || []);
   page.textBoxes = normalizeTextBoxes(snap.textBoxes || []);
   markPageDirty(page.pageId);
@@ -588,15 +620,9 @@ function restorePageFromSnapshot(snap) {
     state.pages.forEach(p => {
       if (p.canvas) redrawPageCanvas(p);
     });
-    if (page.index === state.activePageIndex && hasLassoSelection() && page.canvas) {
-      redrawSelectionOverlay(page);
-    }
     window.dispatchEvent(new CustomEvent('inknote:pages-changed'));
   } else if (page.canvas) {
     redrawPageCanvas(page);
-    if (page.index === state.activePageIndex && hasLassoSelection()) {
-      redrawSelectionOverlay(page);
-    }
   }
 
   emit('editor:page-count-changed');

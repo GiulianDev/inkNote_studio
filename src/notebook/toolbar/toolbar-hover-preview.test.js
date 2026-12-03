@@ -6,7 +6,9 @@ import {
   resolveConfigPopoverTargetTool,
   resolveToolToActivateOnPopoverEdit,
   HOVER_PREVIEW_PHASES,
-  DEFAULT_HOVER_PREVIEW_BRIDGE_MS
+  DEFAULT_HOVER_PREVIEW_BRIDGE_MS,
+  DEFAULT_PEN_HOVER_COOLDOWN_MS,
+  shouldAllowHoverPreviewAfterStroke
 } from './toolbar-hover-preview.js';
 
 function createFakeClock(initialMs = 1000) {
@@ -334,4 +336,29 @@ test('resolveToolToActivateOnPopoverEdit selects the popover tool only when diff
   );
 });
 
+test('DEFAULT_HOVER_PREVIEW_BRIDGE_MS is 300ms and post-stroke pen cooldown blocks accidental proximity flash', () => {
+  assert.equal(DEFAULT_HOVER_PREVIEW_BRIDGE_MS, 300);
+  assert.equal(DEFAULT_PEN_HOVER_COOLDOWN_MS, 320);
+
+  // Immediately after lifting pen (at +100ms), pen proximity hover is blocked
+  assert.equal(
+    shouldAllowHoverPreviewAfterStroke({ pointerType: 'pen', nowMs: 1100, lastStrokeEndMs: 1000 }),
+    false
+  );
+  // Once cooldown expires, pen hover preview resumes
+  assert.equal(
+    shouldAllowHoverPreviewAfterStroke({ pointerType: 'pen', nowMs: 1320, lastStrokeEndMs: 1000 }),
+    true
+  );
+  // Mouse hover is never delayed by pen stroke cooldown
+  assert.equal(
+    shouldAllowHoverPreviewAfterStroke({ pointerType: 'mouse', nowMs: 1050, lastStrokeEndMs: 1000 }),
+    true
+  );
+  // First hover with no prior pen stroke is allowed
+  assert.equal(
+    shouldAllowHoverPreviewAfterStroke({ pointerType: 'pen', nowMs: 150, lastStrokeEndMs: 0 }),
+    true
+  );
+});
 

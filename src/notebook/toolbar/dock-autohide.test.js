@@ -282,10 +282,11 @@ test('resolveSecondaryToolbarMenuAction toggles collapse on active mode and reve
   );
 });
 
-test('shouldKeepSecondaryToolbarCollapsedOnAutoHide is true only when autoHideDock is enabled and fingerWriting is disabled', () => {
+test('shouldKeepSecondaryToolbarCollapsedOnAutoHide mirrors autoHideDock independently of fingerWriting', () => {
   assert.equal(shouldKeepSecondaryToolbarCollapsedOnAutoHide({ autoHideDock: true, fingerWriting: false }), true);
-  assert.equal(shouldKeepSecondaryToolbarCollapsedOnAutoHide({ autoHideDock: true, fingerWriting: true }), false);
+  assert.equal(shouldKeepSecondaryToolbarCollapsedOnAutoHide({ autoHideDock: true, fingerWriting: true }), true);
   assert.equal(shouldKeepSecondaryToolbarCollapsedOnAutoHide({ autoHideDock: false, fingerWriting: false }), false);
   assert.equal(shouldKeepSecondaryToolbarCollapsedOnAutoHide({ autoHideDock: false, fingerWriting: true }), false);
 });
+
 

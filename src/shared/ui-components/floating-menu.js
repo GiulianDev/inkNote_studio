@@ -107,21 +107,31 @@ export function registerExternalMenuCloser(id, closeFn) {
 export function getEditorTopObstructionBottom() {
   if (typeof document === 'undefined') return 56;
   let maxBottom = 0;
-  const topBar = document.getElementById('editorTopBar') || document.getElementById('mainHeader');
-  if (topBar) {
-    const r = topBar.getBoundingClientRect();
-    if (r.height > 0 && r.bottom > maxBottom) {
+
+  for (const id of ['editorTopBar', 'mainHeader']) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    const r = el.getBoundingClientRect();
+    if (r.height > 0 && r.width > 0 && r.top < 220 && r.bottom > maxBottom) {
       maxBottom = r.bottom;
     }
   }
-  if (
-    !document.body.classList.contains('dock-auto-hidden') &&
-    !document.body.classList.contains('secondary-toolbar-collapsed')
-  ) {
+
+  const isHoverPreview = document.body.classList.contains('dock-hover-preview');
+  const isRow2Expanded =
+    isHoverPreview ||
+    (!document.body.classList.contains('dock-auto-hidden') &&
+      !document.body.classList.contains('secondary-toolbar-collapsed'));
+
+  if (isRow2Expanded) {
     const secToolbar = document.getElementById('secondaryToolbar');
     if (secToolbar) {
+      const style = typeof window !== 'undefined' && window.getComputedStyle
+        ? window.getComputedStyle(secToolbar)
+        : null;
+      const isVisible = !style || style.visibility !== 'hidden';
       const r = secToolbar.getBoundingClientRect();
-      if (r.height > 0 && r.width > 0 && r.top < 180 && r.bottom > maxBottom) {
+      if (isVisible && r.height > 0 && r.width > 0 && r.top < 220 && r.bottom > maxBottom) {
         maxBottom = r.bottom;
       }
     }

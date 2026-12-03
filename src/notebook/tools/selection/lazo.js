@@ -41,13 +41,18 @@ import {
   isPointInBBox, hitTestHandle, findClosestPointInSelection,
   drawLassoIncrementalOnOverlay
 } from './lasso-overlay.js';
-import { pushHistory } from '../../history/history.js';
+import { pushHistory, syncHistoryToPage } from '../../history/history.js';
 import { scheduleSave } from '../../../shared/persistence/autosave.js';
 import { markPageDirty } from '../../../shared/persistence/session.js';
 import { packStrokes, unpackStrokes } from '../../../shared/persistence/serialization.js';
 import { pagePool } from '../../editor/page-pool.js';
+import { emit } from '../../../shared/core/events.js';
 import { getCanvasCoords, getCanvasRect } from '../pointer-utils.js';
-import { getVisualViewportRect } from '../../../shared/ui-components/floating-menu-position.js';
+import {
+  computeAnchoredPosition,
+  getVisualViewportRect,
+  isRectVisibleInViewport
+} from '../../../shared/ui-components/floating-menu-position.js';
 import { getEditorTopObstructionBottom } from '../../../shared/ui-components/floating-menu.js';
 import {
   resolveSelectionStrokeStyle,
@@ -62,13 +67,34 @@ import {
   TEXT_FONT_SIZE_MIN,
   TEXT_FONT_SIZE_MAX
 } from './selection-style.js';
+import {
+  resolveClipboardPasteOffset,
+  computeCenterPasteDelta,
+  DEFAULT_PAGE_MARGIN_PX
+} from './selection-clipboard.js';
 
-let _clipboard = null; // { strokes: [], textBoxes: [], sourcePageId: string|null, pasteCount: number }
+let _clipboard = null; // { strokes: [], textBoxes: [], sourcePageId: string|null, lastTargetPageId: string|null, targetPasteCount: number, wasCut: boolean }
+let _selectionPageId = null;
 
+let _menuActive = false;
 let _menuInteractingHidden = false;
+let _pasteContextTarget = null;
+let _pasteContextBindingsDone = false;
 
 let _lassoRaf = null;
 let _lassoRafPage = null;
+
+function _resolveSelectionPage() {
+  if (_selectionPageId) {
+    const matched = state.pages.find(p => p && p.pageId === _selectionPageId);
+    if (matched) return matched;
+  }
+  return state.pages[state.activePageIndex] || null;
+}
+
+export function getSelectionPage() {
+  return hasLassoSelection() ? _resolveSelectionPage() : null;
+}
 
 function _setCanvasCursor(pageData, cursor) {
   if (!pageData || !pageData.canvas) return;
@@ -264,6 +290,7 @@ export function selectStrokesInsideLasso(pageData) {
   state.lassoPath = [];
 
   if (hasLassoSelection()) {
+    _selectionPageId = pageData.pageId || null;
     showSelectionMenu();
     const label = _formatSelectionLabel(state.selectedStrokes.length, state.selectedTextBoxes.length);
     showToast(`${label} selezionati`, '✂️');
@@ -274,6 +301,7 @@ export function selectStrokesInsideLasso(pageData) {
     }
     _notifySelectionChanged();
   } else {
+    _selectionPageId = null;
     state.selectedStrokes = [];
     state.selectedTextBoxes = [];
     state.isDraggingSelection = false;
@@ -291,11 +319,13 @@ export function selectStrokesInsideLasso(pageData) {
 export function clearSelection() {
   const hadSelection = hasLassoSelection();
   const hadLasso = state.lassoPath.length > 0;
+  const selPage = hadSelection ? _resolveSelectionPage() : null;
   const dirtyRect = hadSelection
     ? _getSelectionDirtyRect(state.selectedStrokes, state.selectedTextBoxes)
     : null;
   _cancelLassoFrame();
   _cancelResizeFrame();
+  _selectionPageId = null;
   state.selectedStrokes = [];
   state.selectedTextBoxes = [];
   state.lassoPath = [];
@@ -311,13 +341,18 @@ export function clearSelection() {
   resetSelectionDragState();
   hideSelectionMenu();
   if (hadSelection || hadLasso) {
-    const current = state.pages[state.activePageIndex];
-    if (current && current.canvas) {
-      _setCanvasCursor(current, 'crosshair');
+    const activePage = state.pages[state.activePageIndex];
+    const targetPage = selPage || activePage;
+    if (targetPage && targetPage.canvas) {
+      _setCanvasCursor(targetPage, 'crosshair');
       if (hadSelection) {
-        redrawPageCanvas(current, state.isDarkMode, dirtyRect ? { dirtyRect } : {});
+        redrawPageCanvas(targetPage, state.isDarkMode, dirtyRect ? { dirtyRect } : {});
       }
-      redrawSelectionOverlay(current);
+      redrawSelectionOverlay(targetPage);
+    }
+    if (activePage && activePage !== targetPage && activePage.canvas) {
+      _setCanvasCursor(activePage, 'crosshair');
+      clearOverlay(activePage);
     }
     _notifySelectionChanged();
   }
@@ -391,7 +426,7 @@ export function startResizeSelection(handle, startPoint) {
   state.initialTextBoxesSnapshot = snapshotSelectedTextBoxes();
   state.selectionMoved = false;
   _setSelectionMenuInteracting(true);
-  const current = state.pages[state.activePageIndex];
+  const current = _resolveSelectionPage();
   if (current && current.canvas) {
     _setCanvasCursor(current, 'nwse-resize');
     redrawSelectionOverlay(current);
@@ -494,7 +529,7 @@ function _applyResizeNow(point, targetPage = null) {
     if (stroke._cacheCanvas) invalidateStrokeBitmap(stroke);
   }
 
-  const current = targetPage || state.pages[state.activePageIndex];
+  const current = targetPage || _resolveSelectionPage();
   const mCtx = _measureCtx(current);
   for (let i = 0; i < state.selectedTextBoxes.length; i++) {
     const tb = state.selectedTextBoxes[i];
@@ -538,15 +573,15 @@ function _flushResizeFrame() {
 export function applyResizeSelection(point) {
   if (!state.isResizingSelection || !state.resizePivot) return;
   _resizePendingPoint = { x: point.x, y: point.y };
-  _resizePage = state.pages[state.activePageIndex];
+  _resizePage = _resolveSelectionPage();
   if (_resizeRaf === null) {
     _resizeRaf = requestAnimationFrame(_flushResizeFrame);
   }
 }
 
-export function endResizeSelection(pageData, wasMoved = false) {
+export function endResizeSelection(pageData, wasMoved = false, { skipMenuReveal = false } = {}) {
   const pendingPt = _resizePendingPoint;
-  const targetPage = pageData || _resizePage || state.pages[state.activePageIndex];
+  const targetPage = pageData || _resizePage || _resolveSelectionPage();
   if (_resizeRaf !== null) {
     cancelAnimationFrame(_resizeRaf);
     _resizeRaf = null;
@@ -575,7 +610,7 @@ export function endResizeSelection(pageData, wasMoved = false) {
     // Ridisegna overlay per rimuovere il badge dimensionale di resize attivo
     redrawSelectionOverlay(targetPage);
   }
-  _setSelectionMenuInteracting(false);
+  _setSelectionMenuInteracting(false, { skipMenuReveal });
   if (finalMoved) {
     if (targetPage?.pageId) markPageDirty(targetPage.pageId);
     pushHistory();
@@ -599,7 +634,7 @@ export function previewSelectionColor(newColor) {
       if (tb) tb.color = newColor;
     }
   }
-  const current = state.pages[state.activePageIndex];
+  const current = _resolveSelectionPage();
   if (current && current.canvas) {
     redrawSelectionOverlay(current);
   }
@@ -608,7 +643,7 @@ export function previewSelectionColor(newColor) {
 export function changeSelectionColor(newColor) {
   if (!hasLassoSelection()) return;
   previewSelectionColor(newColor);
-  const current = state.pages[state.activePageIndex];
+  const current = _resolveSelectionPage();
   if (current) markPageDirty(current.pageId);
   scheduleSave();
   pushHistory();
@@ -627,7 +662,7 @@ export function previewSelectionWidth(newWidth) {
   }
   const label = document.getElementById('selectionWidthValue');
   if (label) label.innerText = w;
-  const current = state.pages[state.activePageIndex];
+  const current = _resolveSelectionPage();
   if (current && current.canvas) {
     redrawSelectionOverlay(current);
   }
@@ -636,7 +671,7 @@ export function previewSelectionWidth(newWidth) {
 export function changeSelectionWidth(newWidth) {
   if (state.selectedStrokes.length === 0) return;
   previewSelectionWidth(newWidth);
-  const current = state.pages[state.activePageIndex];
+  const current = _resolveSelectionPage();
   if (current) markPageDirty(current.pageId);
   scheduleSave();
   pushHistory();
@@ -660,7 +695,7 @@ export function stepSelectionFontSize(delta) {
   const info = resolveSelectionFontSize(state.selectedTextBoxes);
   const nextSize = computeSteppedSelectionFontSize(info.fontSize, delta);
 
-  const current = state.pages[state.activePageIndex];
+  const current = _resolveSelectionPage();
   const mCtx = _measureCtx(current);
   let changed = false;
 
@@ -792,7 +827,7 @@ export function changeSelectionStyle(newStyle) {
   if (result.updatedCount === 0) return false;
 
   _syncSelectionStyleUI();
-  const current = state.pages[state.activePageIndex];
+  const current = _resolveSelectionPage();
   if (current && current.canvas) {
     redrawSelectionOverlay(current);
   }
@@ -806,7 +841,7 @@ export function changeSelectionStyle(newStyle) {
 }
 
 export function deleteSelection() {
-  const current = state.pages[state.activePageIndex];
+  const current = _resolveSelectionPage();
   if (!current || !hasLassoSelection()) return false;
 
   _cancelResizeFrame();
@@ -823,6 +858,7 @@ export function deleteSelection() {
     current.textBoxes = current.textBoxes.filter(tb => !textSet.has(tb));
   }
 
+  _selectionPageId = null;
   state.selectedStrokes = [];
   state.selectedTextBoxes = [];
   state.initialStrokesSnapshot = null;
@@ -842,32 +878,38 @@ export function deleteSelection() {
 
 export const deleteSelectedStrokes = deleteSelection;
 
-export function copySelection({ silent = false } = {}) {
+export function copySelection({ silent = false, clearAfter = true } = {}) {
   if (!hasLassoSelection()) return false;
-  const current = state.pages[state.activePageIndex];
+  const current = _resolveSelectionPage();
   _clipboard = {
     strokes: packStrokes(state.selectedStrokes),
     textBoxes: state.selectedTextBoxes.map(tb => _cloneTextBoxData(tb, false)),
     sourcePageId: current?.pageId || null,
-    pasteCount: 0
+    lastTargetPageId: null,
+    targetPasteCount: 0,
+    wasCut: false
   };
-  _notifySelectionChanged();
+  const label = _formatSelectionLabel(_clipboard.strokes.length, _clipboard.textBoxes.length);
+  if (clearAfter) {
+    clearSelection();
+  } else {
+    _notifySelectionChanged();
+  }
   if (!silent) {
-    const label = _formatSelectionLabel(_clipboard.strokes.length, _clipboard.textBoxes.length);
     showToast(`Copiati: ${label}`, '📋');
   }
   return true;
 }
 
 export function cutSelection() {
-  if (!copySelection({ silent: true })) return false;
+  if (!copySelection({ silent: true, clearAfter: false })) return false;
   const strokesLen = _clipboard.strokes.length;
   const textLen = _clipboard.textBoxes.length;
-  // Dopo un taglia, incollare nella stessa pagina non deve applicare offset eccessivo al primo incolla
-  _clipboard.pasteCount = -1;
+  _clipboard.wasCut = true;
   _cancelResizeFrame();
   resetSelectionDragState();
-  const current = state.pages[state.activePageIndex];
+  const current = _resolveSelectionPage();
+  _selectionPageId = null;
   if (current) {
     const dirtyRect = _getSelectionDirtyRect(state.selectedStrokes, state.selectedTextBoxes);
     if (state.selectedStrokes.length > 0) {
@@ -901,28 +943,44 @@ function _computeItemsOffsetForPage(strokes, textBoxes, desiredDx, desiredDy) {
 
   let dx = desiredDx;
   let dy = desiredDy;
-  if (box.maxX + dx > PAGE_WIDTH - 8) dx = (PAGE_WIDTH - 8) - box.maxX;
-  if (box.minX + dx < 8) dx = 8 - box.minX;
-  if (box.maxY + dy > PAGE_HEIGHT - 8) dy = (PAGE_HEIGHT - 8) - box.maxY;
-  if (box.minY + dy < 8) dy = 8 - box.minY;
+  if (box.maxX + dx > PAGE_WIDTH - DEFAULT_PAGE_MARGIN_PX) dx = (PAGE_WIDTH - DEFAULT_PAGE_MARGIN_PX) - box.maxX;
+  if (box.minX + dx < DEFAULT_PAGE_MARGIN_PX) dx = DEFAULT_PAGE_MARGIN_PX - box.minX;
+  if (box.maxY + dy > PAGE_HEIGHT - DEFAULT_PAGE_MARGIN_PX) dy = (PAGE_HEIGHT - DEFAULT_PAGE_MARGIN_PX) - box.maxY;
+  if (box.minY + dy < DEFAULT_PAGE_MARGIN_PX) dy = DEFAULT_PAGE_MARGIN_PX - box.minY;
   return { dx, dy };
 }
 
-function _pasteItemsIntoPage(pageData, items, dx, dy) {
+function _pasteItemsIntoPage(pageData, items, dx, dy, { atPoint = null } = {}) {
   if (!pageData || !items) return false;
-  if (!pageData.canvas) pagePool.forceAssign(pageData.index, { skipRedraw: true });
+  if (hasLassoSelection()) {
+    clearSelection();
+  }
+  if (!pageData.canvas) pagePool.forceAssign(pageData.index);
   if (!Array.isArray(pageData.textBoxes)) pageData.textBoxes = [];
 
   _cancelResizeFrame();
   resetSelectionDragState();
 
-  const prevDirtyRect = hasLassoSelection()
-    ? _getSelectionDirtyRect(state.selectedStrokes, state.selectedTextBoxes)
-    : null;
-
   const clonedStrokes = unpackStrokes(items.strokes || []);
   const clonedTexts = (items.textBoxes || []).map(tb => _cloneTextBoxData(tb, true));
-  const { dx: clampedDx, dy: clampedDy } = _computeItemsOffsetForPage(clonedStrokes, clonedTexts, dx, dy);
+  let clampedDx;
+  let clampedDy;
+  if (atPoint && Number.isFinite(atPoint.x) && Number.isFinite(atPoint.y)) {
+    const bbox = getSelectionBBoxFromItems(clonedStrokes, clonedTexts, 0);
+    const delta = computeCenterPasteDelta({
+      bbox,
+      atPoint,
+      pageWidth: PAGE_WIDTH,
+      pageHeight: PAGE_HEIGHT,
+      margin: DEFAULT_PAGE_MARGIN_PX
+    });
+    clampedDx = delta.dx;
+    clampedDy = delta.dy;
+  } else {
+    const offsetRes = _computeItemsOffsetForPage(clonedStrokes, clonedTexts, dx, dy);
+    clampedDx = offsetRes.dx;
+    clampedDy = offsetRes.dy;
+  }
 
   for (let i = 0; i < clonedStrokes.length; i++) {
     const s = clonedStrokes[i];
@@ -952,13 +1010,22 @@ function _pasteItemsIntoPage(pageData, items, dx, dy) {
     pageData.textBoxes.push(tb);
   }
 
+  const activeChanged = state.activePageIndex !== pageData.index;
+  if (activeChanged) {
+    state.activePageIndex = pageData.index;
+    emit('editor:page-count-changed');
+    syncHistoryToPage();
+    window.dispatchEvent(new CustomEvent('inknote:active-page-changed', {
+      detail: { index: pageData.index, pageId: pageData.pageId }
+    }));
+  }
+
   state.selectedStrokes = clonedStrokes;
   state.selectedTextBoxes = clonedTexts;
+  _selectionPageId = pageData.pageId || null;
 
   if (pageData.canvas) {
-    if (prevDirtyRect) {
-      redrawPageCanvas(pageData, state.isDarkMode, { dirtyRect: prevDirtyRect });
-    }
+    redrawPageCanvas(pageData, state.isDarkMode);
     redrawSelectionOverlay(pageData);
   }
   showSelectionMenu();
@@ -969,16 +1036,30 @@ function _pasteItemsIntoPage(pageData, items, dx, dy) {
   return true;
 }
 
-export function pasteSelection(targetPage = null) {
+export function pasteSelection(targetPage = null, { atPoint = null } = {}) {
   if (!hasLassoClipboard()) return false;
   const pageData = targetPage || state.pages[state.activePageIndex];
   if (!pageData) return false;
 
-  const isSamePage = _clipboard.sourcePageId && _clipboard.sourcePageId === pageData.pageId;
-  _clipboard.pasteCount = (_clipboard.pasteCount || 0) + 1;
-  const step = isSamePage ? Math.max(0, _clipboard.pasteCount) : Math.max(0, _clipboard.pasteCount - 1);
-  const offset = (step % 6) * 20;
-  const ok = _pasteItemsIntoPage(pageData, _clipboard, offset, offset);
+  if (atPoint && Number.isFinite(atPoint.x) && Number.isFinite(atPoint.y)) {
+    _clipboard.lastTargetPageId = pageData.pageId || null;
+    _clipboard.targetPasteCount = 1;
+    const ok = _pasteItemsIntoPage(pageData, _clipboard, 0, 0, { atPoint });
+    if (ok) showToast('Elementi incollati', '📋');
+    return ok;
+  }
+
+  const offset = resolveClipboardPasteOffset({
+    sourcePageId: _clipboard.sourcePageId,
+    lastTargetPageId: _clipboard.lastTargetPageId,
+    targetPageId: pageData.pageId || null,
+    targetPasteCount: _clipboard.targetPasteCount || 0,
+    wasCut: !!_clipboard.wasCut
+  });
+  _clipboard.lastTargetPageId = offset.nextLastTargetPageId;
+  _clipboard.targetPasteCount = offset.nextTargetPasteCount;
+
+  const ok = _pasteItemsIntoPage(pageData, _clipboard, offset.dx, offset.dy);
   if (ok) {
     showToast('Elementi incollati', '📋');
   }
@@ -987,7 +1068,7 @@ export function pasteSelection(targetPage = null) {
 
 export function duplicateSelection() {
   if (!hasLassoSelection()) return false;
-  const current = state.pages[state.activePageIndex];
+  const current = _resolveSelectionPage();
   if (!current) return false;
   const snapshot = {
     strokes: packStrokes(state.selectedStrokes),
@@ -1003,6 +1084,7 @@ export function duplicateSelection() {
 function showSelectionMenu() {
   const menu = document.getElementById('selectionMenu');
   if (!menu) return;
+  _menuActive = true;
   _menuInteractingHidden = false;
   menu.classList.remove('hidden');
 
@@ -1049,7 +1131,7 @@ function showSelectionMenu() {
   updateSelectionMenuPosition();
 }
 
-function _setSelectionMenuInteracting(interacting) {
+function _setSelectionMenuInteracting(interacting, { skipMenuReveal = false } = {}) {
   const menu = document.getElementById('selectionMenu');
   if (!menu) return;
   if (interacting) {
@@ -1058,14 +1140,14 @@ function _setSelectionMenuInteracting(interacting) {
     menu.classList.add('hidden');
   } else {
     _menuInteractingHidden = false;
-    if (hasLassoSelection()) {
-      menu.classList.remove('hidden');
+    if (!skipMenuReveal && _menuActive && hasLassoSelection()) {
       updateSelectionMenuPosition();
     }
   }
 }
 
 function hideSelectionMenu() {
+  _menuActive = false;
   _menuInteractingHidden = false;
   hideSelectionStylePopover();
   document.getElementById('selectionMenu')?.classList.add('hidden');
@@ -1073,10 +1155,14 @@ function hideSelectionMenu() {
 
 export function updateSelectionMenuPosition() {
   const menu = document.getElementById('selectionMenu');
-  if (!menu || _menuInteractingHidden || menu.classList.contains('hidden')) return;
+  if (!menu || !_menuActive || _menuInteractingHidden || !hasLassoSelection()) return;
   const bbox = getVisualBoundingBox();
-  const current = state.pages[state.activePageIndex];
-  if (!bbox || !current || !current.canvas) return;
+  const current = _resolveSelectionPage();
+  if (!bbox || !current || !current.canvas) {
+    hideSelectionStylePopover();
+    menu.classList.add('hidden');
+    return;
+  }
   const rect = getCanvasRect(current.canvas);
   if (!rect || rect.width <= 0) return;
   const scaleRatio = rect.width / PAGE_WIDTH;
@@ -1086,12 +1172,21 @@ export function updateSelectionMenuPosition() {
     top: rect.top + bbox.minY * scaleRatio,
     bottom: rect.top + bbox.maxY * scaleRatio
   };
+  const viewportRect = getVisualViewportRect();
+  const minTop = getEditorTopObstructionBottom();
+  if (!isRectVisibleInViewport({ rect: selectionRect, viewportRect, minTop })) {
+    hideSelectionStylePopover();
+    menu.classList.add('hidden');
+    return;
+  }
+
+  menu.classList.remove('hidden');
   const pos = computeSelectionMenuPosition({
     selectionRect,
     menuWidth: menu.offsetWidth || 360,
     menuHeight: menu.offsetHeight || 46,
-    viewportRect: getVisualViewportRect(),
-    minTop: getEditorTopObstructionBottom()
+    viewportRect,
+    minTop
   });
   menu.dataset.placement = pos.placement;
   menu.style.transform = `translate3d(${pos.left}px, ${pos.top}px, 0)`;
@@ -1100,9 +1195,91 @@ export function updateSelectionMenuPosition() {
   }
 }
 
+function _ensurePasteContextMenuBindings() {
+  if (_pasteContextBindingsDone) return;
+  const menu = document.getElementById('pasteContextMenu');
+  const btn = document.getElementById('contextPasteHereBtn');
+  if (!menu || !btn) return;
+  _pasteContextBindingsDone = true;
+
+  menu.addEventListener('pointerdown', (e) => e.stopPropagation());
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const target = _pasteContextTarget;
+    hidePasteContextMenu();
+    if (!target || !hasLassoClipboard()) return;
+    const targetPage =
+      state.pages.find(p => p && p.pageId === target.pageId) ||
+      target.pageData ||
+      state.pages[state.activePageIndex];
+    if (!targetPage) return;
+    pasteSelection(targetPage, { atPoint: target.point });
+  });
+}
+
+export function isPasteContextMenuOpen() {
+  const menu = document.getElementById('pasteContextMenu');
+  return Boolean(menu && !menu.classList.contains('hidden'));
+}
+
+export function hidePasteContextMenu() {
+  const menu = document.getElementById('pasteContextMenu');
+  if (menu) menu.classList.add('hidden');
+  _pasteContextTarget = null;
+}
+
+export function showPasteContextMenu({ clientX, clientY, pageData, canvasPoint = null } = {}) {
+  if (!hasLassoClipboard() || !pageData) return false;
+  if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return false;
+
+  _ensurePasteContextMenuBindings();
+  const menu = document.getElementById('pasteContextMenu');
+  if (!menu) return false;
+
+  if (isSelectionStylePopoverOpen()) hideSelectionStylePopover();
+
+  let pt = canvasPoint;
+  if (!pt) {
+    const refEl = pageData.canvas || pageData.wrapper;
+    if (refEl) {
+      pt = getCanvasCoords({ clientX, clientY }, refEl);
+    }
+  }
+  if (!pt) return false;
+
+  _pasteContextTarget = {
+    pageData,
+    pageId: pageData.pageId || null,
+    point: pt
+  };
+
+  menu.classList.remove('hidden');
+  const pos = computeAnchoredPosition({
+    triggerRect: {
+      left: clientX,
+      right: clientX,
+      top: clientY,
+      bottom: clientY,
+      width: 0
+    },
+    menuWidth: menu.offsetWidth || 132,
+    menuHeight: menu.offsetHeight || 42,
+    viewportRect: getVisualViewportRect(),
+    align: 'center',
+    preferAbove: true,
+    gap: 10,
+    bottomGap: 10,
+    margin: 12,
+    minTop: getEditorTopObstructionBottom()
+  });
+  menu.dataset.placement = pos.placement;
+  menu.style.transform = `translate3d(${pos.left}px, ${pos.top}px, 0)`;
+  return true;
+}
+
 export function canStartLassoDragOnTouch(e) {
   if (state.activeTool !== 'lasso' || !hasLassoSelection()) return false;
-  const current = state.pages[state.activePageIndex];
+  const current = _resolveSelectionPage();
   if (!current || !current.canvas) return false;
   const visualBBox = getVisualBoundingBox();
   if (!visualBBox) return false;
@@ -1240,6 +1417,6 @@ export function moveSelectionDrag(pageData, rawPoint) {
   _dragCtrl.move(pageData, rawPoint);
 }
 
-export function endSelectionDrag(pageData, wasMoved) {
-  _dragCtrl.end(pageData, wasMoved);
+export function endSelectionDrag(pageData, wasMoved, opts = {}) {
+  _dragCtrl.end(pageData, wasMoved, opts);
 }

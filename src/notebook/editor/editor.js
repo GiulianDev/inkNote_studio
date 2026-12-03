@@ -3,7 +3,7 @@
 // ============================================================
 
 import { state, viewport } from '../../shared/core/state.js';
-import { emit } from '../../shared/core/events.js';
+import { emit, on } from '../../shared/core/events.js';
 import { PAGE_WIDTH } from '../render/canvas-helpers.js';
 import { showToast } from '../../shared/ui-components/toast.js';
 import {
@@ -40,7 +40,12 @@ import { resetHistory, flushHistory } from '../history/history.js';
 import {
   setViewportChangeHandler, applyTransform, clampViewport, invalidateClampCache
 } from '../viewport/transform.js';
-import { clearSelection, hasLassoSelection, updateSelectionMenuPosition } from '../tools/selection/lazo.js';
+import {
+  clearSelection,
+  hasLassoSelection,
+  updateSelectionMenuPosition,
+  hidePasteContextMenu
+} from '../tools/selection/lazo.js';
 import { finalizePendingShape } from '../tools/shapes/shapes.js';
 import {
   commitActiveTextBox, resetTextToolState, updateTextSelectionMenuPosition
@@ -121,11 +126,17 @@ export function initEditorHandlers() {
     }
   });
   window.addEventListener('resize', () => updateActivePageFromViewport());
+  on('toolbar:menu-changed', () => {
+    if (hasLassoSelection() || (state.selectedTextBoxId && !state.editingTextBoxId)) {
+      _scheduleSelectionMenuReposition();
+    }
+  });
   installViewportResizeObserver();
 }
 
 function _resetEditorWorkspace({ keepNotebook = false } = {}) {
   closeAllEditorMenus();
+  hidePasteContextMenu();
   cancelPendingPageTimers();
   abortCurrentDrawing();
   clearSelection();
@@ -422,6 +433,7 @@ export async function returnToLibrary({ fromPopstate = false } = {}) {
     _openGuard.cancelAll();
     _closeOpenDialog();
     closeAllEditorMenus();
+    hidePasteContextMenu();
     cancelPendingPageTimers();
 
     const docTitleEl = document.getElementById('docTitle');

@@ -36,8 +36,9 @@ import {
   beginLasso, moveLasso, endLasso, flushLassoFrame,
   moveSelectionDrag, endSelectionDrag,
   resetSelectionDragState, updateCursorForSelection,
-  hasLassoSelection, canStartLassoDragOnTouch,
-  isSelectionStylePopoverOpen, hideSelectionStylePopover
+  hasLassoSelection, hasLassoClipboard, canStartLassoDragOnTouch,
+  isSelectionStylePopoverOpen, hideSelectionStylePopover,
+  showPasteContextMenu, hidePasteContextMenu, isPasteContextMenuOpen
 } from './selection/lazo.js';
 import { redrawPageCanvas } from '../render/render.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
@@ -48,8 +49,61 @@ import {
 } from './text.js';
 import { pagePool } from '../editor/page-pool.js';
 
+const LASSO_LONG_PRESS_PASTE_MS = 480;
+const LASSO_LONG_PRESS_MOVE_PX = 8;
+
 let _gestureUsedEraser = false;
 let _lastGestureWasEraser = false;
+let _lassoLongPress = null;
+
+function _cancelLassoLongPress() {
+  if (!_lassoLongPress) return;
+  clearTimeout(_lassoLongPress.timer);
+  _lassoLongPress = null;
+}
+
+function _startLassoLongPress(e, pageData, point) {
+  _cancelLassoLongPress();
+  if (!hasLassoClipboard() || !pageData || state.activeTool !== 'lasso' || !state.isDrawing) return;
+  const pointerId = e.pointerId;
+  const startClientX = e.clientX;
+  const startClientY = e.clientY;
+  const timer = setTimeout(() => {
+    const active = _lassoLongPress;
+    _lassoLongPress = null;
+    if (!active || !state.isDrawing || state.activeTool !== 'lasso') return;
+    if (state.currentPointerId !== pointerId || viewport.isPanning || viewport.isPinching) return;
+    if (!hasLassoClipboard()) return;
+
+    if (pageData.wrapper) {
+      try { pageData.wrapper.releasePointerCapture(pointerId); } catch {}
+    }
+    emit('editor:dock-drawing-hidden', { hidden: false });
+    state.isDrawing = false;
+    state.lassoPath = [];
+    state.currentPointerId = null;
+    state.currentPageForPointer = null;
+    resetSelectionDragState();
+    resetPointPool();
+    invalidateStrokeRect();
+    clearOverlay(pageData);
+    showPasteContextMenu({
+      clientX: startClientX,
+      clientY: startClientY,
+      pageData,
+      canvasPoint: point
+    });
+  }, LASSO_LONG_PRESS_PASTE_MS);
+
+  _lassoLongPress = {
+    timer,
+    pointerId,
+    startClientX,
+    startClientY,
+    pageData,
+    point
+  };
+}
 
 export function attachPointerListeners(pageData) {
   const target = pageData.wrapper;
@@ -79,18 +133,41 @@ export function attachPointerListeners(pageData) {
     if (!pageData.canvas) return;
     handlePointerUp(e, pageData);
   });
-  target.addEventListener('contextmenu', (e) => e.preventDefault());
+  target.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    _cancelLassoLongPress();
+    if (!hasLassoClipboard() || state.editingTextBoxId) {
+      hidePasteContextMenu();
+      return;
+    }
+    if (!pageData.canvas) pagePool.forceAssign(pageData.index);
+    showPasteContextMenu({
+      clientX: e.clientX,
+      clientY: e.clientY,
+      pageData
+    });
+  });
   target.addEventListener('pointerleave', () => { hideEraserCursor(); });
 }
 
 export function handlePointerDown(e, pageData) {
+  _cancelLassoLongPress();
   if (e.target && e.target.closest &&
-      e.target.closest('.text-box-editor-wrap, #textSelectionMenu')) {
+      e.target.closest('.text-box-editor-wrap, #textSelectionMenu, #pasteContextMenu')) {
+    return;
+  }
+
+  if (isPasteContextMenuOpen()) {
+    hidePasteContextMenu();
     return;
   }
 
   if (isSelectionStylePopoverOpen()) {
     hideSelectionStylePopover();
+    return;
+  }
+
+  if (e.pointerType === 'mouse' && e.button !== 0) {
     return;
   }
 
@@ -213,7 +290,13 @@ export function handlePointerDown(e, pageData) {
 
   emit('editor:dock-drawing-hidden', { hidden: true });
 
-  if (effectiveTool === 'lasso') return beginLasso(pageData, point);
+  if (effectiveTool === 'lasso') {
+    const mode = beginLasso(pageData, point);
+    if (mode === 'lasso') {
+      _startLassoLongPress(e, pageData, point);
+    }
+    return mode;
+  }
 
   clearSelection();
   clearOverlay(pageData);
@@ -260,6 +343,12 @@ export function handlePointerMove(e, pageData) {
   if (!state.isDrawing) return;
   if (e.pointerId !== state.currentPointerId) return;
 
+  if (_lassoLongPress && _lassoLongPress.pointerId === e.pointerId) {
+    if (Math.hypot(e.clientX - _lassoLongPress.startClientX, e.clientY - _lassoLongPress.startClientY) >= LASSO_LONG_PRESS_MOVE_PX) {
+      _cancelLassoLongPress();
+    }
+  }
+
   if (isTextToolGesture) {
     moveTextPointer(pageData, e);
     return;
@@ -279,6 +368,7 @@ export function handlePointerMove(e, pageData) {
 }
 
 export function handlePointerUp(e, pageData) {
+  _cancelLassoLongPress();
   if (!pageData.canvas) return;
 
   const isTextToolGesture = state.activeTool === 'text' && !state._penEraserActive;
@@ -397,6 +487,8 @@ export function handlePointerUp(e, pageData) {
 }
 
 export function abortCurrentDrawing() {
+  _cancelLassoLongPress();
+  hidePasteContextMenu();
   emit('editor:dock-drawing-hidden', { hidden: false });
   if (state.pendingShape) finalizePendingShape();
   hideEraserCursor();
@@ -416,14 +508,14 @@ export function abortCurrentDrawing() {
     if (state.currentPointerId !== null && state.currentPageForPointer) {
       try { state.currentPageForPointer.wrapper.releasePointerCapture(state.currentPointerId); } catch {}
     }
-    if (currPage?.canvas) endResizeSelection(currPage, state.selectionMoved);
+    if (currPage?.canvas) endResizeSelection(currPage, state.selectionMoved, { skipMenuReveal: true });
     state.currentPointerId = null;
     state.currentPageForPointer = null;
   } else if (state.isDraggingSelection) {
     if (state.currentPointerId !== null && state.currentPageForPointer) {
       try { state.currentPageForPointer.wrapper.releasePointerCapture(state.currentPointerId); } catch {}
     }
-    if (currPage?.canvas) endSelectionDrag(currPage, state.selectionMoved);
+    if (currPage?.canvas) endSelectionDrag(currPage, state.selectionMoved, { skipMenuReveal: true });
     state.currentPointerId = null;
     state.currentPageForPointer = null;
   }

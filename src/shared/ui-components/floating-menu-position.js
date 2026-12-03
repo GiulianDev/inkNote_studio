@@ -245,3 +245,44 @@ export function computeFloatingMenuPosition(params) {
   const { left, top } = computeAnchoredPosition(params);
   return { left, top };
 }
+
+/**
+ * Verifica se un rettangolo (es. bounding box della selezione) interseca
+ * la porzione visibile della viewport tenendo conto di header/toolbar superiori.
+ *
+ * @param {object} params
+ * @param {{ left: number, right: number, top: number, bottom: number } | null} params.rect
+ * @param {{ left: number, top: number, width: number, height: number, right?: number, bottom?: number } | null} params.viewportRect
+ * @param {number} [params.minTop=0]
+ * @param {number} [params.margin=0]
+ * @returns {boolean}
+ */
+export function isRectVisibleInViewport({
+  rect,
+  viewportRect = null,
+  viewportLeft = 0,
+  viewportTop = 0,
+  viewportWidth = 0,
+  viewportHeight = 0,
+  minTop = 0,
+  margin = 0
+} = {}) {
+  if (!rect || typeof rect !== 'object') return false;
+  const vp = _normalizeViewportRect({
+    viewportRect,
+    viewportLeft,
+    viewportTop,
+    viewportWidth,
+    viewportHeight,
+    margin: 0
+  });
+  const m = Math.max(0, Number(margin) || 0);
+  const safeLeft = vp.left + m;
+  const safeRight = Math.max(safeLeft, vp.right - m);
+  const safeTop = Math.max(vp.top + m, Number.isFinite(Number(minTop)) ? Number(minTop) : 0);
+  const safeBottom = Math.max(safeTop, vp.bottom - m);
+
+  if (rect.right < safeLeft || rect.left > safeRight) return false;
+  if (rect.bottom < safeTop || rect.top > safeBottom) return false;
+  return true;
+}

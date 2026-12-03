@@ -35,7 +35,11 @@ import { pushHistory } from '../history/history.js';
 import { scheduleSave } from '../../shared/persistence/autosave.js';
 import { markPageDirty } from '../../shared/persistence/session.js';
 import { pagePool } from '../editor/page-pool.js';
-import { computeAnchoredPosition, getVisualViewportRect } from '../../shared/ui-components/floating-menu-position.js';
+import {
+  computeAnchoredPosition,
+  getVisualViewportRect,
+  isRectVisibleInViewport
+} from '../../shared/ui-components/floating-menu-position.js';
 import { getEditorTopObstructionBottom } from '../../shared/ui-components/floating-menu.js';
 
 const DOUBLE_TAP_MS = 380;
@@ -46,6 +50,7 @@ let _editorWrap = null;
 let _editorTextarea = null;
 let _editorActions = null;
 let _selectionMenuEl = null;
+let _textMenuActive = false;
 let _cachedTextMenuW = 0;
 
 function _setCanvasCursor(pageData, cursor) {
@@ -267,20 +272,22 @@ function _showSelectionMenu() {
     return;
   }
   const el = _ensureSelectionMenu();
+  _textMenuActive = true;
   el.classList.remove('hidden');
   _cachedTextMenuW = el.offsetWidth || 180;
   updateTextSelectionMenuPosition();
 }
 
 function _hideSelectionMenu() {
+  _textMenuActive = false;
   if (_selectionMenuEl) _selectionMenuEl.classList.add('hidden');
 }
 
 export function updateTextSelectionMenuPosition() {
-  if (!_selectionMenuEl || _selectionMenuEl.classList.contains('hidden')) return;
+  if (!_selectionMenuEl || !_textMenuActive || state.editingTextBoxId || !state.selectedTextBoxId) return;
   const found = _findBoxById(state.selectedTextBoxId);
   if (!found || !found.pageData || !found.pageData.canvas) {
-    _hideSelectionMenu();
+    if (_selectionMenuEl) _selectionMenuEl.classList.add('hidden');
     return;
   }
   const tb = found.textBox;
@@ -297,6 +304,13 @@ export function updateTextSelectionMenuPosition() {
     bottom: rect.top + aabb.maxY * scaleRatio,
     width: aabb.width * scaleRatio
   };
+  const viewportRect = getVisualViewportRect();
+  const minTop = getEditorTopObstructionBottom();
+  if (!isRectVisibleInViewport({ rect: triggerRect, viewportRect, minTop })) {
+    _selectionMenuEl.classList.add('hidden');
+    return;
+  }
+  _selectionMenuEl.classList.remove('hidden');
   const menuW = _cachedTextMenuW || _selectionMenuEl.offsetWidth || 180;
   if (!_cachedTextMenuW && menuW) _cachedTextMenuW = menuW;
   const menuH = _selectionMenuEl.offsetHeight || 38;
@@ -304,13 +318,13 @@ export function updateTextSelectionMenuPosition() {
     triggerRect,
     menuWidth: menuW,
     menuHeight: menuH,
-    viewportRect: getVisualViewportRect(),
+    viewportRect,
     align: 'center',
     preferAbove: true,
     gap: 10,
     bottomGap: 14,
     margin: 12,
-    minTop: getEditorTopObstructionBottom()
+    minTop
   });
   _selectionMenuEl.dataset.placement = pos.placement;
   _selectionMenuEl.style.transform = `translate3d(${pos.left}px, ${pos.top}px, 0)`;

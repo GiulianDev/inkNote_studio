@@ -4,7 +4,8 @@ import {
   computeFloatingMenuPosition,
   computeAnchoredPosition,
   clampBoxToViewportRect,
-  getVisualViewportRect
+  getVisualViewportRect,
+  isRectVisibleInViewport
 } from './floating-menu-position.js';
 
 test('align="end" aligns menu right edge with trigger right edge below trigger', () => {
@@ -172,5 +173,66 @@ test('computeAnchoredPosition with preferAbove flips below top obstruction and c
     minTop: 120
   });
   assert.deepEqual(clampedAboveKeyboard, { left: 62, top: 340, placement: 'top' });
+});
+
+test('isRectVisibleInViewport detects off-screen, header-occluded, and partially visible rects', () => {
+  const viewportRect = { left: 0, top: 0, right: 1024, bottom: 768, width: 1024, height: 768 };
+
+  assert.equal(
+    isRectVisibleInViewport({
+      rect: { left: 100, right: 300, top: 200, bottom: 320 },
+      viewportRect,
+      minTop: 112
+    }),
+    true
+  );
+
+  // Entirely occluded above minTop obstruction (toolbar / compact-mode header)
+  assert.equal(
+    isRectVisibleInViewport({
+      rect: { left: 100, right: 300, top: 20, bottom: 110 },
+      viewportRect,
+      minTop: 112
+    }),
+    false
+  );
+
+  // Partially visible below header -> remains visible
+  assert.equal(
+    isRectVisibleInViewport({
+      rect: { left: 100, right: 300, top: 60, bottom: 180 },
+      viewportRect,
+      minTop: 112
+    }),
+    true
+  );
+
+  // Scrolled below viewport bottom or horizontally outside
+  assert.equal(
+    isRectVisibleInViewport({
+      rect: { left: 100, right: 300, top: 770, bottom: 890 },
+      viewportRect,
+      minTop: 112
+    }),
+    false
+  );
+  assert.equal(
+    isRectVisibleInViewport({
+      rect: { left: 1050, right: 1200, top: 200, bottom: 320 },
+      viewportRect,
+      minTop: 112
+    }),
+    false
+  );
+
+  // Zero-width/height 1-point selection inside viewport
+  assert.equal(
+    isRectVisibleInViewport({
+      rect: { left: 250, right: 250, top: 250, bottom: 250 },
+      viewportRect,
+      minTop: 112
+    }),
+    true
+  );
 });
 
