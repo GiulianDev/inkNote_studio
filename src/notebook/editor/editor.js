@@ -43,6 +43,7 @@ import {
 import {
   clearSelection,
   hasLassoSelection,
+  isPinnedPasteMode,
   updateSelectionMenuPosition,
   hidePasteContextMenu
 } from '../tools/selection/lazo.js';
@@ -110,7 +111,7 @@ function _scheduleSelectionMenuReposition() {
   if (_menuPosRaf !== null) return;
   _menuPosRaf = requestAnimationFrame(() => {
     _menuPosRaf = null;
-    if (hasLassoSelection()) updateSelectionMenuPosition();
+    if (hasLassoSelection() || isPinnedPasteMode()) updateSelectionMenuPosition();
     if (state.selectedTextBoxId && !state.editingTextBoxId) updateTextSelectionMenuPosition();
   });
 }
@@ -121,13 +122,13 @@ export function initEditorHandlers() {
       scheduleResolutionRefresh();
       updateActivePageFromViewport();
     }
-    if (hasLassoSelection() || (state.selectedTextBoxId && !state.editingTextBoxId)) {
+    if (hasLassoSelection() || isPinnedPasteMode() || (state.selectedTextBoxId && !state.editingTextBoxId)) {
       _scheduleSelectionMenuReposition();
     }
   });
   window.addEventListener('resize', () => updateActivePageFromViewport());
   on('toolbar:menu-changed', () => {
-    if (hasLassoSelection() || (state.selectedTextBoxId && !state.editingTextBoxId)) {
+    if (hasLassoSelection() || isPinnedPasteMode() || (state.selectedTextBoxId && !state.editingTextBoxId)) {
       _scheduleSelectionMenuReposition();
     }
   });
@@ -139,7 +140,7 @@ function _resetEditorWorkspace({ keepNotebook = false } = {}) {
   hidePasteContextMenu();
   cancelPendingPageTimers();
   abortCurrentDrawing();
-  clearSelection();
+  clearSelection({ dismissPinnedPaste: true });
   pagePool.reset();
   clearStrokeCache();
   const container = document.getElementById('canvasContainer');
@@ -306,7 +307,7 @@ export async function openNotebook(id) {
     container.innerHTML = '';
     state.pages = [];
     state.pendingShape = null;
-    clearSelection();
+    clearSelection({ dismissPinnedPaste: true });
     state.currentStroke = null;
     state.currentPointerId = null;
     state.currentPageForPointer = null;

@@ -33,7 +33,7 @@ import {
 import { onSettingsChanged } from '../../shared/core/app-settings.js';
 import {
   clearSelection, deleteSelectedStrokes,
-  copySelection, cutSelection, duplicateSelection,
+  copySelection, cutSelection, pasteSelection, duplicateSelection,
   previewSelectionColor, changeSelectionColor,
   previewSelectionWidth, changeSelectionWidth,
   stepSelectionFontSize,
@@ -42,6 +42,7 @@ import {
   hideSelectionStylePopover,
   isSelectionStylePopoverOpen,
   hasLassoSelection,
+  isPinnedPasteMode,
   updateSelectionMenuPosition
 } from '../tools/selection/lazo.js';
 import { registerExternalMenuCloser, subscribeViewportChanges } from '../../shared/ui-components/floating-menu.js';
@@ -242,15 +243,17 @@ export function bindEditorUI() {
     ?.addEventListener('click', () => copySelection());
   document.getElementById('cutSelectionBtn')
     ?.addEventListener('click', () => cutSelection());
+  document.getElementById('pasteSelectionBtn')
+    ?.addEventListener('click', () => pasteSelection());
   document.getElementById('duplicateSelectionBtn')
     ?.addEventListener('click', () => duplicateSelection());
   document.getElementById('deleteSelectionBtn')
     ?.addEventListener('click', deleteSelectedStrokes);
   document.getElementById('clearSelectionBtn')
-    ?.addEventListener('click', clearSelection);
+    ?.addEventListener('click', () => clearSelection({ dismissPinnedPaste: true }));
 
   subscribeViewportChanges(() => {
-    if (hasLassoSelection()) updateSelectionMenuPosition();
+    if (hasLassoSelection() || isPinnedPasteMode()) updateSelectionMenuPosition();
     if (state.selectedTextBoxId && !state.editingTextBoxId) updateTextSelectionMenuPosition();
     repositionEditorPopovers();
   });

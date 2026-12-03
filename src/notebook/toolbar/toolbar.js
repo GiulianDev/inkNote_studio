@@ -1012,7 +1012,7 @@ function _setMainMenu(menu, opts = {}) {
         clearTextBoxSelection();
       }
       if (state.activeTool === 'lasso' && defaultTool !== 'lasso') {
-        clearSelection();
+        clearSelection({ dismissPinnedPaste: true });
       }
       updateToolbarSettings({ activeTool: defaultTool });
     }
@@ -1072,7 +1072,7 @@ export function setTool(toolName, opts = {}) {
 
   closeAllEditorMenus({ keep: keepMenus });
   updateToolbarSettings({ activeTool: toolName });
-  clearSelection();
+  clearSelection({ dismissPinnedPaste: toolName !== 'lasso' });
 
   let nextMenu = _mainMenu;
   if (WRITING_TOOLS.includes(toolName) || toolName === 'eraser') {

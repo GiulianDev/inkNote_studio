@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import {
   resolveClipboardPasteOffset,
   computeCenterPasteDelta,
+  resolveFloatingSelectionBarMode,
+  resolvePinnedPasteBarAnchor,
+  clampPinnedPasteBarPosition,
   DEFAULT_PASTE_STEP_PX
 } from './selection-clipboard.js';
 
@@ -104,5 +107,49 @@ describe('selection-clipboard helpers', () => {
     });
     // minX 100 + dx >= 8 => dx = -92; minY 200 + dy >= 8 => dy = -192
     assert.deepEqual(clampedNearCorner, { dx: -92, dy: -192 });
+  });
+
+  it('resolves floating selection bar mode accurately across selection, pinned-paste, and hidden states', () => {
+    assert.equal(resolveFloatingSelectionBarMode({ hasSelection: true, pinnedPaste: false, hasClipboard: false }), 'selection');
+    assert.equal(resolveFloatingSelectionBarMode({ hasSelection: true, pinnedPaste: true, hasClipboard: true }), 'selection');
+    assert.equal(resolveFloatingSelectionBarMode({ hasSelection: false, pinnedPaste: true, hasClipboard: true }), 'paste-pinned');
+    assert.equal(resolveFloatingSelectionBarMode({ hasSelection: false, pinnedPaste: true, hasClipboard: false }), 'hidden');
+    assert.equal(resolveFloatingSelectionBarMode({ hasSelection: false, pinnedPaste: false, hasClipboard: true }), 'hidden');
+  });
+
+  it('preserves horizontal center of previous menu rect and clamps pinned paste bar safely under header/toolbar', () => {
+    const vp = { left: 0, top: 0, width: 1440, height: 900 };
+    const anchor = resolvePinnedPasteBarAnchor({
+      prevMenuRect: { left: 500, top: 180, width: 380, height: 46 },
+      menuWidth: 130,
+      menuHeight: 46,
+      viewportRect: vp,
+      minTop: 72,
+      margin: 12
+    });
+    // prevCenterX = 500 + 190 = 690 => 690 - 65 = 625
+    assert.deepEqual(anchor, { x: 625, y: 180 });
+
+    // Se prima il menu era appena sopra un nuovo minTop (es. barra espansa con hover), viene spinto sotto minTop
+    const clampedWhenToolbarExpands = clampPinnedPasteBarPosition({
+      anchor: { x: 625, y: 80 },
+      menuWidth: 130,
+      menuHeight: 46,
+      viewportRect: vp,
+      minTop: 128,
+      margin: 12
+    });
+    assert.deepEqual(clampedWhenToolbarExpands, { left: 625, top: 128 });
+
+    // Se la barra non era visibile al momento di Ctrl+C/X, centra in alto sotto minTop
+    const fallback = resolvePinnedPasteBarAnchor({
+      prevMenuRect: null,
+      menuWidth: 130,
+      menuHeight: 46,
+      viewportRect: vp,
+      minTop: 72,
+      margin: 12
+    });
+    assert.deepEqual(fallback, { x: 655, y: 84 });
   });
 });

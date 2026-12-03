@@ -5,6 +5,8 @@
  * tra pagine (Copia, Taglia, Incolla ripetuto, Incolla qui centrato su un punto).
  */
 
+import { clampBoxToViewportRect } from '../../../shared/ui-components/floating-menu-position.js';
+
 export const DEFAULT_PASTE_STEP_PX = 20;
 export const DEFAULT_PASTE_MAX_STEPS = 6;
 export const DEFAULT_PAGE_MARGIN_PX = 8;
@@ -109,4 +111,119 @@ export function computeCenterPasteDelta({
   }
 
   return { dx, dy };
+}
+
+/**
+ * Determina la modalità visiva della barra flottante `#selectionMenu`:
+ * - `'selection'`: ancorata agli elementi selezionati
+ * - `'paste-pinned'`: fissa sullo schermo dopo Copia/Taglia con pulsante Incolla
+ * - `'hidden'`: nascosta
+ *
+ * @param {object} [params]
+ * @param {boolean} [params.hasSelection=false]
+ * @param {boolean} [params.pinnedPaste=false]
+ * @param {boolean} [params.hasClipboard=false]
+ * @returns {'selection'|'paste-pinned'|'hidden'}
+ */
+export function resolveFloatingSelectionBarMode({
+  hasSelection = false,
+  pinnedPaste = false,
+  hasClipboard = false
+} = {}) {
+  if (hasSelection) return 'selection';
+  if (pinnedPaste && hasClipboard) return 'paste-pinned';
+  return 'hidden';
+}
+
+/**
+ * Calcola le coordinate di ancoraggio a schermo per la barra in modalità `'paste-pinned'`
+ * preservando la posizione centrale della barra precedente (oppure centrando in alto
+ * sotto `minTop` se la barra non era visibile).
+ *
+ * @param {object} params
+ * @param {{ left: number, top: number, width: number, height: number } | null} [params.prevMenuRect]
+ * @param {number} [params.menuWidth=128]
+ * @param {number} [params.menuHeight=46]
+ * @param {{ left: number, top: number, width: number, height: number }} [params.viewportRect]
+ * @param {number} [params.minTop=64]
+ * @param {number} [params.margin=12]
+ * @returns {{ x: number, y: number }}
+ */
+export function resolvePinnedPasteBarAnchor({
+  prevMenuRect = null,
+  menuWidth = 128,
+  menuHeight = 46,
+  viewportRect = null,
+  minTop = 64,
+  margin = 12
+} = {}) {
+  const mw = Math.max(1, Number(menuWidth) || 128);
+  const mh = Math.max(1, Number(menuHeight) || 46);
+  const vp = viewportRect || { left: 0, top: 0, width: 1024, height: 768 };
+
+  let rawX;
+  let rawY;
+  if (prevMenuRect && prevMenuRect.width > 0 && prevMenuRect.height > 0 &&
+      Number.isFinite(prevMenuRect.left) && Number.isFinite(prevMenuRect.top)) {
+    const prevCenterX = prevMenuRect.left + prevMenuRect.width * 0.5;
+    rawX = prevCenterX - mw * 0.5;
+    rawY = prevMenuRect.top;
+  } else {
+    rawX = vp.left + (vp.width - mw) * 0.5;
+    rawY = Math.max(vp.top + margin, Number(minTop) || 64) + 12;
+  }
+
+  return clampBoxToViewportRect({
+    x: rawX,
+    y: rawY,
+    width: mw,
+    height: mh,
+    viewportRect: vp,
+    margin,
+    minTop
+  });
+}
+
+/**
+ * Mantiene la barra `'paste-pinned'` entro i limiti attuali della viewport e sotto
+ * eventuali header/toolbar espanse senza modificare l'ancora memorizzata.
+ *
+ * @param {object} params
+ * @param {{ x: number, y: number } | null} params.anchor
+ * @param {number} [params.menuWidth=128]
+ * @param {number} [params.menuHeight=46]
+ * @param {{ left: number, top: number, width: number, height: number }} [params.viewportRect]
+ * @param {number} [params.minTop=64]
+ * @param {number} [params.margin=12]
+ * @returns {{ left: number, top: number }}
+ */
+export function clampPinnedPasteBarPosition({
+  anchor,
+  menuWidth = 128,
+  menuHeight = 46,
+  viewportRect = null,
+  minTop = 64,
+  margin = 12
+} = {}) {
+  const mw = Math.max(1, Number(menuWidth) || 128);
+  const mh = Math.max(1, Number(menuHeight) || 46);
+  const resolved = anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y)
+    ? clampBoxToViewportRect({
+        x: anchor.x,
+        y: anchor.y,
+        width: mw,
+        height: mh,
+        viewportRect,
+        margin,
+        minTop
+      })
+    : resolvePinnedPasteBarAnchor({
+        prevMenuRect: null,
+        menuWidth: mw,
+        menuHeight: mh,
+        viewportRect,
+        minTop,
+        margin
+      });
+  return { left: resolved.x, top: resolved.y };
 }

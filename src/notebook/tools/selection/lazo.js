@@ -70,6 +70,9 @@ import {
 import {
   resolveClipboardPasteOffset,
   computeCenterPasteDelta,
+  resolveFloatingSelectionBarMode,
+  resolvePinnedPasteBarAnchor,
+  clampPinnedPasteBarPosition,
   DEFAULT_PAGE_MARGIN_PX
 } from './selection-clipboard.js';
 
@@ -78,6 +81,8 @@ let _selectionPageId = null;
 
 let _menuActive = false;
 let _menuInteractingHidden = false;
+let _pinnedPasteMode = false;
+let _pinnedBarAnchor = null;
 let _pasteContextTarget = null;
 let _pasteContextBindingsDone = false;
 
@@ -112,6 +117,18 @@ export function hasLassoClipboard() {
     (_clipboard.strokes && _clipboard.strokes.length > 0) ||
     (_clipboard.textBoxes && _clipboard.textBoxes.length > 0)
   ));
+}
+
+export function isPinnedPasteMode() {
+  return _pinnedPasteMode && hasLassoClipboard();
+}
+
+export function dismissPinnedPasteBar() {
+  _pinnedPasteMode = false;
+  _pinnedBarAnchor = null;
+  if (!hasLassoSelection()) {
+    hideSelectionMenu();
+  }
 }
 
 function _notifySelectionChanged(activateLasso = false) {
@@ -316,7 +333,7 @@ export function selectStrokesInsideLasso(pageData) {
   }
 }
 
-export function clearSelection() {
+export function clearSelection({ dismissPinnedPaste = false } = {}) {
   const hadSelection = hasLassoSelection();
   const hadLasso = state.lassoPath.length > 0;
   const selPage = hadSelection ? _resolveSelectionPage() : null;
@@ -325,6 +342,10 @@ export function clearSelection() {
     : null;
   _cancelLassoFrame();
   _cancelResizeFrame();
+  if (dismissPinnedPaste) {
+    _pinnedPasteMode = false;
+    _pinnedBarAnchor = null;
+  }
   _selectionPageId = null;
   state.selectedStrokes = [];
   state.selectedTextBoxes = [];
@@ -339,7 +360,9 @@ export function clearSelection() {
   state.resizeCurrentAngle = 0;
   state.selectionMoved = false;
   resetSelectionDragState();
-  hideSelectionMenu();
+  if (!(_pinnedPasteMode && hasLassoClipboard())) {
+    hideSelectionMenu();
+  }
   if (hadSelection || hadLasso) {
     const activePage = state.pages[state.activePageIndex];
     const targetPage = selPage || activePage;
@@ -878,8 +901,17 @@ export function deleteSelection() {
 
 export const deleteSelectedStrokes = deleteSelection;
 
-export function copySelection({ silent = false, clearAfter = true } = {}) {
+function _captureVisibleSelectionMenuRect() {
+  const menu = document.getElementById('selectionMenu');
+  if (!menu || menu.classList.contains('hidden')) return null;
+  const r = menu.getBoundingClientRect();
+  if (!r || r.width <= 0 || r.height <= 0) return null;
+  return { left: r.left, top: r.top, width: r.width, height: r.height };
+}
+
+export function copySelection({ silent = false, clearAfter = true, showPinnedPaste = clearAfter } = {}) {
   if (!hasLassoSelection()) return false;
+  const prevMenuRect = showPinnedPaste ? _captureVisibleSelectionMenuRect() : null;
   const current = _resolveSelectionPage();
   _clipboard = {
     strokes: packStrokes(state.selectedStrokes),
@@ -891,7 +923,10 @@ export function copySelection({ silent = false, clearAfter = true } = {}) {
   };
   const label = _formatSelectionLabel(_clipboard.strokes.length, _clipboard.textBoxes.length);
   if (clearAfter) {
-    clearSelection();
+    clearSelection({ dismissPinnedPaste: true });
+    if (showPinnedPaste) {
+      showPinnedPasteMenu({ prevMenuRect });
+    }
   } else {
     _notifySelectionChanged();
   }
@@ -902,7 +937,9 @@ export function copySelection({ silent = false, clearAfter = true } = {}) {
 }
 
 export function cutSelection() {
-  if (!copySelection({ silent: true, clearAfter: false })) return false;
+  if (!hasLassoSelection()) return false;
+  const prevMenuRect = _captureVisibleSelectionMenuRect();
+  if (!copySelection({ silent: true, clearAfter: false, showPinnedPaste: false })) return false;
   const strokesLen = _clipboard.strokes.length;
   const textLen = _clipboard.textBoxes.length;
   _clipboard.wasCut = true;
@@ -922,7 +959,6 @@ export function cutSelection() {
     }
     state.selectedStrokes = [];
     state.selectedTextBoxes = [];
-    hideSelectionMenu();
     if (current.canvas) {
       redrawPageCanvas(current, state.isDarkMode, dirtyRect ? { dirtyRect } : {});
       clearOverlay(current);
@@ -931,6 +967,7 @@ export function cutSelection() {
     scheduleSave();
     pushHistory();
   }
+  showPinnedPasteMenu({ prevMenuRect });
   _notifySelectionChanged();
   const label = _formatSelectionLabel(strokesLen, textLen);
   showToast(`Tagliati: ${label}`, '✂️');
@@ -963,13 +1000,43 @@ function _pasteItemsIntoPage(pageData, items, dx, dy, { atPoint = null } = {}) {
 
   const clonedStrokes = unpackStrokes(items.strokes || []);
   const clonedTexts = (items.textBoxes || []).map(tb => _cloneTextBoxData(tb, true));
+  let effectiveAtPoint = atPoint;
+  if (!effectiveAtPoint && items.sourcePageId && pageData.pageId && items.sourcePageId !== pageData.pageId &&
+      pageData.canvas) {
+    const rawBBox = getSelectionBBoxFromItems(clonedStrokes, clonedTexts, 0);
+    const canvasRect = getCanvasRect(pageData.canvas);
+    const vpRect = getVisualViewportRect();
+    const minTop = getEditorTopObstructionBottom();
+    if (rawBBox && canvasRect && canvasRect.width > 0) {
+      const scaleRatio = canvasRect.width / PAGE_WIDTH;
+      const projectedRect = {
+        left: canvasRect.left + (rawBBox.minX + dx) * scaleRatio,
+        right: canvasRect.left + (rawBBox.maxX + dx) * scaleRatio,
+        top: canvasRect.top + (rawBBox.minY + dy) * scaleRatio,
+        bottom: canvasRect.top + (rawBBox.maxY + dy) * scaleRatio
+      };
+      if (!isRectVisibleInViewport({ rect: projectedRect, viewportRect: vpRect, minTop })) {
+        const visLeft = Math.max(canvasRect.left, vpRect.left);
+        const visRight = Math.min(canvasRect.right, vpRect.right);
+        const visTop = Math.max(canvasRect.top, minTop);
+        const visBottom = Math.min(canvasRect.bottom, vpRect.bottom);
+        if (visRight > visLeft && visBottom > visTop) {
+          effectiveAtPoint = getCanvasCoords({
+            clientX: (visLeft + visRight) * 0.5,
+            clientY: (visTop + visBottom) * 0.5
+          }, pageData.canvas);
+        }
+      }
+    }
+  }
+
   let clampedDx;
   let clampedDy;
-  if (atPoint && Number.isFinite(atPoint.x) && Number.isFinite(atPoint.y)) {
+  if (effectiveAtPoint && Number.isFinite(effectiveAtPoint.x) && Number.isFinite(effectiveAtPoint.y)) {
     const bbox = getSelectionBBoxFromItems(clonedStrokes, clonedTexts, 0);
     const delta = computeCenterPasteDelta({
       bbox,
-      atPoint,
+      atPoint: effectiveAtPoint,
       pageWidth: PAGE_WIDTH,
       pageHeight: PAGE_HEIGHT,
       margin: DEFAULT_PAGE_MARGIN_PX
@@ -1081,12 +1148,71 @@ export function duplicateSelection() {
   return ok;
 }
 
+function _positionPinnedPasteMenu() {
+  const menu = document.getElementById('selectionMenu');
+  if (!menu) return;
+  const pos = clampPinnedPasteBarPosition({
+    anchor: _pinnedBarAnchor,
+    menuWidth: menu.offsetWidth || 128,
+    menuHeight: menu.offsetHeight || 46,
+    viewportRect: getVisualViewportRect(),
+    minTop: getEditorTopObstructionBottom(),
+    margin: 12
+  });
+  menu.dataset.placement = 'pinned';
+  menu.style.transform = `translate3d(${pos.left}px, ${pos.top}px, 0)`;
+}
+
+function showPinnedPasteMenu({ prevMenuRect = null } = {}) {
+  const menu = document.getElementById('selectionMenu');
+  if (!menu || !hasLassoClipboard()) return false;
+  _pinnedPasteMode = true;
+  _menuActive = true;
+  _menuInteractingHidden = false;
+  hideSelectionStylePopover();
+
+  menu.dataset.selectionMode = 'paste-pinned';
+  menu.querySelectorAll('[data-selection-active-only]').forEach(el => el.classList.add('hidden'));
+  menu.querySelectorAll('[data-selection-ink-only], [data-selection-text-only], [data-selection-single-text-only]')
+    .forEach(el => el.classList.add('hidden'));
+  menu.querySelectorAll('[data-selection-paste-only]').forEach(el => el.classList.remove('hidden'));
+
+  const clearBtn = document.getElementById('clearSelectionBtn');
+  if (clearBtn) {
+    clearBtn.title = 'Chiudi barra incolla (Esc)';
+    clearBtn.setAttribute('aria-label', 'Chiudi barra incolla');
+  }
+
+  menu.classList.remove('hidden');
+  _pinnedBarAnchor = resolvePinnedPasteBarAnchor({
+    prevMenuRect,
+    menuWidth: menu.offsetWidth || 128,
+    menuHeight: menu.offsetHeight || 46,
+    viewportRect: getVisualViewportRect(),
+    minTop: getEditorTopObstructionBottom(),
+    margin: 12
+  });
+  _positionPinnedPasteMenu();
+  return true;
+}
+
 function showSelectionMenu() {
   const menu = document.getElementById('selectionMenu');
   if (!menu) return;
+  _pinnedPasteMode = false;
+  _pinnedBarAnchor = null;
   _menuActive = true;
   _menuInteractingHidden = false;
   menu.classList.remove('hidden');
+
+  menu.querySelectorAll('[data-selection-active-only]').forEach(el => el.classList.remove('hidden'));
+  menu.querySelectorAll('[data-selection-paste-only]').forEach(el => el.classList.add('hidden'));
+
+  const clearBtn = document.getElementById('clearSelectionBtn');
+  if (clearBtn) {
+    clearBtn.title = 'Deseleziona';
+    clearBtn.setAttribute('aria-label', 'Deseleziona');
+  }
 
   const menuState = resolveSelectionMenuMode(state.selectedStrokes, state.selectedTextBoxes);
   menu.dataset.selectionMode = menuState.mode;
@@ -1140,7 +1266,7 @@ function _setSelectionMenuInteracting(interacting, { skipMenuReveal = false } = 
     menu.classList.add('hidden');
   } else {
     _menuInteractingHidden = false;
-    if (!skipMenuReveal && _menuActive && hasLassoSelection()) {
+    if (!skipMenuReveal && _menuActive && (hasLassoSelection() || isPinnedPasteMode())) {
       updateSelectionMenuPosition();
     }
   }
@@ -1149,13 +1275,34 @@ function _setSelectionMenuInteracting(interacting, { skipMenuReveal = false } = 
 function hideSelectionMenu() {
   _menuActive = false;
   _menuInteractingHidden = false;
+  _pinnedPasteMode = false;
+  _pinnedBarAnchor = null;
   hideSelectionStylePopover();
   document.getElementById('selectionMenu')?.classList.add('hidden');
 }
 
 export function updateSelectionMenuPosition() {
   const menu = document.getElementById('selectionMenu');
-  if (!menu || !_menuActive || _menuInteractingHidden || !hasLassoSelection()) return;
+  if (!menu || !_menuActive || _menuInteractingHidden) return;
+
+  const barMode = resolveFloatingSelectionBarMode({
+    hasSelection: hasLassoSelection(),
+    pinnedPaste: _pinnedPasteMode,
+    hasClipboard: hasLassoClipboard()
+  });
+
+  if (barMode === 'hidden') {
+    hideSelectionStylePopover();
+    menu.classList.add('hidden');
+    return;
+  }
+
+  if (barMode === 'paste-pinned') {
+    menu.classList.remove('hidden');
+    _positionPinnedPasteMenu();
+    return;
+  }
+
   const bbox = getVisualBoundingBox();
   const current = _resolveSelectionPage();
   if (!bbox || !current || !current.canvas) {

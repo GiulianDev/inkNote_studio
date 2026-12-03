@@ -22,7 +22,7 @@ import {
   closeShortcutsModal
 } from './shortcuts-modal.js';
 import {
-  clearSelection, hasLassoSelection, hasLassoClipboard,
+  clearSelection, hasLassoSelection, hasLassoClipboard, isPinnedPasteMode,
   deleteSelection, copySelection, cutSelection, pasteSelection, duplicateSelection,
   isSelectionStylePopoverOpen, hideSelectionStylePopover,
   isPasteContextMenuOpen, hidePasteContextMenu
@@ -77,7 +77,10 @@ export function setupKeyboardShortcuts() {
         if (isAnyEditorPopoverOpen()) { closeAllEditorMenus(); return; }
         if (state.editingTextBoxId) { commitActiveTextBox(); return; }
         if (state.selectedTextBoxId) { clearTextBoxSelection(); return; }
-        if (hasLassoSelection()) { clearSelection(); return; }
+        if (hasLassoSelection() || isPinnedPasteMode()) {
+          clearSelection({ dismissPinnedPaste: true });
+          return;
+        }
       }
       return;
     }
