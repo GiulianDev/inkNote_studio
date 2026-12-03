@@ -2,20 +2,26 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.3.11",
-  "builtAt": "2026-12-03T19:49:47.413Z",
+  "version": "0.3.12",
+  "builtAt": "2026-12-03T19:55:47.340Z",
   "date": "2026-12-03",
   "currentNotes": [
-    "**Margini interni al foglio e nuova palette Dark stile OneNote (`paper-pattern-spec.js`, `paper-background.js`, `pages-sidebar.js`, `export-pdf.js`, `pressure-preview.js`, `src/style.css`)**:",
-    "Ridisegnata la geometria del foglio A4 (`794×1123`) in `paper-pattern-spec.js`: righe, quadretti e punti sono ora contenuti entro margini interni (`47 px` laterali, `49 px` verticali, `28×41` quadretti interi da `25 px`) anziché partire dal perimetro esterno, con cornice dedicata per i margini interni.",
-    "Aggiornata la palette predefinita in tema scuro con sfondo stile **OneNote** (`#1B1F27`) e righe/griglia/punti/margini in tonalità di blu (`#2E4366`, `#466494`, `#4C6B9E`), condivisa tra canvas editor, miniature, anteprima colori e PDF scuro.",
-    "**Toggle «Mostra margini» nel menu Foglio e in Esporta PDF (`toolbar.html`, `toolbar.css`, `toolbar.js`, `toolbar-settings.js`, `state.js`, `sync-helpers.js`, `history.js`, `history-helpers.js`, `export-pdf.js`)**:",
-    "Aggiunta la checkbox **Mostra margini** nel popover *Foglio* (`#pageShowMarginsInput`), persistita per quaderno (`showMargins`), sincronizzata su cloud e Undo/Redo, e riflessa in tempo reale su canvas e sidebar miniature.",
-    "Aggiunta l'opzione indipendente **Includi margini** (`#exportPdfIncludeMargins`) nel modale *Esporta PDF* per includere o nascondere vettorialmente i margini interni durante la stampa/esportazione PDF."
+    "**Pattern su tutto il foglio, margini laterali A4 rossi leggeri e tema Dark OneNote più profondo (`paper-pattern-spec.js`, `paper-background.js`, `pages-sidebar.js`, `export-pdf.js`, `pressure-preview.js`, `src/style.css`)**:",
+    "Ripristinati righe, quadretti e puntini su tutta la superficie del foglio (`0..794 × 0..1123`).",
+    "Sostituita la cornice a 4 lati con **due sole righe verticali laterali sottili** (`0,9 px` a `47 px` dai bordi destro/sinistro) in rosso tenue (`#F5C2C7` in tema chiaro, `#4A262B` in tema scuro) per indicare i margini di stampa A4.",
+    "Reso lo sfondo dark più nero stile OneNote (`#131416`) con linee blu (`#1E2D45`) e puntini (`#2E4366`) più discreti e riposanti."
   ],
-  "notesSourceVersion": "0.3.11",
+  "notesSourceVersion": "0.3.12",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.3.13",
+      "date": "2026-12-03",
+      "items": [
+        "**Evidenziazione stato attivo su «Tutti locali» / «Tutti cloud» nella modale conflitti sync (`sync-ui.js`, `sync-helpers.js`, `sync-helpers.test.js`)**:",
+        "Aggiunto l'helper puro `resolveConflictBulkChoice` e l'evidenziazione visiva con colore attivo (`bg-indigo-600 text-white`, `aria-pressed=\"true\"`) sui pulsanti **Tutti locali** e **Tutti cloud** quando tutte le voci in conflitto risultano selezionate su quella scelta (mantenendo invariata la preselezione automatica basata sull'ultima versione modificata e lasciando neutri entrambi i pulsanti in caso di selezioni miste)."
+      ]
+    },
     {
       "version": "0.3.12",
       "date": "2026-12-03",
