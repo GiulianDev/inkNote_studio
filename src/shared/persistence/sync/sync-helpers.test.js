@@ -23,7 +23,8 @@ import {
   withCrossTabSyncLock,
   summarizeCloudInventory,
   handleDbItemSavedEvent,
-  handleDbItemsDeletedEvent
+  handleDbItemsDeletedEvent,
+  resolveConflictBulkChoice
 } from './sync-helpers.js';
 
 function createMemoryStorage() {
@@ -357,4 +358,29 @@ test('DB mutation events record and clear sync tombstones without direct DB coup
   }, storage);
   tombs = loadLocalTombstones('uid_1', storage);
   assert.equal('fl_9' in tombs.folders, false);
+});
+
+test('resolveConflictBulkChoice identifies uniform keep_local or use_cloud and returns null for mixed', () => {
+  const conflicts = [
+    { kind: 'notebook', id: 'nb_1' },
+    { kind: 'folder', id: 'fl_1' }
+  ];
+
+  assert.equal(resolveConflictBulkChoice([], {}), null);
+  assert.equal(
+    resolveConflictBulkChoice(conflicts, { 'notebook:nb_1': 'keep_local', 'folder:fl_1': 'keep_local' }),
+    'keep_local'
+  );
+  assert.equal(
+    resolveConflictBulkChoice(conflicts, { 'notebook:nb_1': 'use_cloud', 'folder:fl_1': 'use_cloud' }),
+    'use_cloud'
+  );
+  assert.equal(
+    resolveConflictBulkChoice(conflicts, { 'notebook:nb_1': 'keep_local', 'folder:fl_1': 'use_cloud' }),
+    null
+  );
+  assert.equal(
+    resolveConflictBulkChoice(conflicts, { 'notebook:nb_1': 'keep_both', 'folder:fl_1': 'keep_both' }),
+    null
+  );
 });

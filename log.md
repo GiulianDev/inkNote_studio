@@ -1,5 +1,9 @@
 # InkNote Studio — Changelog
 
+## v0.3.13 — 2026-12-03
+- **Evidenziazione stato attivo su «Tutti locali» / «Tutti cloud» nella modale conflitti sync (`sync-ui.js`, `sync-helpers.js`, `sync-helpers.test.js`)**:
+  - Aggiunto l'helper puro `resolveConflictBulkChoice` e l'evidenziazione visiva con colore attivo (`bg-indigo-600 text-white`, `aria-pressed="true"`) sui pulsanti **Tutti locali** e **Tutti cloud** quando tutte le voci in conflitto risultano selezionate su quella scelta (mantenendo invariata la preselezione automatica basata sull'ultima versione modificata e lasciando neutri entrambi i pulsanti in caso di selezioni miste).
+
 ## v0.3.12 — 2026-12-03
 - **Pattern su tutto il foglio, margini laterali A4 rossi leggeri e tema Dark OneNote più profondo (`paper-pattern-spec.js`, `paper-background.js`, `pages-sidebar.js`, `export-pdf.js`, `pressure-preview.js`, `src/style.css`)**:
   - Ripristinati righe, quadretti e puntini su tutta la superficie del foglio (`0..794 × 0..1123`).

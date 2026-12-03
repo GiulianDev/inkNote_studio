@@ -30,7 +30,8 @@ import {
   formatBytesCompact,
   formatSyncTimestampIt,
   loadUserSyncState,
-  parseSyncTimestampMs
+  parseSyncTimestampMs,
+  resolveConflictBulkChoice
 } from './sync-helpers.js';
 import { openModalOverlay } from '../../ui-components/modal.js';
 import { closeAllFloatingMenus } from '../../ui-components/floating-menu.js';
@@ -528,10 +529,26 @@ function _renderModalBody() {
   });
 }
 
+function _getAllChoiceButtonClass(isActive) {
+  return isActive
+    ? 'px-2 py-1 rounded-lg bg-indigo-600 text-white shadow-xs text-[11px] font-semibold cursor-pointer transition-colors'
+    : 'px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors';
+}
+
+function _syncAllChoiceButtons(bodyEl, conflicts, conflictSelections) {
+  const activeBulkChoice = resolveConflictBulkChoice(conflicts, conflictSelections);
+  bodyEl.querySelectorAll('[data-all-choice]').forEach((btn) => {
+    const isActive = btn.dataset.allChoice === activeBulkChoice;
+    btn.className = _getAllChoiceButtonClass(isActive);
+    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+  });
+}
+
 function _renderConflictPicker() {
   if (!_activeState) return;
   const { bodyEl, conflicts, conflictSelections, conflictResolve } = _activeState;
   if (!bodyEl || !conflicts || !conflictResolve) return;
+  const activeBulkChoice = resolveConflictBulkChoice(conflicts, conflictSelections);
 
   const rowsHtml = conflicts.map((c, idx) => {
     const key = `${c.kind}:${c.id}`;
@@ -603,13 +620,15 @@ function _renderConflictPicker() {
         </p>
         <div class="flex items-center gap-1.5">
           <button type="button" data-all-choice="keep_local"
+            aria-pressed="${activeBulkChoice === 'keep_local' ? 'true' : 'false'}"
             style="touch-action: manipulation;"
-            class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+            class="${_getAllChoiceButtonClass(activeBulkChoice === 'keep_local')}">
             Tutti locali
           </button>
           <button type="button" data-all-choice="use_cloud"
+            aria-pressed="${activeBulkChoice === 'use_cloud' ? 'true' : 'false'}"
             style="touch-action: manipulation;"
-            class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+            class="${_getAllChoiceButtonClass(activeBulkChoice === 'use_cloud')}">
             Tutti cloud
           </button>
         </div>
@@ -637,6 +656,7 @@ function _renderConflictPicker() {
     input.addEventListener('change', () => {
       if (!_activeState) return;
       _activeState.conflictSelections[input.dataset.conflictKey] = input.value;
+      _syncAllChoiceButtons(bodyEl, conflicts, _activeState.conflictSelections);
     });
   });
 

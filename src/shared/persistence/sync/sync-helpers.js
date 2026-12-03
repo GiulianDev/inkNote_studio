@@ -863,3 +863,26 @@ export function formatSyncTimestampIt(isoOrMs) {
     return new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
   }
 }
+
+/**
+ * Determina se tutte le scelte di conflitto correnti coincidono con
+ * una delle azioni globali ('keep_local' | 'use_cloud'), restituendo `null`
+ * quando le selezioni sono miste o impostate su altre voci.
+ */
+export function resolveConflictBulkChoice(conflicts, conflictSelections = {}) {
+  if (!Array.isArray(conflicts) || conflicts.length === 0) return null;
+  let common = null;
+  for (let i = 0; i < conflicts.length; i++) {
+    const c = conflicts[i];
+    if (!c) continue;
+    const key = `${c.kind}:${c.id}`;
+    const choice = conflictSelections?.[key] || 'keep_local';
+    if (choice !== 'keep_local' && choice !== 'use_cloud') return null;
+    if (common === null) {
+      common = choice;
+    } else if (common !== choice) {
+      return null;
+    }
+  }
+  return common;
+}
