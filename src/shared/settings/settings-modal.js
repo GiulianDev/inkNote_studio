@@ -180,6 +180,7 @@ export function openSettingsModal() {
   _syncSegmentedGroup('settingPrintTheme', s.printTheme);
   _syncSegmentedGroup('settingHandedness', s.handedness);
   _syncSegmentedGroup('settingDockSize', s.dockSize);
+  _syncSegmentedGroup('settingUndoRedoSize', s.undoRedoSize);
   _syncSegmentedGroup('settingPagesSidebarPosition', s.pagesSidebar?.position || 'left');
 
   const autoHideEl = document.getElementById('settingAutoHideDock');
@@ -241,7 +242,8 @@ export function confirmSettings() {
   const theme        = _getValue('settingTheme')      ?? s.theme;
   const printTheme   = _getValue('settingPrintTheme') ?? s.printTheme;
   const handedness   = _getValue('settingHandedness') ?? s.handedness;
-  const dockSize     = _getValue('settingDockSize')   ?? s.dockSize;
+  const dockSize     = _getValue('settingDockSize')     ?? s.dockSize;
+  const undoRedoSize = _getValue('settingUndoRedoSize') ?? s.undoRedoSize;
   const sidebarPos   = _getValue('settingPagesSidebarPosition') === 'right' ? 'right' : 'left';
   const autoHideEl   = document.getElementById('settingAutoHideDock');
   const autoHideDock = autoHideEl ? !!autoHideEl.checked : !!s.autoHideDock;
@@ -263,6 +265,7 @@ export function confirmSettings() {
     printTheme,
     handedness,
     dockSize,
+    undoRedoSize,
     pagesSidebar: { ...s.pagesSidebar, position: sidebarPos },
     autoHideDock,
     libraryShowTextBelow,
@@ -324,6 +327,8 @@ function _bindAll() {
         _syncSegmentedGroup(groupId, val);
         if (groupId === 'settingTheme') {
           updateSettings({ theme: val }, { persist: false });
+        } else if (groupId === 'settingUndoRedoSize') {
+          updateSettings({ undoRedoSize: val }, { persist: false });
         } else if (groupId === 'settingPagesSidebarPosition') {
           updateSettings(
             { pagesSidebar: { ...getSettings().pagesSidebar, position: val === 'right' ? 'right' : 'left' } },

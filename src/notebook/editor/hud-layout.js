@@ -165,3 +165,26 @@ export function resolveDefaultUndoRedoPosition({
   };
 }
 
+/**
+ * Restituisce le dimensioni nominali e di fallback viewport per il pannello
+ * `#undoRedoContainer` in base alla taglia configurata nelle impostazioni.
+ *
+ * @param {'small'|'medium'|'large'|string} [size='medium']
+ * @returns {{
+ *   size: 'small'|'medium'|'large',
+ *   buttonPx: number,
+ *   iconPx: number,
+ *   estimatedWidth: number,
+ *   estimatedHeight: number
+ * }}
+ */
+export function getUndoRedoDimensions(size = 'medium') {
+  if (size === 'small') {
+    return { size: 'small', buttonPx: 36, iconPx: 18, estimatedWidth: 85, estimatedHeight: 46 };
+  }
+  if (size === 'large') {
+    return { size: 'large', buttonPx: 52, iconPx: 24, estimatedWidth: 119, estimatedHeight: 64 };
+  }
+  return { size: 'medium', buttonPx: 44, iconPx: 21, estimatedWidth: 101, estimatedHeight: 54 };
+}
+

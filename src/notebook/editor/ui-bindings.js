@@ -28,9 +28,10 @@ import { clearCurrentPage, resetZoom, zoomByFactor } from './pages.js';
 import {
   computeSafeHudViewportRect,
   shouldStartUndoRedoDrag,
-  resolveDefaultUndoRedoPosition
+  resolveDefaultUndoRedoPosition,
+  getUndoRedoDimensions
 } from './hud-layout.js';
-import { onSettingsChanged } from '../../shared/core/app-settings.js';
+import { getSettings, onSettingsChanged } from '../../shared/core/app-settings.js';
 import {
   clearSelection, deleteSelectedStrokes,
   copySelection, cutSelection, pasteSelection, duplicateSelection,
@@ -323,8 +324,9 @@ function initUndoRedoDrag() {
   };
 
   const clampToViewport = (x, y) => {
-    const w = el.offsetWidth || 96;
-    const h = el.offsetHeight || 50;
+    const fallback = getUndoRedoDimensions(getSettings().undoRedoSize);
+    const w = el.offsetWidth || fallback.estimatedWidth;
+    const h = el.offsetHeight || fallback.estimatedHeight;
     const { viewportRect, minTop } = getSafeBounds();
     return clampBoxToViewportRect({
       x,
@@ -367,13 +369,14 @@ function initUndoRedoDrag() {
         dockRect.height > 0 &&
         getComputedStyle(activeDock).display !== 'none'
       );
+      const fallback = getUndoRedoDimensions(getSettings().undoRedoSize);
       targetPos = resolveDefaultUndoRedoPosition({
         viewportRect,
         dockRect,
         dockVisible,
         minTop,
-        containerWidth: el.offsetWidth || 96,
-        containerHeight: el.offsetHeight || 50,
+        containerWidth: el.offsetWidth || fallback.estimatedWidth,
+        containerHeight: el.offsetHeight || fallback.estimatedHeight,
         margin: UNDO_REDO_MARGIN
       });
     }
@@ -393,7 +396,7 @@ function initUndoRedoDrag() {
     requestAnimationFrame(applyClampedPreferredPos);
   });
   onSettingsChanged(({ changed }) => {
-    if (changed.includes('pagesSidebar') || changed.includes('dockSize')) {
+    if (changed.includes('pagesSidebar') || changed.includes('dockSize') || changed.includes('undoRedoSize')) {
       requestAnimationFrame(applyClampedPreferredPos);
     }
   });

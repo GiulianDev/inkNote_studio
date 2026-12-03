@@ -108,6 +108,16 @@
           </div>
         </div>
 
+        <div>
+          <span class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Dimensione Annulla / Ripristina</span>
+          <input type="hidden" id="settingUndoRedoSize" value="medium">
+          <div class="settings-segmented" data-seg-group="settingUndoRedoSize" role="radiogroup" aria-label="Dimensione Annulla e Ripristina">
+            <button type="button" class="settings-seg-btn" data-seg-value="small" role="radio" aria-checked="false">Piccolo</button>
+            <button type="button" class="settings-seg-btn" data-seg-value="medium" role="radio" aria-checked="false">Medio</button>
+            <button type="button" class="settings-seg-btn" data-seg-value="large" role="radio" aria-checked="false">Grande</button>
+          </div>
+        </div>
+
         <div class="space-y-2.5 pt-1">
           <label class="flex items-start gap-2.5 cursor-pointer">
             <input type="checkbox" id="settingAutoHideDock"

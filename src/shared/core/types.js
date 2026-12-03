@@ -179,6 +179,7 @@
  * @property {'light'|'dark'} printTheme
  * @property {'right'|'left'} handedness
  * @property {'small'|'medium'|'large'} dockSize
+ * @property {'small'|'medium'|'large'} undoRedoSize
  * @property {number} pressureSensitivity  0..100
  * @property {number} pressureLight        0..100
  * @property {number} pressureHeavy        100..500

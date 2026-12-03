@@ -1,6 +1,9 @@
 # InkNote Studio — Changelog
 
 ## v0.3.9 — 2026-12-03
+- **Pulsanti Annulla/Ripristina più grandi, visibili su temi/fogli scuri e regolabili da Impostazioni (`app-settings.js`, `types.js`, `settings-modal.html`, `settings-modal.js`, `hud-layout.js`, `hud-layout.test.js`, `ui-bindings.js`, `notebook-page.html`, `index.html`, `src/style.css`)**:
+  - Aggiunta la preferenza **Dimensione Annulla / Ripristina** in *Impostazioni → Aspetto* (`Piccolo` `36 px`, `Medio` `44 px` come nuovo default più grande e touch-friendly, `Grande` `52 px`) con anteprima immediata al click, normalizzazione `normalizeUndoRedoSize`, fallback dimensionali `getUndoRedoDimensions` e ricalcolo automatico del posizionamento sicuro nei bordi del viewport.
+  - Migliorato il contrasto di `#undoRedoContainer` soprattutto in tema scuro e su fogli scuri: superficie rialzata (`rgba(36,38,44,0.97)`), bordo luminoso discreto, ombreggiatura dedicata e icone ad alto contrasto (`--ink-text-primary` da attive e miglior leggibilità anche da disabilitate).
 - **Notifiche toast coerenti con il design system in tema chiaro e scuro (`index.html`, `src/style.css`, `toast.js`, `ui-icons.js`, `ui-icons.test.js`)**:
   - Sostituite le classi scure/invertite di `#toastNotification` con `.hud-toast`, allineando sfondo (`rgba(255,255,255,0.96)` in chiaro / `rgba(24,25,28,0.96)` in scuro), colore testo (`--ink-text-primary`), bordo hairline (`--ink-border` / `--ink-border-strong`), ombreggiatura (`--ink-elevation-float`), supporto `prefers-reduced-motion` e bordi semantici discreti tramite `data-toast-tone` (`resolveToastTone`).
   - Invertita la scala cromatica delle icone semantiche dei toast (`-600` su superficie chiara, `dark:text-*-400` su superficie scura) per garantire pieno contrasto e leggibilità in entrambi i temi.

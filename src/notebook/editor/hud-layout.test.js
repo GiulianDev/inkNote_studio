@@ -5,8 +5,10 @@ import {
   computeSafeHudViewportRect,
   computeDockTopClearance,
   shouldStartUndoRedoDrag,
-  resolveDefaultUndoRedoPosition
+  resolveDefaultUndoRedoPosition,
+  getUndoRedoDimensions
 } from './hud-layout.js';
+import { normalizeUndoRedoSize } from '../../shared/core/app-settings.js';
 
 describe('hud-layout pure helpers', () => {
   it('excludes left sidebar width when left pages sidebar is open', () => {
@@ -113,5 +115,20 @@ describe('hud-layout pure helpers', () => {
       minTop: 72
     });
     assert.deepEqual(mobilePos, { x: 12, y: 192 });
+  });
+
+  it('normalizes undoRedoSize and returns monotonically increasing dimensions', () => {
+    assert.equal(normalizeUndoRedoSize('small'), 'small');
+    assert.equal(normalizeUndoRedoSize('medium'), 'medium');
+    assert.equal(normalizeUndoRedoSize('large'), 'large');
+    assert.equal(normalizeUndoRedoSize('xl'), 'medium');
+    assert.equal(normalizeUndoRedoSize(null), 'medium');
+
+    const small = getUndoRedoDimensions('small');
+    const medium = getUndoRedoDimensions('medium');
+    const large = getUndoRedoDimensions('large');
+    assert.ok(small.buttonPx < medium.buttonPx && medium.buttonPx < large.buttonPx);
+    assert.ok(small.iconPx < medium.iconPx && medium.iconPx < large.iconPx);
+    assert.ok(medium.buttonPx >= 44);
   });
 });

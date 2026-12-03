@@ -33,6 +33,7 @@ export const DEFAULT_SETTINGS = {
   printTheme: 'light',
   handedness: 'right',
   dockSize: 'medium',
+  undoRedoSize: 'medium',
   pressureSensitivity: 50,
   pressureLight: 10,
   pressureHeavy: 340,
@@ -67,11 +68,16 @@ export const DEFAULT_SETTINGS = {
 /** @type {typeof DEFAULT_SETTINGS|null} */
 let _current = null;
 
+export function normalizeUndoRedoSize(size) {
+  return (size === 'small' || size === 'large') ? size : 'medium';
+}
+
 // ------------------------------------------------------------
 // Normalizzazione
 // ------------------------------------------------------------
 function _normalizeSettings(raw) {
   const out = { ...DEFAULT_SETTINGS, ...(raw || {}) };
+  out.undoRedoSize = normalizeUndoRedoSize(out.undoRedoSize);
 
   // mainMenuOrder: array con tutte le voci, senza duplicati/invalidi
   const seen = new Set();
@@ -197,6 +203,10 @@ function _applyDockSizeToDOM(dockSize) {
   document.body.dataset.dockSize = size;
 }
 
+function _applyUndoRedoSizeToDOM(undoRedoSize) {
+  document.body.dataset.undoRedoSize = normalizeUndoRedoSize(undoRedoSize);
+}
+
 // ------------------------------------------------------------
 // API pubblica
 // ------------------------------------------------------------
@@ -209,6 +219,7 @@ export function initSettings() {
   _applyThemeToDOM(state.isDarkMode);
   _applyHandednessToDOM(_current.handedness);
   _applyDockSizeToDOM(_current.dockSize);
+  _applyUndoRedoSizeToDOM(_current.undoRedoSize);
 
   if (window.matchMedia) {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -251,6 +262,7 @@ export function updateSettings(partial, opts = {}) {
   else if (wasDark !== state.isDarkMode)              _applyThemeToDOM(state.isDarkMode);
   if (changed.includes('handedness'))                 _applyHandednessToDOM(_current.handedness);
   if (changed.includes('dockSize'))                   _applyDockSizeToDOM(_current.dockSize);
+  if (changed.includes('undoRedoSize'))               _applyUndoRedoSizeToDOM(_current.undoRedoSize);
 
   if (!opts.silent) emit('settings:changed', { changed, settings: _current, before });
   return _current;
