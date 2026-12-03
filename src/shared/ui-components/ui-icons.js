@@ -11,27 +11,27 @@ function _svg(body, cls = 'w-4 h-4') {
 
 const SVG_SPECS = {
   info: {
-    cls: 'w-4 h-4 text-sky-400 dark:text-sky-600',
+    cls: 'w-4 h-4 text-sky-600 dark:text-sky-400',
     body: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'
   },
   warning: {
-    cls: 'w-4 h-4 text-amber-400 dark:text-amber-600',
+    cls: 'w-4 h-4 text-amber-600 dark:text-amber-400',
     body: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>'
   },
   error: {
-    cls: 'w-4 h-4 text-rose-400 dark:text-rose-600',
+    cls: 'w-4 h-4 text-rose-600 dark:text-rose-400',
     body: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>'
   },
   success: {
-    cls: 'w-4 h-4 text-emerald-400 dark:text-emerald-600',
+    cls: 'w-4 h-4 text-emerald-600 dark:text-emerald-400',
     body: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>'
   },
   save: {
-    cls: 'w-4 h-4 text-emerald-400 dark:text-emerald-600',
+    cls: 'w-4 h-4 text-emerald-600 dark:text-emerald-400',
     body: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>'
   },
   trash: {
-    cls: 'w-4 h-4 text-rose-400 dark:text-rose-600',
+    cls: 'w-4 h-4 text-rose-600 dark:text-rose-400',
     body: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>'
   },
   search: {
@@ -39,7 +39,7 @@ const SVG_SPECS = {
     body: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'
   },
   sparkles: {
-    cls: 'w-4 h-4 text-indigo-400 dark:text-indigo-600',
+    cls: 'w-4 h-4 text-indigo-600 dark:text-indigo-400',
     body: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>'
   },
   eraser: {
@@ -99,7 +99,7 @@ const SVG_SPECS = {
     body: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>'
   },
   ban: {
-    cls: 'w-4 h-4 text-slate-400 dark:text-slate-500',
+    cls: 'w-4 h-4 text-slate-500 dark:text-slate-400',
     body: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>'
   },
   plus: {
@@ -111,7 +111,7 @@ const SVG_SPECS = {
     body: '<path d="M18 8 22 12 18 16"/><path d="M6 8 2 12 6 16"/><line x1="2" x2="22" y1="12" y2="12"/>'
   },
   lock: {
-    cls: 'w-4 h-4 text-amber-400 dark:text-amber-600',
+    cls: 'w-4 h-4 text-amber-600 dark:text-amber-400',
     body: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'
   },
   eye: {
@@ -123,7 +123,7 @@ const SVG_SPECS = {
     body: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>'
   },
   starFilled: {
-    cls: 'w-4 h-4 text-amber-400 dark:text-amber-500',
+    cls: 'w-4 h-4 text-amber-500 dark:text-amber-400',
     body: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="currentColor"/>'
   },
   starOutline: {
@@ -183,7 +183,7 @@ const SVG_SPECS = {
     body: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'
   },
   cloud: {
-    cls: 'w-4 h-4 text-sky-400 dark:text-sky-600',
+    cls: 'w-4 h-4 text-sky-600 dark:text-sky-400',
     body: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>'
   },
   arrowUp: {
@@ -318,11 +318,28 @@ export function resolveToastIconHtml(icon = 'info') {
 
   // Preserva glifi matematici / lettere greche (es. ∑, Σ, α, ⇒, ∈, ∞) in badge tipografico pulito
   if (key && key.length <= 4 && !/[\u{1F300}-\u{1FAFF}]/u.test(key)) {
-    return `<span class="inline-flex items-center justify-center w-4 h-4 text-[13px] font-bold leading-none text-indigo-400 dark:text-indigo-600" aria-hidden="true">${_escapeHtml(key)}</span>`;
+    return `<span class="inline-flex items-center justify-center w-4 h-4 text-[13px] font-bold leading-none text-indigo-600 dark:text-indigo-400" aria-hidden="true">${_escapeHtml(key)}</span>`;
   }
 
   const fallback = SVG_SPECS.info;
   return _svg(fallback.body, fallback.cls);
+}
+
+/**
+ * Classifica il tono semantico del toast a partire dal token icona
+ * per guidare bordo/stile ultra-flat coerente con light e dark mode.
+ *
+ * @param {string} [icon='info']
+ * @returns {'info'|'success'|'warning'|'error'|'neutral'}
+ */
+export function resolveToastTone(icon = 'info') {
+  const key = typeof icon === 'string' ? icon.trim() : '';
+  const specName = TOKEN_TO_SPEC[key] || (SVG_SPECS[key] ? key : null);
+  if (specName === 'error') return 'error';
+  if (specName === 'warning' || specName === 'lock') return 'warning';
+  if (specName === 'success' || specName === 'save' || specName === 'checkCircle') return 'success';
+  if (specName === 'info' || specName === 'cloud' || specName === 'sparkles' || !key) return 'info';
+  return 'neutral';
 }
 
 /**

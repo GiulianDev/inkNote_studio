@@ -792,6 +792,57 @@ body.dark .hud-zoom-pct:hover {
   color: var(--ink-accent-text);
 }
 
+/* ============================================================
+   TOAST HUD (#toastNotification) — coerente con --ink-* in light & dark
+   ============================================================ */
+.hud-toast {
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--ink-text-primary);
+  border: 1px solid var(--ink-border);
+  box-shadow: var(--ink-elevation-float);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+body.dark .hud-toast {
+  background: rgba(24, 25, 28, 0.96);
+  color: var(--ink-text-primary);
+  border-color: var(--ink-border-strong);
+  box-shadow: var(--ink-elevation-float);
+}
+
+.hud-toast[data-toast-tone="success"] {
+  border-color: rgba(16, 185, 129, 0.34);
+}
+
+body.dark .hud-toast[data-toast-tone="success"] {
+  border-color: rgba(52, 211, 153, 0.30);
+}
+
+.hud-toast[data-toast-tone="warning"] {
+  border-color: rgba(245, 158, 11, 0.38);
+}
+
+body.dark .hud-toast[data-toast-tone="warning"] {
+  border-color: rgba(251, 191, 36, 0.32);
+}
+
+.hud-toast[data-toast-tone="error"] {
+  border-color: rgba(244, 63, 94, 0.38);
+}
+
+body.dark .hud-toast[data-toast-tone="error"] {
+  border-color: rgba(251, 113, 133, 0.34);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-toast {
+    transition: opacity 0.12s ease !important;
+    transform: none !important;
+  }
+}
+
 @media (max-width: 640px) {
   #zoomBadge {
     bottom: 12px;

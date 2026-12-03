@@ -4,13 +4,14 @@
  * Notifiche toast temporanee e badge di stato editor.
  */
 
-import { resolveToastIconHtml } from './ui-icons.js';
+import { resolveToastIconHtml, resolveToastTone } from './ui-icons.js';
 
 export function showToast(msg, icon = 'info', durationMs = 2800) {
   const toast = document.getElementById('toastNotification');
   if (!toast) return;
   const msgEl = document.getElementById('toastMessage');
   const iconEl = document.getElementById('toastIcon');
+  toast.dataset.toastTone = resolveToastTone(icon);
   if (msgEl) msgEl.innerText = msg;
   if (iconEl) iconEl.innerHTML = resolveToastIconHtml(icon);
   toast.classList.remove('translate-y-2', 'opacity-0');
