@@ -167,4 +167,18 @@ describe('toolbar-settings: activeTool & last-saved persistence', () => {
     assert.equal(state.smoothing, 0.18);
     assert.equal(getToolbarSettingsForSave().smoothing, 18);
   });
+
+  it('defaults showMargins to true and persists toggle per notebook', () => {
+    const s = initToolbarSettings(null);
+    assert.equal(s.showMargins, true);
+    assert.equal(state.showMargins, true);
+
+    updateToolbarSettings({ showMargins: false });
+    assert.equal(state.showMargins, false);
+    assert.equal(getToolbarSettingsForSave().showMargins, false);
+
+    const restored = initToolbarSettings({ showMargins: false });
+    assert.equal(restored.showMargins, false);
+    assert.equal(state.showMargins, false);
+  });
 });

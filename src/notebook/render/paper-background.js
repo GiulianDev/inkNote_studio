@@ -1,20 +1,22 @@
 /**
  * @module features/render/paper-background
  *
- * Cache offscreen e disegno dello sfondo carta e dei pattern
- * (blank, ruled, grid, dots) con supporto a tema scuro e colori custom.
+ * Cache offscreen e disegno dello sfondo carta, dei pattern
+ * (blank, ruled, grid, dots) e dei margini interni con supporto
+ * a tema scuro stile OneNote e colori custom.
  */
 
 import { state } from '../../shared/core/state.js';
 import { PAGE_WIDTH, PAGE_HEIGHT } from './canvas-helpers.js';
-import { buildPaperPatternPrimitives } from './paper-pattern-spec.js';
+import { buildPaperPatternPrimitives, resolvePaperColors } from './paper-pattern-spec.js';
 
 const BACKGROUND_DPR = 2;
 
 let _bgCache = { key: null, canvas: null };
 
-export function getBackgroundCanvas(patternName, isDark, paperColor, patternColor) {
-  const key = `${patternName}|${isDark ? 'dark' : 'light'}|${paperColor || 'auto'}|${patternColor || 'auto'}`;
+export function getBackgroundCanvas(patternName, isDark, paperColor, patternColor, showMargins = true) {
+  const marginsFlag = showMargins !== false;
+  const key = `${patternName}|${isDark ? 'dark' : 'light'}|${paperColor || 'auto'}|${patternColor || 'auto'}|${marginsFlag ? 'm1' : 'm0'}`;
   if (_bgCache.key === key) return _bgCache.canvas;
 
   const canvas = document.createElement('canvas');
@@ -23,33 +25,51 @@ export function getBackgroundCanvas(patternName, isDark, paperColor, patternColo
   const bctx = canvas.getContext('2d');
   bctx.scale(BACKGROUND_DPR, BACKGROUND_DPR);
 
-  const bgFill     = paperColor   || (isDark ? '#18191C' : '#FFFFFF');
-  const lineColor  = patternColor || (isDark ? '#2B2C32' : '#E4E4E7');
-  const dotColor   = patternColor || (isDark ? '#52525B' : '#A1A1AA');
+  const { bgFill, lineColor, dotColor, marginColor } = resolvePaperColors({
+    isDark: !!isDark,
+    paperColor,
+    patternColor
+  });
 
   bctx.fillStyle = bgFill;
   bctx.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
 
-  const spec = buildPaperPatternPrimitives(patternName, PAGE_WIDTH, PAGE_HEIGHT);
+  const spec = buildPaperPatternPrimitives(patternName, PAGE_WIDTH, PAGE_HEIGHT, {
+    includePattern: true,
+    showMargins: marginsFlag
+  });
+
   if (spec.lines.length > 0) {
     bctx.strokeStyle = lineColor;
     bctx.lineWidth = spec.lineWidth || 1;
+    bctx.beginPath();
     for (let i = 0; i < spec.lines.length; i++) {
       const ln = spec.lines[i];
-      bctx.beginPath();
       bctx.moveTo(ln.x1, ln.y1);
       bctx.lineTo(ln.x2, ln.y2);
-      bctx.stroke();
     }
+    bctx.stroke();
   }
   if (spec.dots.length > 0) {
     bctx.fillStyle = dotColor;
+    bctx.beginPath();
     for (let i = 0; i < spec.dots.length; i++) {
       const dt = spec.dots[i];
-      bctx.beginPath();
+      bctx.moveTo(dt.x + dt.r, dt.y);
       bctx.arc(dt.x, dt.y, dt.r, 0, Math.PI * 2);
-      bctx.fill();
     }
+    bctx.fill();
+  }
+  if (spec.marginLines.length > 0) {
+    bctx.strokeStyle = marginColor;
+    bctx.lineWidth = spec.marginLineWidth || 0.9;
+    bctx.beginPath();
+    for (let i = 0; i < spec.marginLines.length; i++) {
+      const ln = spec.marginLines[i];
+      bctx.moveTo(ln.x1, ln.y1);
+      bctx.lineTo(ln.x2, ln.y2);
+    }
+    bctx.stroke();
   }
 
   _bgCache = { key, canvas };
@@ -61,7 +81,8 @@ export function drawPaperBackground(ctx, isDark) {
     state.bgPattern,
     isDark,
     state.paperColor,
-    state.patternColor
+    state.patternColor,
+    state.showMargins !== false
   );
   ctx.drawImage(bg, 0, 0, PAGE_WIDTH, PAGE_HEIGHT);
 }

@@ -11,7 +11,7 @@
  *   Alcuni campi di `state` sono CACHE scritte SOLO dai rispettivi store:
  *     - activeTool, currentColor, strokeWidth, eraserSize, eraserMode,
  *       snapLines, snapShapes, smoothing, compactMode,
- *       paperColor, patternColor
+ *       paperColor, patternColor, showMargins
  *       ← scritti da features/toolbar/toolbar-settings.js
  *     - isDarkMode, palmRejection, fingerWriting, settings
  *       ← scritti da core/app-settings.js
@@ -158,6 +158,11 @@ export const state = {
    * @type {string|null}
    */
   patternColor: null,
+  /**
+   * Mostra/nascondi i margini interni del foglio.
+   * @type {boolean}
+   */
+  showMargins: true,
   /** @type {boolean} */
   isDarkMode: false,
   /**

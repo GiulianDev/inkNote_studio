@@ -71,4 +71,12 @@ test('computeHistoryStateHash detects paperColor and patternColor changes', () =
   assert.notEqual(hDefault, hPaper);
   assert.notEqual(hDefault, hPattern);
   assert.notEqual(hPaper, hPattern);
+
+  const hNoMargins = computeHistoryStateHash(page, {
+    bgPattern: 'grid',
+    paperColor: null,
+    patternColor: null,
+    showMargins: false
+  });
+  assert.notEqual(hDefault, hNoMargins);
 });

@@ -173,7 +173,8 @@ export function sanitizeToolbarSettingsForCloud(raw) {
     compactMode: false,
     recentColors,
     paperColor: normalizeHexOrNull(src.paperColor),
-    patternColor: normalizeHexOrNull(src.patternColor)
+    patternColor: normalizeHexOrNull(src.patternColor),
+    showMargins: src.showMargins !== false
   };
 }
 

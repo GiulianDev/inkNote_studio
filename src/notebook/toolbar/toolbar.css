@@ -920,6 +920,36 @@ body.dark .page-colors-reset:hover {
   color: var(--ink-accent-text);
 }
 
+.page-margin-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--ink-border);
+  background: var(--ink-bg-subtle);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-text-secondary);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color .12s, color .12s, border-color .12s;
+}
+
+.page-margin-toggle:hover {
+  background: var(--ink-bg-hover);
+  color: var(--ink-text-primary);
+}
+
+.page-margin-toggle input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--ink-accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 /* ============================================================
    DRAG & DROP MAINBAR & STRUMENTI SCRITTURA (long-press)
    ============================================================ */

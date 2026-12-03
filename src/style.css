@@ -361,7 +361,7 @@ ink-tool-dock,
 }
 
 body.dark .page-wrapper {
-  background-color: #18191C;
+  background-color: #131416;
   border-color: var(--ink-border);
   box-shadow: var(--ink-elevation-paper);
 }
@@ -476,7 +476,7 @@ body.compact-mode #viewport {
   }
 
   body.print-light .page-wrapper { background-color: #fff !important; }
-  body.print-dark  .page-wrapper { background-color: #18191C !important; }
+  body.print-dark  .page-wrapper { background-color: #131416 !important; }
 }
 
 /* ============================================================

@@ -35,6 +35,7 @@ import {
 } from '../../shared/core/app-settings.js';
 import { onToolbarSettingsChanged } from '../toolbar/toolbar-settings.js';
 import { computeStrokeWidth, _buildLineDash } from '../render/stroke-renderer.js';
+import { buildPaperPatternPrimitives, resolvePaperColors } from '../render/paper-pattern-spec.js';
 import { drawTextBoxOnCanvas } from '../render/text-box-render.js';
 import { invalidateClampCache } from '../viewport/transform.js';
 import {
@@ -133,11 +134,12 @@ export function mountPagesSidebar() {
     }
   });
 
-  // Colori foglio/pattern o reset toolbar → ridisegna le thumbnail
+  // Colori foglio/pattern/margini o reset toolbar → ridisegna le thumbnail
   onToolbarSettingsChanged(({ changed }) => {
     if (
       changed.includes('paperColor') ||
       changed.includes('patternColor') ||
+      changed.includes('showMargins') ||
       changed.includes('reset') ||
       changed.includes('init')
     ) {
@@ -988,48 +990,52 @@ function _drawThumbnail(pageData, canvas) {
   ctx.save();
   ctx.scale(scaleX, scaleY);
 
-  // 1. Sfondo carta e pattern (allineato a render.js::getBackgroundCanvas)
-  const bgFill    = state.paperColor   || (isDark ? '#18191C' : '#FFFFFF');
-  const lineColor = state.patternColor || (isDark ? '#2B2C32' : '#E4E4E7');
-  const dotColor  = state.patternColor || (isDark ? '#52525B' : '#A1A1AA');
+  // 1. Sfondo carta, pattern e margini interni (allineati a paper-background.js)
+  const { bgFill, lineColor, dotColor, marginColor } = resolvePaperColors({
+    isDark,
+    paperColor: state.paperColor,
+    patternColor: state.patternColor
+  });
 
   ctx.fillStyle = bgFill;
   ctx.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
 
-  const pattern = state.bgPattern || 'ruled';
-  if (pattern === 'ruled') {
+  const spec = buildPaperPatternPrimitives(state.bgPattern || 'ruled', PAGE_WIDTH, PAGE_HEIGHT, {
+    includePattern: true,
+    showMargins: state.showMargins !== false
+  });
+  if (spec.lines.length > 0) {
     ctx.strokeStyle = lineColor;
-    ctx.lineWidth = Math.max(1, 0.55 / scale);
+    ctx.lineWidth = Math.max(spec.lineWidth || 1, 0.55 / scale);
     ctx.beginPath();
-    for (let y = 60; y < PAGE_HEIGHT; y += 32) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(PAGE_WIDTH, y);
+    for (let i = 0; i < spec.lines.length; i++) {
+      const ln = spec.lines[i];
+      ctx.moveTo(ln.x1, ln.y1);
+      ctx.lineTo(ln.x2, ln.y2);
     }
     ctx.stroke();
-  } else if (pattern === 'grid') {
-    ctx.strokeStyle = lineColor;
-    ctx.lineWidth = Math.max(1, 0.55 / scale);
-    ctx.beginPath();
-    for (let x = 0; x < PAGE_WIDTH; x += 25) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, PAGE_HEIGHT);
-    }
-    for (let y = 0; y < PAGE_HEIGHT; y += 25) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(PAGE_WIDTH, y);
-    }
-    ctx.stroke();
-  } else if (pattern === 'dots') {
+  }
+  if (spec.dots.length > 0) {
     ctx.fillStyle = dotColor;
-    const r = Math.max(1.2, 0.48 / scale);
+    const r = Math.max(spec.dotRadius || 1.2, 0.48 / scale);
     ctx.beginPath();
-    for (let x = 20; x < PAGE_WIDTH; x += 20) {
-      for (let y = 20; y < PAGE_HEIGHT; y += 24) {
-        ctx.moveTo(x + r, y);
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-      }
+    for (let i = 0; i < spec.dots.length; i++) {
+      const dt = spec.dots[i];
+      ctx.moveTo(dt.x + r, dt.y);
+      ctx.arc(dt.x, dt.y, r, 0, Math.PI * 2);
     }
     ctx.fill();
+  }
+  if (spec.marginLines.length > 0) {
+    ctx.strokeStyle = marginColor;
+    ctx.lineWidth = Math.max(spec.marginLineWidth || 0.9, 0.5 / scale);
+    ctx.beginPath();
+    for (let i = 0; i < spec.marginLines.length; i++) {
+      const ln = spec.marginLines[i];
+      ctx.moveTo(ln.x1, ln.y1);
+      ctx.lineTo(ln.x2, ln.y2);
+    }
+    ctx.stroke();
   }
 
   // 2. Tratti (strokes)

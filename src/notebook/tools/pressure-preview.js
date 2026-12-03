@@ -217,7 +217,7 @@ export function redrawPressureTest() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
   const isDark = document.body.classList.contains('dark');
-  ctx.fillStyle = isDark ? '#18191c' : '#ffffff';
+  ctx.fillStyle = isDark ? '#131416' : '#ffffff';
   ctx.fillRect(0, 0, cssW, cssH);
 
   const params = getPressureParams();

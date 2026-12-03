@@ -71,7 +71,8 @@ function _computeStateHash(page = _resolveHistoryPage()) {
   return computeHistoryStateHash(page, {
     bgPattern: state.bgPattern,
     paperColor: state.paperColor || null,
-    patternColor: state.patternColor || null
+    patternColor: state.patternColor || null,
+    showMargins: state.showMargins !== false
   });
 }
 
@@ -86,7 +87,8 @@ function captureSnapshot(page = _resolveHistoryPage()) {
     textBoxes: textBoxesClone,
     bgPattern: state.bgPattern,
     paperColor: state.paperColor || null,
-    patternColor: state.patternColor || null
+    patternColor: state.patternColor || null,
+    showMargins: state.showMargins !== false
   };
 }
 
@@ -299,18 +301,22 @@ function _applySnapshot(snap) {
   const prevPattern = state.bgPattern;
   const prevPaperColor = state.paperColor || null;
   const prevPatternColor = state.patternColor || null;
+  const prevShowMargins = state.showMargins !== false;
   const patternChanged = !!(snap.bgPattern && snap.bgPattern !== prevPattern);
   if (snap.bgPattern) {
     state.bgPattern = snap.bgPattern;
   }
   const nextPaperColor = snap.paperColor !== undefined ? (snap.paperColor || null) : prevPaperColor;
   const nextPatternColor = snap.patternColor !== undefined ? (snap.patternColor || null) : prevPatternColor;
+  const nextShowMargins = snap.showMargins !== undefined ? snap.showMargins !== false : prevShowMargins;
   state.paperColor = nextPaperColor;
   state.patternColor = nextPatternColor;
+  state.showMargins = nextShowMargins;
   const paperAppearanceChanged =
     patternChanged ||
     nextPaperColor !== prevPaperColor ||
-    nextPatternColor !== prevPatternColor;
+    nextPatternColor !== prevPatternColor ||
+    nextShowMargins !== prevShowMargins;
 
   emit('history:restore', { ...snap, patternChanged, paperAppearanceChanged });
 

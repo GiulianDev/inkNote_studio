@@ -17,11 +17,13 @@ export function computeHistoryStateHash(page, appearance = {}) {
   const bgPattern = appearance?.bgPattern || '';
   const paperColor = appearance?.paperColor || '';
   const patternColor = appearance?.patternColor || '';
+  const showMargins = appearance?.showMargins !== false ? 1 : 0;
 
   if (!page) {
     let h = hashString(-1, bgPattern);
     h = hashString(h, paperColor);
     h = hashString(h, patternColor);
+    h = ((h * 31) + showMargins) | 0;
     return h | 0;
   }
 
@@ -70,5 +72,6 @@ export function computeHistoryStateHash(page, appearance = {}) {
   h = hashString(h, bgPattern);
   h = hashString(h, paperColor);
   h = hashString(h, patternColor);
+  h = ((h * 31) + showMargins) | 0;
   return h | 0;
 }

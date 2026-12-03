@@ -45,6 +45,7 @@ export const DEFAULT_TOOLBAR_SETTINGS = {
   recentColors: [],
   paperColor: null,
   patternColor: null,
+  showMargins: true,
   text: {
     fontFamily: 'sans',
     fontSize: 18,
@@ -144,9 +145,10 @@ function _syncRuntime() {
     state.snapGreekLetters
   );
   state.activeTool   = _activeTool;
-  // Colori foglio (null = default del tema, gestito in render.js)
+  // Colori e margini foglio (null = default del tema, gestito in paper-background.js)
   state.paperColor   = _current.paperColor   || null;
   state.patternColor = _current.patternColor || null;
+  state.showMargins  = _current.showMargins !== false;
   state.textStyle    = { ..._current.text };
 
   if (conf) {
@@ -265,6 +267,7 @@ function _normalize(raw) {
 
   merged.paperColor   = _normalizeHexOrNull(merged.paperColor);
   merged.patternColor = _normalizeHexOrNull(merged.patternColor);
+  merged.showMargins  = merged.showMargins !== false;
 
   const rawText = (raw && raw.text) || {};
   merged.text = {
@@ -349,7 +352,8 @@ export function getToolbarSettingsForSave() {
     compactMode:  _current.compactMode,
     recentColors: _current.recentColors.slice(),
     paperColor:   _current.paperColor,
-    patternColor: _current.patternColor
+    patternColor: _current.patternColor,
+    showMargins:  _current.showMargins !== false
   };
 }
 

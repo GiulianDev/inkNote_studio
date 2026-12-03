@@ -32,7 +32,7 @@ import { finalizePendingShape } from '../tools/shapes/shapes.js';
 import { commitActiveTextBox } from '../tools/text.js';
 import { closeAllEditorMenus } from '../toolbar/toolbar.js';
 import { redrawPageCanvas } from '../render/render.js';
-import { buildPaperPatternPrimitives } from '../render/paper-pattern-spec.js';
+import { buildPaperPatternPrimitives, resolvePaperColors } from '../render/paper-pattern-spec.js';
 import { partitionStrokesForPdfExport, computeStrokePdfVector } from './stroke-pdf-vector.js';
 import { computePdfTextBoxPlacements } from './pdf-text-layout.js';
 import { TEXT_PAD_X } from '../render/text-box-render.js';
@@ -181,13 +181,23 @@ function _yieldFrame() {
 }
 
 function _drawVectorPageBackground(pdfPage, options) {
-  const { includeBackground, includePattern, themeDark } = options;
+  const { includeBackground, includePattern, includeMargins = true, themeDark } = options;
   const sx = PDF_WIDTH / PAGE_WIDTH;
   const sy = PDF_HEIGHT / PAGE_HEIGHT;
 
-  const bgHex = includeBackground
-    ? (state.paperColor || (themeDark ? '#18191C' : '#FFFFFF'))
-    : '#FFFFFF';
+  // Se lo sfondo è stato rimosso (carta bianca), evita linee bianche/invisibili
+  const safeCustomPattern = (!includeBackground && state.patternColor && _isNearWhite(state.patternColor))
+    ? null
+    : state.patternColor;
+
+  const useDarkPalette = includeBackground ? themeDark : false;
+  const { bgFill, lineColor, dotColor, marginColor } = resolvePaperColors({
+    isDark: useDarkPalette,
+    paperColor: includeBackground ? state.paperColor : null,
+    patternColor: safeCustomPattern
+  });
+
+  const bgHex = includeBackground ? bgFill : '#ffffff';
 
   if (includeBackground && bgHex.toLowerCase() !== '#ffffff') {
     pdfPage.drawRectangle({
@@ -199,20 +209,16 @@ function _drawVectorPageBackground(pdfPage, options) {
     });
   }
 
-  if (!includePattern || state.bgPattern === 'blank') return;
+  const drawPattern = !!(includePattern && state.bgPattern !== 'blank');
+  const drawMargins = !!includeMargins;
+  if (!drawPattern && !drawMargins) return;
 
-  // Se lo sfondo è stato rimosso (carta bianca), evita linee bianche/invisibili
-  const safeCustomPattern = (!includeBackground && state.patternColor && _isNearWhite(state.patternColor))
-    ? null
-    : state.patternColor;
-
-  const useDarkPalette = includeBackground ? themeDark : false;
-  const lineHex = safeCustomPattern || (useDarkPalette ? '#2B2C32' : '#E4E4E7');
-  const dotHex  = safeCustomPattern || (useDarkPalette ? '#52525B' : '#A1A1AA');
-
-  const spec = buildPaperPatternPrimitives(state.bgPattern, PAGE_WIDTH, PAGE_HEIGHT);
+  const spec = buildPaperPatternPrimitives(state.bgPattern, PAGE_WIDTH, PAGE_HEIGHT, {
+    includePattern: drawPattern,
+    showMargins: drawMargins
+  });
   if (spec.lines.length > 0) {
-    const color = _rgbFromHex(lineHex, '#E4E4E7');
+    const color = _rgbFromHex(lineColor, '#e4e4e7');
     const thickness = Math.max(0.5, (spec.lineWidth || 1) * ((sx + sy) * 0.5));
     for (let i = 0; i < spec.lines.length; i++) {
       const ln = spec.lines[i];
@@ -225,7 +231,7 @@ function _drawVectorPageBackground(pdfPage, options) {
     }
   }
   if (spec.dots.length > 0) {
-    const color = _rgbFromHex(dotHex, '#94A3B8');
+    const color = _rgbFromHex(dotColor, '#a1a1aa');
     const radiusScale = (sx + sy) * 0.5;
     for (let i = 0; i < spec.dots.length; i++) {
       const dt = spec.dots[i];
@@ -233,6 +239,19 @@ function _drawVectorPageBackground(pdfPage, options) {
         x: dt.x * sx,
         y: PDF_HEIGHT - dt.y * sy,
         size: dt.r * radiusScale,
+        color
+      });
+    }
+  }
+  if (spec.marginLines.length > 0) {
+    const color = _rgbFromHex(marginColor, '#f5c2c7');
+    const thickness = Math.max(0.45, (spec.marginLineWidth || 0.9) * ((sx + sy) * 0.5));
+    for (let i = 0; i < spec.marginLines.length; i++) {
+      const ln = spec.marginLines[i];
+      pdfPage.drawLine({
+        start: { x: ln.x1 * sx, y: PDF_HEIGHT - ln.y1 * sy },
+        end: { x: ln.x2 * sx, y: PDF_HEIGHT - ln.y2 * sy },
+        thickness,
         color
       });
     }
@@ -505,6 +524,7 @@ export function exportToPDF() {
   const currentIdx = Math.max(0, Math.min(totalPages - 1, state.activePageIndex || 0));
   const defaultTheme = settings.printTheme === 'dark' ? 'dark' : 'light';
   const hasPattern = state.bgPattern && state.bgPattern !== 'blank';
+  const defaultShowMargins = state.showMargins !== false;
 
   const patternLabels = {
     ruled: 'righe',
@@ -579,6 +599,14 @@ export function exportToPDF() {
             </div>
             <input type="checkbox" id="exportPdfIncludePattern" ${hasPattern ? 'checked' : 'disabled'} class="mt-0.5 w-4 h-4 accent-indigo-600 rounded shrink-0 ${hasPattern ? 'cursor-pointer' : ''}">
           </label>
+
+          <label class="flex items-start justify-between gap-3 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 cursor-pointer">
+            <div>
+              <div class="font-semibold text-slate-800 dark:text-slate-200">Includi margini</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">Mostra o nascondi i margini interni del foglio</div>
+            </div>
+            <input type="checkbox" id="exportPdfIncludeMargins" ${defaultShowMargins ? 'checked' : ''} class="mt-0.5 w-4 h-4 accent-indigo-600 rounded cursor-pointer shrink-0">
+          </label>
         </div>
 
         <p id="exportPdfHint" class="hidden text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl px-3 py-2 leading-relaxed"></p>
@@ -611,6 +639,7 @@ export function exportToPDF() {
 
   const includeBgInput = overlay.querySelector('#exportPdfIncludeBg');
   const includePatternInput = overlay.querySelector('#exportPdfIncludePattern');
+  const includeMarginsInput = overlay.querySelector('#exportPdfIncludeMargins');
   const hintEl = overlay.querySelector('#exportPdfHint');
   const progressBox = overlay.querySelector('#exportPdfProgressBox');
   const progressText = overlay.querySelector('#exportPdfProgressText');
@@ -667,6 +696,7 @@ export function exportToPDF() {
       : 'light';
     const includeBackground = !!includeBgInput?.checked;
     const includePattern = hasPattern && !!includePatternInput?.checked;
+    const includeMargins = !!includeMarginsInput?.checked;
 
     const pagesToExport = scope === 'current'
       ? [state.pages[currentIdx]].filter(Boolean)
@@ -681,7 +711,7 @@ export function exportToPDF() {
     try {
       const pdfBytes = await _buildPdfDocument(
         pagesToExport,
-        { includeBackground, includePattern, themeDark: themeMode === 'dark' },
+        { includeBackground, includePattern, includeMargins, themeDark: themeMode === 'dark' },
         (done, total) => {
           const pct = Math.round((done / Math.max(1, total)) * 100);
           progressText.textContent = `Esportazione pagina ${done} di ${total}...`;

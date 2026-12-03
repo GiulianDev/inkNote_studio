@@ -64,6 +64,8 @@ test('sanitizeToolbarSettingsForCloud strips undefined and preserves paperColor/
   assert.equal('extraUnknownProp' in cleaned, false);
 
   assert.equal(sanitizeToolbarSettingsForCloud({ lineAngleOrigin: 'invalid' }).lineAngleOrigin, 'x');
+  assert.equal(cleaned.showMargins, true);
+  assert.equal(sanitizeToolbarSettingsForCloud({ showMargins: false }).showMargins, false);
 
   const json = JSON.stringify(cleaned);
   assert.equal(json.includes('undefined'), false);

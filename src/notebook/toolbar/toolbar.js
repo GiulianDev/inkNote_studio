@@ -45,6 +45,7 @@ import { changeBackgroundPattern } from '../editor/pages.js';
 import { pushHistory } from '../history/history.js';
 import { scheduleSave } from '../../shared/persistence/autosave.js';
 import { redrawPageCanvas } from '../render/render.js';
+import { getDefaultPaperColors } from '../render/paper-pattern-spec.js';
 import {
   clearSelection, hasLassoSelection, hasLassoClipboard,
   copySelection, cutSelection, pasteSelection, duplicateSelection, deleteSelection
@@ -267,6 +268,9 @@ export function mountToolbar() {
     if (changed.includes('snapLines') || changed.includes('lineAngleOrigin')) {
       applySnapTogglesToUI();
     }
+    if (changed.includes('showMargins')) {
+      applyPageMarginsToUI();
+    }
   });
 
   window.addEventListener('inknote:text-selection-changed', () => {
@@ -290,14 +294,16 @@ export function mountToolbar() {
   });
 
   on('history:restore', (detail) => {
-    if (detail && ('paperColor' in detail || 'patternColor' in detail)) {
-      updateToolbarSettings({
-        paperColor: detail.paperColor ?? null,
-        patternColor: detail.patternColor ?? null
-      }, { silent: true });
+    if (detail && ('paperColor' in detail || 'patternColor' in detail || 'showMargins' in detail)) {
+      const patch = {};
+      if ('paperColor' in detail) patch.paperColor = detail.paperColor ?? null;
+      if ('patternColor' in detail) patch.patternColor = detail.patternColor ?? null;
+      if ('showMargins' in detail) patch.showMargins = detail.showMargins !== false;
+      updateToolbarSettings(patch, { silent: true });
     }
     applyBgPatternToUI();
     applyPageColorsToUI();
+    applyPageMarginsToUI();
     refreshActiveTextEditorTheme();
   });
 
@@ -1893,6 +1899,12 @@ function _setupPagePopover() {
       resetPageColors();
     });
 
+  const showMarginsInput = document.getElementById('pageShowMarginsInput');
+  showMarginsInput?.addEventListener('change', (e) => {
+    e.stopPropagation();
+    updateShowMargins(!!e.target.checked);
+  });
+
   document.addEventListener('pointerdown', (e) => {
     if (!isPagePopoverOpen()) return;
     if (popover.contains(e.target)) return;
@@ -1937,17 +1949,31 @@ export function resetPageColors() {
   showToast('Colori foglio: predefiniti del tema', '↺');
 }
 
+export function updateShowMargins(visible) {
+  const next = !!visible;
+  if ((state.showMargins !== false) === next) return;
+  updateToolbarSettings({ showMargins: next });
+  applyPageMarginsToUI();
+  _redrawAllPagesThrottled();
+  pushHistory();
+  scheduleSave({ markDirty: false });
+}
+
+export function applyPageMarginsToUI() {
+  const marginsInput = document.getElementById('pageShowMarginsInput');
+  if (marginsInput) {
+    marginsInput.checked = state.showMargins !== false;
+  }
+}
+
 export function applyPageColorsToUI() {
   const paperInput   = document.getElementById('pagePaperColorInput');
   const patternInput = document.getElementById('pagePatternColorInput');
   if (!paperInput || !patternInput) return;
 
-  const isDark = state.isDarkMode;
-  const defaultPaper   = isDark ? '#18191c' : '#ffffff';
-  const defaultPattern = isDark ? '#52525b' : '#d4d4d8';
-
-  paperInput.value   = state.paperColor   || defaultPaper;
-  patternInput.value = state.patternColor || defaultPattern;
+  const defaults = getDefaultPaperColors(!!state.isDarkMode);
+  paperInput.value   = state.paperColor   || defaults.paper;
+  patternInput.value = state.patternColor || defaults.line;
 }
 
 let _redrawRaf = null;
@@ -1973,9 +1999,10 @@ export function showPagePopover({ preview = false } = {}) {
   }
   _setActivePatternButton(state.bgPattern);
   applyPageColorsToUI();
+  applyPageMarginsToUI();
   popover.classList.remove('hidden');
   _syncMainMenuButtonsUI();
-  _positionAnchoredPopover(popover, trigger, 260, 270);
+  _positionAnchoredPopover(popover, trigger, 260, 315);
 }
 
 export function hidePagePopover() {
@@ -2016,7 +2043,7 @@ function _repositionPagePopover() {
   if (!isPagePopoverOpen()) return;
   const popover = document.getElementById('pagePopover');
   const trigger = document.getElementById('menuBtn-page');
-  _positionAnchoredPopover(popover, trigger, 260, 270);
+  _positionAnchoredPopover(popover, trigger, 260, 315);
 }
 
 function _setActivePatternButton(pattern) {
