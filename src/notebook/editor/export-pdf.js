@@ -45,9 +45,9 @@ import {
 } from '../render/canvas-helpers.js';
 import {
   escapeHtml,
-  sanitizeDownloadFilename,
-  triggerFileDownload
+  sanitizeDownloadFilename
 } from '../../shared/core/helpers.js';
+import { saveExportFile } from '../../shared/platform/desktop-bridge.js';
 import { showToast } from '../../shared/ui-components/toast.js';
 import { openModalOverlay } from '../../shared/ui-components/modal.js';
 
@@ -725,7 +725,23 @@ export function exportToPDF() {
         pageNumber: currentIdx + 1
       });
 
-      triggerFileDownload(pdfBytes, filename, { mimeType: 'application/pdf' });
+      const saveResult = await saveExportFile(pdfBytes, filename, {
+        mimeType: 'application/pdf',
+        filterName: 'Documento PDF',
+        extensions: ['pdf']
+      });
+      if (saveResult.cancelled) {
+        isExporting = false;
+        confirmBtn.disabled = false;
+        cancelBtn.disabled = false;
+        closeBtn.disabled = false;
+        overlay.querySelectorAll('input').forEach(i => {
+          if (i.id === 'exportPdfIncludePattern' && !hasPattern) return;
+          i.disabled = false;
+        });
+        progressBox.classList.add('hidden');
+        return;
+      }
       showToast('PDF esportato con successo', '📄');
       isExporting = false;
       close();

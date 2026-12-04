@@ -7,6 +7,7 @@
 
 import { showToast } from '../ui-components/toast.js';
 import { syncUserMenuSharing } from '../ui-components/user-menu.js';
+import { getPublicAppBaseUrl } from '../auth/firebase.js';
 
 const NOTIF_PREF_KEY = 'inknote_browser_notifications';
 
@@ -115,7 +116,8 @@ export async function copyInviteLinkForHandle(handle) {
     showToast('Accedi prima per generare il tuo link invito', 'ℹ️');
     return;
   }
-  const url = `${window.location.origin}${window.location.pathname}?addFriend=${encodeURIComponent(handle)}`;
+  const baseUrl = getPublicAppBaseUrl() || `${window.location.origin}${window.location.pathname}`;
+  const url = `${baseUrl.replace(/\/+$/, '')}/?addFriend=${encodeURIComponent(handle)}`;
   try {
     await navigator.clipboard.writeText(url);
     showToast('Link invito copiato negli appunti!', '🔗');

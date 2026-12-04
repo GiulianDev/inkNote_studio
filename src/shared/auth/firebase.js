@@ -12,6 +12,7 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   signInWithRedirect,
+  signInWithCredential,
   getRedirectResult,
   reauthenticateWithPopup,
   reauthenticateWithRedirect,
@@ -31,6 +32,11 @@ import {
   resolveEffectiveFirestoreDatabaseId,
   selectActiveFirebaseConfig
 } from './firebase-config-helpers.js';
+import {
+  isTauriRuntime,
+  resolvePublicAppBaseUrl,
+  runDesktopGoogleOAuth
+} from '../platform/desktop-bridge.js';
 
 const rawEnvFirebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -156,6 +162,16 @@ export function getActiveFirebaseDatabaseId() {
   return effectiveDatabaseId || '(default)';
 }
 
+export function getPublicAppBaseUrl() {
+  return resolvePublicAppBaseUrl({
+    envBridgeUrl: import.meta.env.VITE_DESKTOP_AUTH_BRIDGE_URL || '',
+    currentOrigin: typeof window !== 'undefined' ? window.location.origin : '',
+    currentPathname: typeof window !== 'undefined' ? window.location.pathname : '',
+    authDomain: activeConfig?.authDomain || '',
+    projectId: activeConfig?.projectId || ''
+  });
+}
+
 export function handleFirestoreError(error, operationType, path) {
   const user = auth?.currentUser || null;
   const errInfo = {
@@ -194,9 +210,70 @@ export async function ensureBugReportAuth() {
   return result.user;
 }
 
+export async function signInWithGooglePopupRaw({ loginHint = '' } = {}) {
+  if (!auth) {
+    throw new Error('Firebase Auth non configurato');
+  }
+  const provider = new GoogleAuthProvider();
+  const customParams = { prompt: 'select_account' };
+  if (loginHint) customParams.login_hint = loginHint;
+  provider.setCustomParameters(customParams);
+
+  const result = await signInWithPopup(auth, provider);
+  const cred = GoogleAuthProvider.credentialFromResult(result);
+  return {
+    idToken: cred?.idToken || '',
+    accessToken: cred?.accessToken || '',
+    email: result.user?.email || ''
+  };
+}
+
+export async function requestContactsPopupRaw({ loginHint = '' } = {}) {
+  if (!auth) {
+    throw new Error('Firebase Auth non configurato');
+  }
+  const contactsProvider = new GoogleAuthProvider();
+  SCOPES.forEach((scope) => contactsProvider.addScope(scope));
+  const customParams = {
+    prompt: 'consent',
+    include_granted_scopes: 'true'
+  };
+  if (loginHint) customParams.login_hint = loginHint;
+  contactsProvider.setCustomParameters(customParams);
+
+  const result = await signInWithPopup(auth, contactsProvider);
+  const cred = GoogleAuthProvider.credentialFromResult(result);
+  if (!cred?.accessToken) {
+    throw new Error('Permesso contatti non ricevuto');
+  }
+  await _assertContactsTokenHasScope(cred.accessToken);
+  return {
+    idToken: cred.idToken || '',
+    accessToken: cred.accessToken,
+    email: result.user?.email || ''
+  };
+}
+
 export async function signInWithGoogle() {
   if (!auth || !googleProvider) {
     throw new Error('Firebase Auth non configurato');
+  }
+  if (isTauriRuntime()) {
+    const oauthResult = await runDesktopGoogleOAuth({
+      bridgeBaseUrl: getPublicAppBaseUrl(),
+      mode: 'signin'
+    });
+    if (!oauthResult.idToken && !oauthResult.accessToken) {
+      const err = new Error('Credenziali Google non ricevute dal browser.');
+      err.code = 'auth/desktop-oauth-failed';
+      throw err;
+    }
+    const credential = GoogleAuthProvider.credential(
+      oauthResult.idToken || null,
+      oauthResult.accessToken || null
+    );
+    const result = await signInWithCredential(auth, credential);
+    return result.user;
   }
   if (state.platform.isMobile) {
     try {
@@ -289,6 +366,35 @@ export async function requestGoogleContactsAccessToken({ forceRefresh = false } 
     await _assertContactsTokenHasScope(token);
     _cachedContactsToken = { uid, token, expiresAt: Date.now() + CONTACTS_TOKEN_TTL_MS };
     return token;
+  }
+
+  if (isTauriRuntime()) {
+    const oauthResult = await runDesktopGoogleOAuth({
+      bridgeBaseUrl: getPublicAppBaseUrl(),
+      mode: 'contacts',
+      loginHint: auth.currentUser.email || ''
+    });
+    if (
+      auth.currentUser.email &&
+      oauthResult.email &&
+      oauthResult.email.toLowerCase() !== auth.currentUser.email.toLowerCase()
+    ) {
+      const mismatchErr = new Error(
+        `Seleziona lo stesso account Google (${auth.currentUser.email}) nella finestra di autorizzazione.`
+      );
+      mismatchErr.code = 'auth/user-mismatch';
+      throw mismatchErr;
+    }
+    if (!oauthResult.accessToken) {
+      throw new Error('Permesso contatti non ricevuto');
+    }
+    await _assertContactsTokenHasScope(oauthResult.accessToken);
+    _cachedContactsToken = {
+      uid,
+      token: oauthResult.accessToken,
+      expiresAt: Date.now() + CONTACTS_TOKEN_TTL_MS
+    };
+    return oauthResult.accessToken;
   }
 
   const contactsProvider = new GoogleAuthProvider();

@@ -12,7 +12,7 @@ import { serializeBackup } from '../backup-format.js';
 import { importNotebooks } from './backup-import.js';
 import { showProgressDialog } from '../../ui-components/progress-dialog.js';
 import { buildFolderAncestorPath, collectFoldersForExport } from '../../core/folder-tree.js';
-import { triggerFileDownload } from '../../core/helpers.js';
+import { saveExportFile } from '../../platform/desktop-bridge.js';
 import { showToast } from '../../ui-components/toast.js';
 import {
   BACKUP_FILE_EXTENSION,
@@ -71,7 +71,14 @@ export async function exportNotebooks(notebookIds, onProgress, options = {}) {
 
   const blob = await serializeBackup(notebooks, onProgress, { folders: exportFolders });
   const filename = buildBackupFilename();
-  triggerFileDownload(blob, filename, { revokeDelayMs: 1000 });
+  const saveResult = await saveExportFile(blob, filename, {
+    filterName: 'Backup InkNote Studio',
+    extensions: ['inknote'],
+    revokeDelayMs: 1000
+  });
+  if (saveResult.cancelled) {
+    return false;
+  }
 
   showToast(`Backup creato: ${filename} (${formatFileBytes(blob.size)})`, '💾');
   return true;

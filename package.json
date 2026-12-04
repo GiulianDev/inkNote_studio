@@ -8,6 +8,7 @@
     "build": "node scripts/sync-release.mjs --bump && vite build",
     "build:singlefile": "node scripts/sync-release.mjs --bump && vite build --mode singlefile",
     "build:singlefileoffline": "node scripts/sync-release.mjs --bump && vite build --mode singlefileoffline",
+    "build:tauri": "node scripts/sync-release.mjs && vite build",
     "preview": "vite preview",
     "lint": "eslint src scripts"
   },

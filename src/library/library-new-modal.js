@@ -9,6 +9,7 @@ import { showToast } from '../shared/ui-components/toast.js';
 import { saveNotebookToDB, loadAllFoldersFromDB } from '../shared/persistence/db.js';
 import { broadcastTabEvent } from '../shared/core/tab-sync.js';
 import { registerModal } from '../shared/ui-components/modal.js';
+import { bindSingleLineEnterSubmit } from '../shared/ui-components/enter-submit.js';
 import { buildFolderTreeList } from './library-modals.js';
 
 const COVER_COLOR_ACTIVE_CLASSES = ['ring-2', 'ring-indigo-600', 'dark:ring-indigo-400', 'ring-offset-2', 'dark:ring-offset-slate-900'];
@@ -41,23 +42,12 @@ export function createNewNotebookModalController({
     const modal = document.getElementById('newNotebookModal');
     if (!modal) return null;
     const form = modal.querySelector('#newNotebookForm');
-    if (form && !form.dataset.submitBound) {
-      form.dataset.submitBound = '1';
-      form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        confirmCreate();
-      });
-    }
     const titleInput = modal.querySelector('#modalNbTitle');
-    if (titleInput && !titleInput.dataset.enterBound) {
-      titleInput.dataset.enterBound = '1';
-      titleInput.addEventListener('keydown', (e) => {
-        if ((e.key === 'Enter' || e.code === 'NumpadEnter') && !e.isComposing) {
-          e.preventDefault();
-          confirmCreate();
-        }
-      });
-    }
+    bindSingleLineEnterSubmit({
+      input: titleInput,
+      form,
+      onSubmit: () => confirmCreate()
+    });
     _modalCtrl = registerModal(modal, {
       id: 'newNotebookModal',
       initialFocus: '#modalNbTitle',

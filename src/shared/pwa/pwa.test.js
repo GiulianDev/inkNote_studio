@@ -74,4 +74,13 @@ test('resolveSettingsInstallPresentation maps installed, prompt, ios-guide and f
   const fallbackUI = resolveSettingsInstallPresentation({ mode: 'none', isIOS: false });
   assert.equal(fallbackUI.disabled, false);
   assert.equal(fallbackUI.label, 'Come installare');
+
+  assert.deepEqual(
+    classifyInstallPlatform({ isDesktopApp: true, hasDeferredPrompt: true }),
+    { isInstalled: true, isIOS: false, mode: 'desktop' }
+  );
+  const desktopUI = resolveSettingsInstallPresentation({ mode: 'desktop' });
+  assert.equal(desktopUI.disabled, true);
+  assert.equal(desktopUI.tone, 'installed');
+  assert.equal(desktopUI.label, 'App Desktop');
 });
