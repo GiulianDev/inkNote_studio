@@ -1,5 +1,10 @@
 # InkNote Studio — Changelog
 
+## v0.3.21 — 2026-12-04
+- **Allineamento `package-lock.json` e Node 24 in CI (`package-lock.json`, `.github/workflows/desktop-release.yml`)**:
+  - Rigenerato `package-lock.json` per includere le dipendenze Tauri e `vite-plugin-pwa` richieste da `npm ci` su GitHub Actions.
+  - Aggiornato `node-version` a `'24'` nel workflow desktop per allinearlo ai requisiti `@firebase/*` (`>=24.12.0`).
+
 ## v0.3.20 — 2026-12-04
 - **Fix sintassi YAML nel workflow desktop GitHub Actions (`.github/workflows/desktop-release.yml`, `tauri-ipc-contract.test.js`)**:
   - Risolto l'errore di parsing YAML alla riga `with:` dovuto agli apici singoli annidati dentro `releaseName`, estraendo la risoluzione del tag nello step `prep` (`steps.prep.outputs.tag`) e aggiungendo una verifica automatica nei test.
