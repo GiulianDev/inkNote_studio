@@ -2,17 +2,26 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.3.16",
-  "builtAt": "2026-12-04T18:43:24.847Z",
+  "version": "0.3.17",
+  "builtAt": "2026-12-04T19:26:54.557Z",
   "date": "2026-12-04",
   "currentNotes": [
-    "**Controllo flottante dimensione quaderni e raccolte in Libreria (`library-page.html`, `library.css`, `library.js`, `library-helpers.js`, `library-helpers.test.js`, `app-settings.js`, `types.js`)**:",
-    "Aggiunta la barra flottante compatta `#librarySizeBar` nell'angolo inferiore destro della libreria con pulsanti **Riduci (`-`)**, **ripristino rapido Medio (`S`/`M`/`L`)** e **Aumenta (`+`)**, disabilitazione ai limiti e occultamento automatico con libreria vuota, caricamento, selezione multipla o drag-and-drop.",
-    "Introdotta la preferenza globale persistita `libraryCardSize` (`'small'` | `'medium'` | `'large'`) con aggiornamento istantaneo del layout senza ricaricare i dati: regolazione colonne su desktop e mobile (`3`/`2`/`1` colonne) con pulsanti cover ridimensionati per evitare sovrapposizioni su 3 colonne mobile, e ridimensionamento proporzionale di miniature, righe e tipografia anche in *Vista Lista*."
+    "**Pulizia overlay e selezione lazo su Undo/Redo dopo spostamento (`history.js`, `history-helpers.js`, `history-helpers.test.js`, `pages.js`)**:",
+    "Risolto il bug per cui spostando un oggetto selezionato con il lazo e premendo **Undo**, lo stato di selezione veniva svuotato prima dell'evento `history:restore`, impedendo a `restorePageFromSnapshot()` di eseguire `clearSelection()` e lasciando l'oggetto spostato e la cornice lazo duplicati su `overlayCanvas` fino al clic successivo.",
+    "Introdotto l'helper `shouldClearSelectionOnRestore`, posticipato il reset di fallback della selezione dopo `emit('history:restore', ...)` e aggiunta la pulizia esplicita di `clearOverlay(page)` durante il ripristino dello snapshot."
   ],
-  "notesSourceVersion": "0.3.16",
+  "notesSourceVersion": "0.3.17",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.3.17",
+      "date": "2026-12-04",
+      "items": [
+        "**Pulizia overlay e selezione lazo su Undo/Redo dopo spostamento (`history.js`, `history-helpers.js`, `history-helpers.test.js`, `pages.js`)**:",
+        "Risolto il bug per cui spostando un oggetto selezionato con il lazo e premendo **Undo**, lo stato di selezione veniva svuotato prima dell'evento `history:restore`, impedendo a `restorePageFromSnapshot()` di eseguire `clearSelection()` e lasciando l'oggetto spostato e la cornice lazo duplicati su `overlayCanvas` fino al clic successivo.",
+        "Introdotto l'helper `shouldClearSelectionOnRestore`, posticipato il reset di fallback della selezione dopo `emit('history:restore', ...)` e aggiunta la pulizia esplicita di `clearOverlay(page)` durante il ripristino dello snapshot."
+      ]
+    },
     {
       "version": "0.3.16",
       "date": "2026-12-04",
