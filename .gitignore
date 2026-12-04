@@ -31,3 +31,7 @@ dev-dist
 firebase-debug.log
 *.cache
 
+# Tauri
+src-tauri/target/
+src-tauri/gen/schemas/
+

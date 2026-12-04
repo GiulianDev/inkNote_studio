@@ -9,12 +9,14 @@
     "build:singlefile": "node scripts/sync-release.mjs --bump && vite build --mode singlefile",
     "build:singlefileoffline": "node scripts/sync-release.mjs --bump && vite build --mode singlefileoffline",
     "build:tauri": "node scripts/sync-release.mjs && vite build",
+    "tauri": "tauri",
     "preview": "vite preview",
     "lint": "eslint src scripts"
   },
   "devDependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.0",
     "eslint": "^10.15.0",
     "tailwindcss": "^4.3.5",
     "vite": "^8.3.6",
