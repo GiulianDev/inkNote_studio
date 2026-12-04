@@ -2,19 +2,26 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.3.15",
-  "builtAt": "2026-12-04T18:32:24.383Z",
+  "version": "0.3.16",
+  "builtAt": "2026-12-04T18:43:24.847Z",
   "date": "2026-12-04",
   "currentNotes": [
-    "**Opzione miniatura reale della Pagina 1 sulle copertine (`app-settings.js`, `settings-modal.html`, `settings-modal.js`, `db.js`, `library-helpers.js`, `library-thumbnail.js`, `library-cards.js`, `library.js`, `library.css`)**:",
-    "Aggiunta la preferenza globale **Mostra miniatura della pagina 1 sulle copertine** in *Impostazioni → Aspetto* (disattivata di default) con anteprima live e persistenza immediata.",
-    "Introdotto `loadNotebookFirstPagesFromDB()` e il renderer canvas offscreen con cache LRU in `library-thumbnail.js` per disegnare carta, pattern, margini, tratti e caselle di testo della Pagina 1 dentro copertina con dorso colorato e bordo carta in griglia e vista lista, con aggiornamento automatico su salvataggi, tema chiaro/scuro e import backup.",
-    "**Compattazione barra controlli libreria su mobile (`390px`) (`library-page.html`, `library.js`, `library-helpers.js`, `library.css`, `library-helpers.test.js`)**:",
-    "Ridotto l'ingombro verticale fisso su schermi stretti (`<640px`) comprimendo breadcrumb su singola riga scorrevole e pulsanti icona compatti per **Cerca**, **Preferiti** e **Ordina e vista**, con pannello apribile su richiesta così la prima riga di quaderni è subito visibile senza occupare spazio inutile."
+    "**Controllo flottante dimensione quaderni e raccolte in Libreria (`library-page.html`, `library.css`, `library.js`, `library-helpers.js`, `library-helpers.test.js`, `app-settings.js`, `types.js`)**:",
+    "Aggiunta la barra flottante compatta `#librarySizeBar` nell'angolo inferiore destro della libreria con pulsanti **Riduci (`-`)**, **ripristino rapido Medio (`S`/`M`/`L`)** e **Aumenta (`+`)**, disabilitazione ai limiti e occultamento automatico con libreria vuota, caricamento, selezione multipla o drag-and-drop.",
+    "Introdotta la preferenza globale persistita `libraryCardSize` (`'small'` | `'medium'` | `'large'`) con aggiornamento istantaneo del layout senza ricaricare i dati: regolazione colonne su desktop e mobile (`3`/`2`/`1` colonne) con pulsanti cover ridimensionati per evitare sovrapposizioni su 3 colonne mobile, e ridimensionamento proporzionale di miniature, righe e tipografia anche in *Vista Lista*."
   ],
-  "notesSourceVersion": "0.3.15",
+  "notesSourceVersion": "0.3.16",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.3.16",
+      "date": "2026-12-04",
+      "items": [
+        "**Controllo flottante dimensione quaderni e raccolte in Libreria (`library-page.html`, `library.css`, `library.js`, `library-helpers.js`, `library-helpers.test.js`, `app-settings.js`, `types.js`)**:",
+        "Aggiunta la barra flottante compatta `#librarySizeBar` nell'angolo inferiore destro della libreria con pulsanti **Riduci (`-`)**, **ripristino rapido Medio (`S`/`M`/`L`)** e **Aumenta (`+`)**, disabilitazione ai limiti e occultamento automatico con libreria vuota, caricamento, selezione multipla o drag-and-drop.",
+        "Introdotta la preferenza globale persistita `libraryCardSize` (`'small'` | `'medium'` | `'large'`) con aggiornamento istantaneo del layout senza ricaricare i dati: regolazione colonne su desktop e mobile (`3`/`2`/`1` colonne) con pulsanti cover ridimensionati per evitare sovrapposizioni su 3 colonne mobile, e ridimensionamento proporzionale di miniature, righe e tipografia anche in *Vista Lista*."
+      ]
+    },
     {
       "version": "0.3.15",
       "date": "2026-12-04",
