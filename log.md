@@ -1,5 +1,9 @@
 # InkNote Studio — Changelog
 
+## v0.3.20 — 2026-12-04
+- **Fix sintassi YAML nel workflow desktop GitHub Actions (`.github/workflows/desktop-release.yml`, `tauri-ipc-contract.test.js`)**:
+  - Risolto l'errore di parsing YAML alla riga `with:` dovuto agli apici singoli annidati dentro `releaseName`, estraendo la risoluzione del tag nello step `prep` (`steps.prep.outputs.tag`) e aggiungendo una verifica automatica nei test.
+
 ## v0.3.19 — 2026-12-04
 - **Setup completo Tauri v2 (`src-tauri/`, `tauri-ipc-contract.test.js`, `.github/workflows/desktop-release.yml`, `package.json`, `.gitignore`)**:
   - Aggiunta la configurazione nativa completa in `src-tauri/` (`Cargo.toml`, `build.rs`, `src/main.rs`, `src/lib.rs`, `tauri.conf.json`, `capabilities/default.json` e set completo icone `.icns`/`.ico`/`.png` in `src-tauri/icons/`) con i 6 comandi IPC (`desktop_pick_save_path`, `desktop_write_file`, `desktop_open_external_url`, `desktop_oauth_start`, `desktop_oauth_wait`, `desktop_oauth_cancel`), test unitari Rust e verifica automatica del contratto IPC JS↔Rust.

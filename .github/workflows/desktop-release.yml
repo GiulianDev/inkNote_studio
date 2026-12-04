@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag release desktop (es. v0.3.19-desktop)'
+        description: 'Tag release desktop (es. v0.3.20-desktop)'
         required: true
-        default: 'v0.3.19-desktop'
+        default: 'v0.3.20-desktop'
 
 permissions:
   contents: write
@@ -59,6 +59,17 @@ jobs:
       - name: Run Rust unit tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
+      - name: Resolve release tag
+        id: prep
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="${GITHUB_REF#refs/tags/}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
       - name: Build Tauri bundle & upload release assets
         uses: tauri-apps/tauri-action@v0
         env:
@@ -72,9 +83,9 @@ jobs:
           VITE_FIREBASE_DATABASE_ID: ${{ secrets.VITE_FIREBASE_DATABASE_ID }}
           VITE_DESKTOP_AUTH_BRIDGE_URL: ${{ secrets.VITE_DESKTOP_AUTH_BRIDGE_URL }}
         with:
-          tagName: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
-          releaseName: 'InkNote Studio ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}'
+          tagName: ${{ steps.prep.outputs.tag }}
+          releaseName: InkNote Studio ${{ steps.prep.outputs.tag }}
           releaseBody: 'Installer desktop per Windows e macOS (Universal).'
           releaseDraft: false
-          prerelease: ${{ contains(github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name, '-') }}
+          prerelease: ${{ contains(steps.prep.outputs.tag, '-') }}
           args: ${{ matrix.tauri_args }}
