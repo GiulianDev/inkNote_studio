@@ -284,18 +284,10 @@ function _applySnapshot(snap) {
   historyState.isRestoring = true;
 
   state.pendingShape = null;
-  state.selectedStrokes = [];
-  state.selectedTextBoxes = [];
-  state.initialTextBoxesSnapshot = null;
-  state.lassoPath = [];
   state.isDrawing = false;
   state.currentStroke = null;
   state.currentPointerId = null;
   state.currentPageForPointer = null;
-  state.isDraggingSelection = false;
-  state.dragStartPoint = null;
-  state.selectionMoved = false;
-  document.getElementById('selectionMenu')?.classList.add('hidden');
   _resetTextToolState();
 
   const prevPattern = state.bgPattern;
@@ -319,6 +311,25 @@ function _applySnapshot(snap) {
     nextShowMargins !== prevShowMargins;
 
   emit('history:restore', { ...snap, patternChanged, paperAppearanceChanged });
+
+  if (
+    (state.selectedStrokes && state.selectedStrokes.length > 0) ||
+    (state.selectedTextBoxes && state.selectedTextBoxes.length > 0) ||
+    (state.lassoPath && state.lassoPath.length > 0) ||
+    state.isDraggingSelection ||
+    state.isResizingSelection
+  ) {
+    state.selectedStrokes = [];
+    state.selectedTextBoxes = [];
+    state.initialStrokesSnapshot = null;
+    state.initialTextBoxesSnapshot = null;
+    state.lassoPath = [];
+    state.isDraggingSelection = false;
+    state.isResizingSelection = false;
+    state.dragStartPoint = null;
+    state.selectionMoved = false;
+    document.getElementById('selectionMenu')?.classList.add('hidden');
+  }
 
   historyState.isRestoring = false;
   _lastSnapshotTime = performance.now();

@@ -1,5 +1,10 @@
 # InkNote Studio — Changelog
 
+## v0.3.17 — 2026-12-04
+- **Pulizia overlay e selezione lazo su Undo/Redo dopo spostamento (`history.js`, `history-helpers.js`, `history-helpers.test.js`, `pages.js`)**:
+  - Risolto il bug per cui spostando un oggetto selezionato con il lazo e premendo **Undo**, lo stato di selezione veniva svuotato prima dell'evento `history:restore`, impedendo a `restorePageFromSnapshot()` di eseguire `clearSelection()` e lasciando l'oggetto spostato e la cornice lazo duplicati su `overlayCanvas` fino al clic successivo.
+  - Introdotto l'helper `shouldClearSelectionOnRestore`, posticipato il reset di fallback della selezione dopo `emit('history:restore', ...)` e aggiunta la pulizia esplicita di `clearOverlay(page)` durante il ripristino dello snapshot.
+
 ## v0.3.16 — 2026-12-04
 - **Controllo flottante dimensione quaderni e raccolte in Libreria (`library-page.html`, `library.css`, `library.js`, `library-helpers.js`, `library-helpers.test.js`, `app-settings.js`, `types.js`)**:
   - Aggiunta la barra flottante compatta `#librarySizeBar` nell'angolo inferiore destro della libreria con pulsanti **Riduci (`-`)**, **ripristino rapido Medio (`S`/`M`/`L`)** e **Aumenta (`+`)**, disabilitazione ai limiti e occultamento automatico con libreria vuota, caricamento, selezione multipla o drag-and-drop.

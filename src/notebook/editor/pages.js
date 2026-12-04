@@ -16,8 +16,10 @@ import { generatePageId } from '../../shared/core/helpers.js';
 import { showToast } from '../../shared/ui-components/toast.js';
 import { showConfirmDialog } from '../../shared/ui-components/confirm-dialog.js';
 import { redrawPageCanvas } from '../render/render.js';
+import { clearOverlay } from '../render/canvas-overlay.js';
 import { attachPointerListeners } from '../tools/dispatcher.js';
 import { pushHistory, syncHistoryToPage, dropPageHistory } from '../history/history.js';
+import { shouldClearSelectionOnRestore } from '../history/history-helpers.js';
 import { scheduleSave } from '../../shared/persistence/autosave.js';
 import {
   markPageDirty, markPageDeleted, markOrderDirty
@@ -606,7 +608,14 @@ function restorePageFromSnapshot(snap) {
   if (!page) return;
 
   const selPage = getSelectionPage();
-  if (hasLassoSelection() && (selPage?.pageId === page.pageId || (!selPage && page.index === state.activePageIndex))) {
+  if (shouldClearSelectionOnRestore({
+    hasSelection: hasLassoSelection(),
+    hasLassoPath: Array.isArray(state.lassoPath) && state.lassoPath.length > 0,
+    selectionPageId: selPage?.pageId || null,
+    targetPageId: page.pageId || null,
+    targetPageIndex: page.index,
+    activePageIndex: state.activePageIndex
+  })) {
     clearSelection();
   }
   const activeTextId = state.editingTextBoxId || state.selectedTextBoxId;
@@ -629,6 +638,9 @@ function restorePageFromSnapshot(snap) {
     window.dispatchEvent(new CustomEvent('inknote:pages-changed'));
   } else if (page.canvas) {
     redrawPageCanvas(page);
+  }
+  if (page.overlayCanvas) {
+    clearOverlay(page);
   }
 
   emit('editor:page-count-changed');

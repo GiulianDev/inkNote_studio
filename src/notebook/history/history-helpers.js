@@ -75,3 +75,23 @@ export function computeHistoryStateHash(page, appearance = {}) {
   h = ((h * 31) + showMargins) | 0;
   return h | 0;
 }
+
+/**
+ * Determina se il ripristino di una pagina da snapshot (Undo/Redo)
+ * deve pulire la selezione lazo o un tracciato lazo attivo sulla pagina.
+ */
+export function shouldClearSelectionOnRestore({
+  hasSelection = false,
+  hasLassoPath = false,
+  selectionPageId = null,
+  targetPageId = null,
+  targetPageIndex = -1,
+  activePageIndex = -1
+} = {}) {
+  if (!hasSelection && !hasLassoPath) return false;
+  if (selectionPageId && targetPageId) {
+    return selectionPageId === targetPageId;
+  }
+  return targetPageIndex === activePageIndex;
+}
+

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeHistoryStateHash } from './history-helpers.js';
+import { computeHistoryStateHash, shouldClearSelectionOnRestore } from './history-helpers.js';
 
 function makeBasePage() {
   return {
@@ -80,3 +80,42 @@ test('computeHistoryStateHash detects paperColor and patternColor changes', () =
   });
   assert.notEqual(hDefault, hNoMargins);
 });
+
+test('shouldClearSelectionOnRestore triggers cleanup on active page selection or partial lassoPath', () => {
+  assert.equal(shouldClearSelectionOnRestore({
+    hasSelection: true,
+    hasLassoPath: false,
+    selectionPageId: 'p1',
+    targetPageId: 'p1',
+    targetPageIndex: 0,
+    activePageIndex: 0
+  }), true);
+
+  assert.equal(shouldClearSelectionOnRestore({
+    hasSelection: false,
+    hasLassoPath: true,
+    selectionPageId: null,
+    targetPageId: 'p1',
+    targetPageIndex: 0,
+    activePageIndex: 0
+  }), true);
+
+  assert.equal(shouldClearSelectionOnRestore({
+    hasSelection: true,
+    hasLassoPath: false,
+    selectionPageId: 'p2',
+    targetPageId: 'p1',
+    targetPageIndex: 0,
+    activePageIndex: 0
+  }), false);
+
+  assert.equal(shouldClearSelectionOnRestore({
+    hasSelection: false,
+    hasLassoPath: false,
+    selectionPageId: 'p1',
+    targetPageId: 'p1',
+    targetPageIndex: 0,
+    activePageIndex: 0
+  }), false);
+});
+
