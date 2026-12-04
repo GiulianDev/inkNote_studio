@@ -12,6 +12,7 @@
 import { state, authState } from '../../shared/core/state.js';
 import { on } from '../../shared/core/events.js';
 import { showToast } from '../../shared/ui-components/toast.js';
+import { bindSingleLineEnterSubmit } from '../../shared/ui-components/enter-submit.js';
 import { signInWithGoogle } from '../../shared/auth/firebase.js';
 import {
   setMainMenu, setTool, selectColor, updateStrokeWidth, updateOpacity, updateSmoothing,
@@ -141,13 +142,15 @@ export function bindEditorUI() {
   };
   docTitleInput?.addEventListener('change', commitDocTitle);
   docTitleInput?.addEventListener('blur', commitDocTitle);
-  docTitleInput?.addEventListener('keydown', (e) => {
-    if ((e.key === 'Enter' || e.code === 'NumpadEnter') && !e.isComposing) {
-      e.preventDefault();
-      commitDocTitle();
-      docTitleInput.blur();
-    }
-  });
+  if (docTitleInput) {
+    bindSingleLineEnterSubmit({
+      input: docTitleInput,
+      onSubmit: () => {
+        commitDocTitle();
+        docTitleInput.blur();
+      }
+    });
+  }
   document.getElementById('compactExitBtn')
     ?.addEventListener('click', toggleCompactMode);
   document.getElementById('openSettingsBtnHeader')

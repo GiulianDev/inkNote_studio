@@ -2,17 +2,26 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.3.18",
-  "builtAt": "2026-12-04T19:39:13.669Z",
+  "version": "0.3.19",
+  "builtAt": "2026-12-04T21:15:42.656Z",
   "date": "2026-12-04",
   "currentNotes": [
-    "**Toast silenziosi su azioni ovvie in editor, impostazioni e libreria (`lazo.js`, `text.js`, `scribble.js`, `gestures.js`, `pages.js`, `pages-sidebar.js`, `toolbar.js`, `settings-modal.js`, `library.js`)**:",
-    "Rimossi i toast ridondanti su azioni sincrone o dal riscontro visivo immediato (selezione/colore/spessore/stile/copia/taglia/incolla/duplica/elimina nel lazo, eliminazione casella testo e scribble, aggiunta/pulizia/eliminazione pagina, toggle riconoscimento forme, dimensione gomma, reset colori foglio, aggiunta/rimozione preferiti, creazione/modifica/spostamento raccolte e quaderni, salvataggio impostazioni, reset pressione e cambio schermo intero).",
-    "Mantenute le notifiche solo per operazioni asincrone (sync cloud, backup `.inknote`, esportazione PDF, autenticazione, condivisione), errori, avvisi di blocco/validazione e conferme di eliminazione o duplicazione asincrona."
+    "**Predisposizione Auth Google ed Export nativo per app desktop Tauri v2 (`desktop-bridge.js`, `desktop-bridge.test.js`, `desktop-auth-bridge.js`, `desktop-auth-bridge.test.js`, `firebase.js`, `firebase-config-helpers.js`, `export-pdf.js`, `fileManager.js`, `pwa.js`, `sharing-notifications.js`, `sharing-ui.js`, `vite.config.js`, `package.json`)**:",
+    "Introdotto il bridge cross-platform `desktop-bridge.js` con rilevamento automatico del runtime Tauri (`__TAURI_INTERNALS__`), salvataggio nativo \"Salva con nome\" per esportazioni **PDF** e backup **`.inknote`** (gestendo l'annullamento senza falsi toast o chiusura del modale) e risoluzione sicura dell'URL web pubblico (`VITE_DESKTOP_AUTH_BRIDGE_URL` / `https://<projectId>.web.app`) anche per i link invito.",
+    "Aggiunto il flusso **Desktop Auth Bridge** (`?desktop_auth=1` su browser di sistema + callback loopback `127.0.0.1` + `signInWithCredential`) sia per l'accesso Google sia per l'autorizzazione contatti Google, con validazione rigorosa di porta/state e disattivazione automatica di Service Worker / installazione PWA in Tauri (`build:tauri` e `TAURI_ENV_PLATFORM`)."
   ],
-  "notesSourceVersion": "0.3.18",
+  "notesSourceVersion": "0.3.19",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.3.19",
+      "date": "2026-12-04",
+      "items": [
+        "**Predisposizione Auth Google ed Export nativo per app desktop Tauri v2 (`desktop-bridge.js`, `desktop-bridge.test.js`, `desktop-auth-bridge.js`, `desktop-auth-bridge.test.js`, `firebase.js`, `firebase-config-helpers.js`, `export-pdf.js`, `fileManager.js`, `pwa.js`, `sharing-notifications.js`, `sharing-ui.js`, `vite.config.js`, `package.json`)**:",
+        "Introdotto il bridge cross-platform `desktop-bridge.js` con rilevamento automatico del runtime Tauri (`__TAURI_INTERNALS__`), salvataggio nativo \"Salva con nome\" per esportazioni **PDF** e backup **`.inknote`** (gestendo l'annullamento senza falsi toast o chiusura del modale) e risoluzione sicura dell'URL web pubblico (`VITE_DESKTOP_AUTH_BRIDGE_URL` / `https://<projectId>.web.app`) anche per i link invito.",
+        "Aggiunto il flusso **Desktop Auth Bridge** (`?desktop_auth=1` su browser di sistema + callback loopback `127.0.0.1` + `signInWithCredential`) sia per l'accesso Google sia per l'autorizzazione contatti Google, con validazione rigorosa di porta/state e disattivazione automatica di Service Worker / installazione PWA in Tauri (`build:tauri` e `TAURI_ENV_PLATFORM`)."
+      ]
+    },
     {
       "version": "0.3.18",
       "date": "2026-12-04",

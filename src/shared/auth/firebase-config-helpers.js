@@ -38,6 +38,15 @@ export function formatAuthErrorMessage(err) {
   if (code === 'auth/operation-not-supported-in-this-environment') {
     return 'Accesso Google non supportato in questo contesto browser.';
   }
+  if (code === 'auth/desktop-bridge-unconfigured') {
+    return 'URL web pubblico non configurato per completare l’accesso Google dall’app desktop.';
+  }
+  if (code === 'auth/desktop-oauth-timeout') {
+    return 'Tempo scaduto per l’accesso Google nel browser. Riprova e conferma entro qualche minuto.';
+  }
+  if (code === 'auth/desktop-oauth-failed') {
+    return 'Impossibile completare l’accesso Google dal browser di sistema.';
+  }
   return '';
 }
 

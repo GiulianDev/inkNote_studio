@@ -17,6 +17,8 @@ test('formatAuthErrorMessage converts Firebase Auth popup/account codes cleanly'
   assert.equal(formatAuthErrorMessage(new Error('Generic error')), '');
   assert.match(formatAuthErrorMessage({ code: 'auth/api-key-not-valid' }), /API Key non valida/);
   assert.match(formatAuthErrorMessage(new Error('API_KEY_INVALID')), /API Key non valida/);
+  assert.match(formatAuthErrorMessage({ code: 'auth/desktop-oauth-timeout' }), /Tempo scaduto/);
+  assert.match(formatAuthErrorMessage({ code: 'auth/desktop-bridge-unconfigured' }), /URL web pubblico/);
 });
 
 test('sanitizeFirebaseConfigValue strips accidental quotes, semicolons, and whitespace', () => {

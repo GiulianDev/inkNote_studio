@@ -6,13 +6,18 @@
  */
 
 import { openModalOverlay } from '../ui-components/modal.js';
+import { isTauriRuntime } from '../platform/desktop-bridge.js';
 
 export function classifyInstallPlatform({
   userAgent = '',
   maxTouchPoints = 0,
   isStandalone = false,
-  hasDeferredPrompt = false
+  hasDeferredPrompt = false,
+  isDesktopApp = false
 } = {}) {
+  if (isDesktopApp) {
+    return { isInstalled: true, isIOS: false, mode: 'desktop' };
+  }
   if (isStandalone) {
     return { isInstalled: true, isIOS: false, mode: 'installed' };
   }
@@ -28,6 +33,14 @@ export function classifyInstallPlatform({
 }
 
 export function resolveSettingsInstallPresentation({ mode = 'none', isIOS = false } = {}) {
+  if (mode === 'desktop') {
+    return {
+      label: 'App Desktop',
+      description: 'Stai usando InkNote Studio come applicazione desktop nativa.',
+      disabled: true,
+      tone: 'installed'
+    };
+  }
   if (mode === 'installed') {
     return {
       label: 'App installata',
@@ -135,7 +148,8 @@ export function getPWAInstallState() {
     userAgent: window.navigator?.userAgent || '',
     maxTouchPoints: window.navigator?.maxTouchPoints || 0,
     isStandalone: standalone,
-    hasDeferredPrompt: Boolean(_deferredPrompt)
+    hasDeferredPrompt: Boolean(_deferredPrompt),
+    isDesktopApp: isTauriRuntime()
   });
 }
 
@@ -215,34 +229,36 @@ export function initPWA({ installBtn = null, offlineIndicator = null, onUpdateAv
   if (!_initialized) {
     _initialized = true;
 
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      _deferredPrompt = e;
-      _notifyPWAStatusListeners();
-    });
-
-    window.addEventListener('appinstalled', () => {
-      _isInstalled = true;
-      _deferredPrompt = null;
-      _notifyPWAStatusListeners();
-    });
-
     window.addEventListener('online', syncOnlineIndicator);
     window.addEventListener('offline', syncOnlineIndicator);
 
-    import('virtual:pwa-register')
-      .then(({ registerSW }) => {
-        if (typeof registerSW !== 'function') return;
-        registerSW({
-          immediate: true,
-          onNeedRefresh() {
-            onUpdateAvailable?.();
-          }
-        });
-      })
-      .catch(() => {
-        // Safe fallback in singlefile builds or unsupported environments
+    if (!isTauriRuntime()) {
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        _deferredPrompt = e;
+        _notifyPWAStatusListeners();
       });
+
+      window.addEventListener('appinstalled', () => {
+        _isInstalled = true;
+        _deferredPrompt = null;
+        _notifyPWAStatusListeners();
+      });
+
+      import('virtual:pwa-register')
+        .then(({ registerSW }) => {
+          if (typeof registerSW !== 'function') return;
+          registerSW({
+            immediate: true,
+            onNeedRefresh() {
+              onUpdateAvailable?.();
+            }
+          });
+        })
+        .catch(() => {
+          // Safe fallback in singlefile builds or unsupported environments
+        });
+    }
   }
 
   onPWAStatusChanged(syncInstallButton);

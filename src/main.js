@@ -117,8 +117,15 @@ import {
   shouldAcceptTabEventForOwner
 } from './shared/core/tab-sync.js';
 import { initPWA } from './shared/pwa/pwa.js';
+import { isTauriRuntime, isDesktopAuthBridgeRequest } from './shared/platform/desktop-bridge.js';
+import { mountDesktopAuthBridge } from './shared/auth/desktop-auth-bridge.js';
 
 window.addEventListener('load', async () => {
+  if (!isTauriRuntime() && isDesktopAuthBridgeRequest(window.location.search)) {
+    mountDesktopAuthBridge();
+    return;
+  }
+
   // 0. Piattaforma e listener input runtime (OS, device, hybrid, DPR, lastPointerType).
   initPlatform({ targetState: state });
   initDeviceProfile(state.platform);

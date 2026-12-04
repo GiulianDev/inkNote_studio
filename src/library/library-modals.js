@@ -5,6 +5,7 @@
 import { escapeHtml } from '../shared/core/helpers.js';
 import { openModalOverlay } from '../shared/ui-components/modal.js';
 import { showToast } from '../shared/ui-components/toast.js';
+import { bindSingleLineEnterSubmit } from '../shared/ui-components/enter-submit.js';
 
 export const FOLDER_COLORS = [
   { color: '#2563eb', label: 'Cobalto' },
@@ -80,7 +81,7 @@ export function openFolderEditorModal({
           <div class="px-6 py-4 space-y-4 text-xs overflow-y-auto flex-1 custom-scrollbar" style="touch-action: pan-y;">
             <div>
               <label for="folderModalNameInput" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Nome Raccolta</label>
-              <input id="folderModalNameInput" type="text" maxlength="80" enterkeyhint="done"
+              <input id="folderModalNameInput" type="text" maxlength="80" enterkeyhint="go"
                 value="${escapeHtml(startName)}"
                 placeholder="Es. Università, Progetti..."
                 class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-[9px] px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 font-medium text-slate-900 dark:text-white transition">
@@ -148,16 +149,10 @@ export function openFolderEditorModal({
       cleanup({ name, color: chosenColor });
     };
 
-    form?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      submit();
-    });
-
-    nameInput?.addEventListener('keydown', (e) => {
-      if ((e.key === 'Enter' || e.code === 'NumpadEnter') && !e.isComposing) {
-        e.preventDefault();
-        submit();
-      }
+    bindSingleLineEnterSubmit({
+      input: nameInput,
+      form,
+      onSubmit: submit
     });
 
     overlay.querySelectorAll('[data-folder-color]').forEach(btn => {
@@ -194,7 +189,7 @@ export function openNotebookEditorModal({ notebook = null } = {}) {
           <div class="px-6 py-4 space-y-4 text-xs overflow-y-auto flex-1 custom-scrollbar" style="touch-action: pan-y;">
             <div>
               <label for="notebookModalTitleInput" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Titolo del Quaderno</label>
-              <input id="notebookModalTitleInput" type="text" maxlength="160" enterkeyhint="done"
+              <input id="notebookModalTitleInput" type="text" maxlength="160" enterkeyhint="go"
                 value="${escapeHtml(startTitle)}"
                 placeholder="Es. Appunti di Fisica..."
                 class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-[9px] px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 font-medium text-slate-900 dark:text-white transition">
@@ -262,16 +257,10 @@ export function openNotebookEditorModal({ notebook = null } = {}) {
       cleanup({ title, coverColor: chosenColor });
     };
 
-    form?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      submit();
-    });
-
-    titleInput?.addEventListener('keydown', (e) => {
-      if ((e.key === 'Enter' || e.code === 'NumpadEnter') && !e.isComposing) {
-        e.preventDefault();
-        submit();
-      }
+    bindSingleLineEnterSubmit({
+      input: titleInput,
+      form,
+      onSubmit: submit
     });
 
     overlay.querySelectorAll('[data-nb-color]').forEach(btn => {

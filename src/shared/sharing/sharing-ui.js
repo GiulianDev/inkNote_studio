@@ -141,7 +141,8 @@ export async function handleGoogleAuthError(err) {
     return;
   }
   console.warn('[auth] Google sign-in error:', code || err);
-  showToast('Accesso Google non riuscito', '❌');
+  const formatted = formatAuthErrorMessage(err);
+  showToast(formatted || 'Accesso Google non riuscito', '❌', formatted ? 5000 : 3500);
 }
 
 function _teardownSharingListeners() {

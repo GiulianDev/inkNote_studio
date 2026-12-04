@@ -22,12 +22,15 @@ function singleFilePwaStubPlugin() {
 
 export default defineConfig(({ mode }) => {
   const isSingleFile = mode === 'singlefile' || mode === 'singlefileoffline'
+  const isTauriBuild = Boolean(process.env.TAURI_ENV_PLATFORM || process.env.TAURI_BUILD === '1')
   let plugins = [tailwindcss()]
 
   if (mode === 'singlefile') {
     plugins = plugins.concat(singleFilePwaStubPlugin(), viteSingleFile())
   } else if (mode === 'singlefileoffline') {
     plugins = plugins.concat(singleFilePwaStubPlugin(), singleFileOffline())
+  } else if (isTauriBuild) {
+    plugins = plugins.concat(singleFilePwaStubPlugin())
   } else {
     plugins = plugins.concat(
       VitePWA({
