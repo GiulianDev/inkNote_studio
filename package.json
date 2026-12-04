@@ -1,6 +1,6 @@
 {
   "name": "inknote-studio",
-  "version": "0.3.18",
+  "version": "0.3.19",
   "private": true,
   "type": "module",
   "scripts": {
@@ -24,6 +24,8 @@
     "vite-plugin-singlefile-offline": "^0.1.0"
   },
   "dependencies": {
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
     "firebase": "^13.3.0",
     "hcg-sortable": "^1.0.0",
     "pdf-lib": "^1.17.1",

@@ -31,3 +31,4 @@ dev-dist
 firebase-debug.log
 *.cache
 
+/src-tauri/icons

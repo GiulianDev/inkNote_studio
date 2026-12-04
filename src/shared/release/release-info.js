@@ -3,7 +3,7 @@
 
 export const RELEASE_INFO = Object.freeze({
   "version": "0.3.19",
-  "builtAt": "2026-12-04T21:15:42.656Z",
+  "builtAt": "2026-12-04T21:41:14.021Z",
   "date": "2026-12-04",
   "currentNotes": [
     "**Predisposizione Auth Google ed Export nativo per app desktop Tauri v2 (`desktop-bridge.js`, `desktop-bridge.test.js`, `desktop-auth-bridge.js`, `desktop-auth-bridge.test.js`, `firebase.js`, `firebase-config-helpers.js`, `export-pdf.js`, `fileManager.js`, `pwa.js`, `sharing-notifications.js`, `sharing-ui.js`, `vite.config.js`, `package.json`)**:",
