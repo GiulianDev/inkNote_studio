@@ -20,7 +20,7 @@ struct OAuthSlot {
     cancelled: bool,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 struct DesktopOAuthPayload {
     #[serde(default)]
@@ -152,7 +152,13 @@ fn handle_oauth_connection(
     }
 
     let Some(h_end) = header_end else {
-        write_http_response(&mut stream, "400 Bad Request", "text/plain", None, b"Bad Request");
+        write_http_response(
+            &mut stream,
+            "400 Bad Request",
+            "text/plain",
+            None,
+            b"Bad Request",
+        );
         return false;
     };
 
@@ -192,12 +198,24 @@ fn handle_oauth_connection(
     }
 
     if method != "POST" || !path.starts_with("/callback") {
-        write_http_response(&mut stream, "404 Not Found", "text/plain", cors_origin, b"Not Found");
+        write_http_response(
+            &mut stream,
+            "404 Not Found",
+            "text/plain",
+            cors_origin,
+            b"Not Found",
+        );
         return false;
     }
 
     if content_length > 65536 {
-        write_http_response(&mut stream, "413 Payload Too Large", "text/plain", cors_origin, b"Too Large");
+        write_http_response(
+            &mut stream,
+            "413 Payload Too Large",
+            "text/plain",
+            cors_origin,
+            b"Too Large",
+        );
         return false;
     }
 
@@ -219,12 +237,24 @@ fn handle_oauth_connection(
     };
 
     let Ok(payload) = payload_res else {
-        write_http_response(&mut stream, "400 Bad Request", "text/plain", cors_origin, b"Invalid payload");
+        write_http_response(
+            &mut stream,
+            "400 Bad Request",
+            "text/plain",
+            cors_origin,
+            b"Invalid payload",
+        );
         return false;
     };
 
     if payload.state != expected_state {
-        write_http_response(&mut stream, "403 Forbidden", "text/plain", cors_origin, b"Invalid state");
+        write_http_response(
+            &mut stream,
+            "403 Forbidden",
+            "text/plain",
+            cors_origin,
+            b"Invalid state",
+        );
         return false;
     }
 
@@ -237,10 +267,22 @@ fn handle_oauth_connection(
     }
 
     if is_json {
-        write_http_response(&mut stream, "200 OK", "application/json", cors_origin, br#"{"ok":true}"#);
+        write_http_response(
+            &mut stream,
+            "200 OK",
+            "application/json",
+            cors_origin,
+            br#"{"ok":true}"#,
+        );
     } else {
         let html = br#"<!doctype html><html lang="it"><head><meta charset="utf-8"><title>InkNote Studio</title></head><body style="font-family:system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;background:#f8fafc;color:#0f172a"><div style="background:#fff;padding:24px 28px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.08);text-align:center"><h2 style="margin:0 0 8px">Accesso completato!</h2><p style="margin:0;color:#475569">Puoi chiudere questa scheda e tornare a InkNote Studio.</p></div><script>setTimeout(function(){try{window.close()}catch(e){}},400);</script></body></html>"#;
-        write_http_response(&mut stream, "200 OK", "text/html; charset=utf-8", cors_origin, html);
+        write_http_response(
+            &mut stream,
+            "200 OK",
+            "text/html; charset=utf-8",
+            cors_origin,
+            html,
+        );
     }
 
     true
@@ -330,7 +372,9 @@ fn desktop_oauth_start(bridge: State<'_, DesktopBridgeState>, state: String) -> 
 
     {
         let (lock, _) = &*bridge.oauth_slots;
-        lock.lock().unwrap().insert(state.clone(), OAuthSlot::default());
+        lock.lock()
+            .unwrap()
+            .insert(state.clone(), OAuthSlot::default());
     }
 
     let slots = Arc::clone(&bridge.oauth_slots);
@@ -370,7 +414,8 @@ async fn desktop_oauth_wait(
     timeout_ms: Option<u64>,
 ) -> Result<DesktopOAuthPayload, String> {
     let slots = Arc::clone(&bridge.oauth_slots);
-    let wait_duration = Duration::from_millis(timeout_ms.unwrap_or(180_000).clamp(15_000, 300_000));
+    let wait_duration =
+        Duration::from_millis(timeout_ms.unwrap_or(180_000).clamp(15_000, 300_000));
 
     tauri::async_runtime::spawn_blocking(move || {
         let (lock, cvar) = &*slots;
@@ -445,4 +490,42 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_oauth_state_strictly() {
+        assert!(is_valid_oauth_state("abcDEF123456_789-0"));
+        assert!(!is_valid_oauth_state("short"));
+        assert!(!is_valid_oauth_state("invalid space 1234567890"));
+    }
+
+    #[test]
+    fn decodes_percent_and_form_payloads() {
+        assert_eq!(
+            percent_decode("%2FUsers%2Ftest%2FAppunti%201.pdf", false).unwrap(),
+            "/Users/test/Appunti 1.pdf"
+        );
+        let parsed = parse_form_payload(
+            "state=abc_12345678901234&mode=contacts&idToken=id-1&accessToken=acc%2B2&email=u%40example.com&cancelled=false",
+        );
+        assert_eq!(parsed.state, "abc_12345678901234");
+        assert_eq!(parsed.mode, "contacts");
+        assert_eq!(parsed.id_token, "id-1");
+        assert_eq!(parsed.access_token, "acc+2");
+        assert_eq!(parsed.email, "u@example.com");
+        assert!(!parsed.cancelled);
+    }
+
+    #[test]
+    fn enforces_safe_cors_origins() {
+        assert!(is_allowed_cors_origin("https://inknote-studio.web.app"));
+        assert!(is_allowed_cors_origin("http://localhost:3000"));
+        assert!(is_allowed_cors_origin("http://127.0.0.1:5173"));
+        assert!(!is_allowed_cors_origin("http://evil.example.com"));
+        assert!(!is_allowed_cors_origin("file://"));
+    }
 }
