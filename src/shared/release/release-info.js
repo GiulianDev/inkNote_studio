@@ -2,16 +2,30 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.3.13",
-  "builtAt": "2026-12-04T14:11:53.073Z",
-  "date": "2026-12-03",
+  "version": "0.3.15",
+  "builtAt": "2026-12-04T18:32:24.383Z",
+  "date": "2026-12-04",
   "currentNotes": [
-    "**Evidenziazione stato attivo su «Tutti locali» / «Tutti cloud» nella modale conflitti sync (`sync-ui.js`, `sync-helpers.js`, `sync-helpers.test.js`)**:",
-    "Aggiunto l'helper puro `resolveConflictBulkChoice` e l'evidenziazione visiva con colore attivo (`bg-indigo-600 text-white`, `aria-pressed=\"true\"`) sui pulsanti **Tutti locali** e **Tutti cloud** quando tutte le voci in conflitto risultano selezionate su quella scelta (mantenendo invariata la preselezione automatica basata sull'ultima versione modificata e lasciando neutri entrambi i pulsanti in caso di selezioni miste)."
+    "**Opzione miniatura reale della Pagina 1 sulle copertine (`app-settings.js`, `settings-modal.html`, `settings-modal.js`, `db.js`, `library-helpers.js`, `library-thumbnail.js`, `library-cards.js`, `library.js`, `library.css`)**:",
+    "Aggiunta la preferenza globale **Mostra miniatura della pagina 1 sulle copertine** in *Impostazioni → Aspetto* (disattivata di default) con anteprima live e persistenza immediata.",
+    "Introdotto `loadNotebookFirstPagesFromDB()` e il renderer canvas offscreen con cache LRU in `library-thumbnail.js` per disegnare carta, pattern, margini, tratti e caselle di testo della Pagina 1 dentro copertina con dorso colorato e bordo carta in griglia e vista lista, con aggiornamento automatico su salvataggi, tema chiaro/scuro e import backup.",
+    "**Compattazione barra controlli libreria su mobile (`390px`) (`library-page.html`, `library.js`, `library-helpers.js`, `library.css`, `library-helpers.test.js`)**:",
+    "Ridotto l'ingombro verticale fisso su schermi stretti (`<640px`) comprimendo breadcrumb su singola riga scorrevole e pulsanti icona compatti per **Cerca**, **Preferiti** e **Ordina e vista**, con pannello apribile su richiesta così la prima riga di quaderni è subito visibile senza occupare spazio inutile."
   ],
-  "notesSourceVersion": "0.3.13",
+  "notesSourceVersion": "0.3.15",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.3.15",
+      "date": "2026-12-04",
+      "items": [
+        "**Opzione miniatura reale della Pagina 1 sulle copertine (`app-settings.js`, `settings-modal.html`, `settings-modal.js`, `db.js`, `library-helpers.js`, `library-thumbnail.js`, `library-cards.js`, `library.js`, `library.css`)**:",
+        "Aggiunta la preferenza globale **Mostra miniatura della pagina 1 sulle copertine** in *Impostazioni → Aspetto* (disattivata di default) con anteprima live e persistenza immediata.",
+        "Introdotto `loadNotebookFirstPagesFromDB()` e il renderer canvas offscreen con cache LRU in `library-thumbnail.js` per disegnare carta, pattern, margini, tratti e caselle di testo della Pagina 1 dentro copertina con dorso colorato e bordo carta in griglia e vista lista, con aggiornamento automatico su salvataggi, tema chiaro/scuro e import backup.",
+        "**Compattazione barra controlli libreria su mobile (`390px`) (`library-page.html`, `library.js`, `library-helpers.js`, `library.css`, `library-helpers.test.js`)**:",
+        "Ridotto l'ingombro verticale fisso su schermi stretti (`<640px`) comprimendo breadcrumb su singola riga scorrevole e pulsanti icona compatti per **Cerca**, **Preferiti** e **Ordina e vista**, con pannello apribile su richiesta così la prima riga di quaderni è subito visibile senza occupare spazio inutile."
+      ]
+    },
     {
       "version": "0.3.14",
       "date": "2026-12-03",
