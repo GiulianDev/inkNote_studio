@@ -1,5 +1,9 @@
 # InkNote Studio — Changelog
 
+## v0.3.22 — 2026-12-04
+- **Forzatura `npm` su `tauri-action` in presenza di `bun.lock` (`.github/workflows/desktop-release.yml`, `tauri-ipc-contract.test.js`)**:
+  - Aggiunto `tauriScript: 'npm run tauri --'` in `tauri-apps/tauri-action@v0` per evitare il rilevamento automatico di `bun.lock` (che causava `'bun' is not recognized` su Windows e macOS) e garantire l'inoltro corretto di `--target universal-apple-darwin`.
+
 ## v0.3.21 — 2026-12-04
 - **Allineamento `package-lock.json` e Node 24 in CI (`package-lock.json`, `.github/workflows/desktop-release.yml`)**:
   - Rigenerato `package-lock.json` per includere le dipendenze Tauri e `vite-plugin-pwa` richieste da `npm ci` su GitHub Actions.

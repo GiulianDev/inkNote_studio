@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag release desktop (es. v0.3.21-desktop)'
+        description: 'Tag release desktop (es. v0.3.22-desktop)'
         required: true
-        default: 'v0.3.21-desktop'
+        default: 'v0.3.22-desktop'
 
 permissions:
   contents: write
@@ -88,4 +88,5 @@ jobs:
           releaseBody: 'Installer desktop per Windows e macOS (Universal).'
           releaseDraft: false
           prerelease: ${{ contains(steps.prep.outputs.tag, '-') }}
+          tauriScript: 'npm run tauri --'
           args: ${{ matrix.tauri_args }}

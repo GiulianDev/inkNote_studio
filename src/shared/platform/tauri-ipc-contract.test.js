@@ -89,6 +89,7 @@ describe('Tauri IPC contract between desktop-bridge.js and src-tauri/src/lib.rs'
     assert.match(wf, /id:\s*prep/);
     assert.match(wf, /tagName:\s*\$\{\{\s*steps\.prep\.outputs\.tag\s*\}\}/);
     assert.match(wf, /releaseName:\s*InkNote Studio \$\{\{\s*steps\.prep\.outputs\.tag\s*\}\}/);
+    assert.match(wf, /tauriScript:\s*'npm run tauri --'/);
     assert.doesNotMatch(wf, /releaseName:\s*'[^']*'\$\{\{|'\s*&&/);
   });
 });
