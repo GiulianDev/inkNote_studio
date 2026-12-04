@@ -37,10 +37,22 @@ import { layoutTextBox } from '../../render/text-box-render.js';
 import {
   redrawSelectionOverlay,
   hasLassoSelectionItems,
+  getSelectionBoundingBox,
   getVisualBoundingBox, getHandlePositions,
-  isPointInBBox, hitTestHandle, findClosestPointInSelection,
+  hitTestHandle,
+  isPointInActiveSelectionBody,
+  getActiveEditableShapeGeometry,
   drawLassoIncrementalOnOverlay
 } from './lasso-overlay.js';
+import {
+  getOppositeCornerHandle,
+  getBBoxCenter,
+  computePureRotationDeltaAngle,
+  computeRotatedSelectionItems,
+  computeUniformScaleFromCorner,
+  applyVertexEditToVertices,
+  rebuildShapeStrokePoints
+} from './selection-shape-edit.js';
 import { pushHistory, syncHistoryToPage } from '../../history/history.js';
 import { scheduleSave } from '../../../shared/persistence/autosave.js';
 import { markPageDirty } from '../../../shared/persistence/session.js';
@@ -322,15 +334,29 @@ export function selectStrokesInsideLasso(pageData) {
     state.selectedStrokes = [];
     state.selectedTextBoxes = [];
     state.isDraggingSelection = false;
-    state.isResizingSelection = false;
-    state.resizePivot = null; state.resizeAnchor = null;
-    state.resizeOffset = null;
-    state.initialStrokesSnapshot = null;
-    state.initialTextBoxesSnapshot = null;
+    _resetResizeStateFields();
     hideSelectionMenu();
     if (pageData.canvas) redrawSelectionOverlay(pageData);
     _notifySelectionChanged();
   }
+}
+
+function _resetResizeStateFields() {
+  state.isResizingSelection = false;
+  state.resizeHandle = null;
+  state.resizeMode = null;
+  state.resizePivot = null;
+  state.resizeAnchor = null;
+  state.resizeOffset = null;
+  state.resizeCurrentAngle = 0;
+  state.vertexEditKind = null;
+  state.vertexEditIndex = -1;
+  state.vertexEditBaseVertices = null;
+  state.vertexEditCurrentVertices = null;
+  state.vertexEditSnapAxis = null;
+  state.initialStrokesSnapshot = null;
+  state.initialTextBoxesSnapshot = null;
+  state.selectionMoved = false;
 }
 
 export function clearSelection({ dismissPinnedPaste = false } = {}) {
@@ -351,14 +377,7 @@ export function clearSelection({ dismissPinnedPaste = false } = {}) {
   state.selectedTextBoxes = [];
   state.lassoPath = [];
   state.isDraggingSelection = false;
-  state.isResizingSelection = false;
-  state.resizeHandle = null;
-  state.resizePivot = null; state.resizeAnchor = null;
-  state.resizeOffset = null;
-  state.initialStrokesSnapshot = null;
-  state.initialTextBoxesSnapshot = null;
-  state.resizeCurrentAngle = 0;
-  state.selectionMoved = false;
+  _resetResizeStateFields();
   resetSelectionDragState();
   if (!(_pinnedPasteMode && hasLassoClipboard())) {
     hideSelectionMenu();
@@ -419,163 +438,239 @@ function _cancelResizeFrame() {
   _resizePage = null;
 }
 
-export function startResizeSelection(handle, startPoint) {
-  const visualBBox = getVisualBoundingBox();
-  if (!visualBBox) return;
-  const handles = getHandlePositions(visualBBox);
-  const oppositeHandle = handle === 'nw' ? 'se' : 'nw';
-  const oppositeCorner = handles[oppositeHandle];
-  const draggedCorner = handles[handle];
-  const pivot = findClosestPointInSelection(oppositeCorner);
-  const anchor = findClosestPointInSelection(draggedCorner);
-  if (!pivot || !anchor) return;
-  const baseDist = Math.hypot(anchor.x - pivot.x, anchor.y - pivot.y);
-  if (baseDist < 1 / viewport.scale) {
-    showToast('Selezione troppo piccola per ridimensionare', '⚠️');
-    return;
+function _getSelectionCursorForHandle(handle, active = false) {
+  if (!handle) return 'crosshair';
+  if (handle === 'rotate' || handle.startsWith('vertex:')) {
+    return active ? 'grabbing' : 'grab';
   }
+  if (handle === 'ne' || handle === 'sw') return 'nesw-resize';
+  return 'nwse-resize';
+}
+
+export function startResizeSelection(handle, startPoint) {
+  if (!handle || !startPoint) return;
+  const shapeGeo = getActiveEditableShapeGeometry();
+  const realBBox = getSelectionBoundingBox(false);
+  const visualBBox = getVisualBoundingBox(realBBox, shapeGeo);
+  if (!realBBox && !shapeGeo) return;
+
   _cancelResizeFrame();
-  const offset = { x: startPoint.x - anchor.x, y: startPoint.y - anchor.y };
-  state.isResizingSelection = true;
-  state.isDrawing = true;
-  state.resizeHandle = handle;
-  state.resizePivot = { x: pivot.x, y: pivot.y };
-  state.resizeAnchor = { x: anchor.x, y: anchor.y };
-  state.resizeOffset = offset;
-  state.resizeBaseDist = baseDist;
-  state.resizeBaseAngle = Math.atan2(anchor.y - pivot.y, anchor.x - pivot.x);
-  state.resizeCurrentAngle = 0;
-  state.initialStrokesSnapshot = snapshotSelectedStrokes();
-  state.initialTextBoxesSnapshot = snapshotSelectedTextBoxes();
-  state.selectionMoved = false;
+  state.vertexEditKind = null;
+  state.vertexEditIndex = -1;
+  state.vertexEditBaseVertices = null;
+  state.vertexEditCurrentVertices = null;
+  state.vertexEditSnapAxis = null;
+
+  if (handle.startsWith('vertex:')) {
+    const vIdx = Number(handle.slice(7));
+    if (!shapeGeo || !Array.isArray(shapeGeo.vertices) || !Number.isInteger(vIdx) ||
+        vIdx < 0 || vIdx >= shapeGeo.vertices.length) {
+      return;
+    }
+    const anchor = shapeGeo.vertices[vIdx];
+    state.isResizingSelection = true;
+    state.isDrawing = true;
+    state.resizeHandle = handle;
+    state.resizeMode = 'vertex';
+    state.resizePivot = { x: anchor.x, y: anchor.y };
+    state.resizeAnchor = { x: anchor.x, y: anchor.y };
+    state.resizeOffset = { x: startPoint.x - anchor.x, y: startPoint.y - anchor.y };
+    state.resizeBaseDist = 1;
+    state.resizeBaseAngle = 0;
+    state.resizeCurrentAngle = 0;
+    state.vertexEditKind = shapeGeo.kind;
+    state.vertexEditIndex = vIdx;
+    state.vertexEditBaseVertices = shapeGeo.vertices.map(v => ({ x: v.x, y: v.y }));
+    state.vertexEditCurrentVertices = shapeGeo.vertices.map(v => ({ x: v.x, y: v.y }));
+    state.initialStrokesSnapshot = snapshotSelectedStrokes();
+    state.initialTextBoxesSnapshot = null;
+    state.selectionMoved = false;
+  } else if (handle === 'rotate') {
+    const center = (shapeGeo && shapeGeo.kind === 'line' && shapeGeo.vertices.length === 2)
+      ? {
+          x: (shapeGeo.vertices[0].x + shapeGeo.vertices[1].x) * 0.5,
+          y: (shapeGeo.vertices[0].y + shapeGeo.vertices[1].y) * 0.5
+        }
+      : getBBoxCenter(realBBox || visualBBox);
+    if (!center) return;
+    state.isResizingSelection = true;
+    state.isDrawing = true;
+    state.resizeHandle = 'rotate';
+    state.resizeMode = 'rotate';
+    state.resizePivot = center;
+    state.resizeAnchor = { x: startPoint.x, y: startPoint.y };
+    state.resizeOffset = { x: 0, y: 0 };
+    state.resizeBaseDist = Math.max(1, Math.hypot(startPoint.x - center.x, startPoint.y - center.y));
+    state.resizeBaseAngle = Math.atan2(startPoint.y - center.y, startPoint.x - center.x);
+    state.resizeCurrentAngle = 0;
+    state.initialStrokesSnapshot = snapshotSelectedStrokes();
+    state.initialTextBoxesSnapshot = snapshotSelectedTextBoxes();
+    state.selectionMoved = false;
+  } else {
+    const opposite = getOppositeCornerHandle(handle);
+    if (!opposite) return;
+    const refBox = (realBBox && realBBox.width >= 12 && realBBox.height >= 12) ? realBBox : visualBBox;
+    if (!refBox) return;
+    const handles = getHandlePositions(refBox);
+    const pivot = handles[opposite];
+    const anchor = handles[handle];
+    if (!pivot || !anchor) return;
+    const baseDist = Math.hypot(anchor.x - pivot.x, anchor.y - pivot.y);
+    if (baseDist < 1 / viewport.scale) {
+      showToast('Selezione troppo piccola per ridimensionare', '⚠️');
+      return;
+    }
+    const offset = {
+      x: startPoint.x - anchor.x,
+      y: startPoint.y - anchor.y
+    };
+    state.isResizingSelection = true;
+    state.isDrawing = true;
+    state.resizeHandle = handle;
+    state.resizeMode = 'corner';
+    state.resizePivot = { x: pivot.x, y: pivot.y };
+    state.resizeAnchor = { x: anchor.x, y: anchor.y };
+    state.resizeOffset = offset;
+    state.resizeBaseDist = baseDist;
+    state.resizeBaseAngle = Math.atan2(anchor.y - pivot.y, anchor.x - pivot.x);
+    state.resizeCurrentAngle = 0;
+    state.initialStrokesSnapshot = snapshotSelectedStrokes();
+    state.initialTextBoxesSnapshot = snapshotSelectedTextBoxes();
+    state.selectionMoved = false;
+  }
+
   _setSelectionMenuInteracting(true);
   const current = _resolveSelectionPage();
   if (current && current.canvas) {
-    _setCanvasCursor(current, 'nwse-resize');
+    _setCanvasCursor(current, _getSelectionCursorForHandle(handle, true));
     redrawSelectionOverlay(current);
   }
 }
 
-function _applyResizeNow(point, targetPage = null) {
-  if (!state.isResizingSelection || !state.resizePivot) return;
-  const pivot = state.resizePivot;
-  const offset = state.resizeOffset || { x: 0, y: 0 };
-  const target = { x: point.x - offset.x, y: point.y - offset.y };
-  const dx = target.x - pivot.x, dy = target.y - pivot.y;
-  const dist = Math.hypot(dx, dy);
-  if (dist < 2 / viewport.scale) return;
-  const angle = Math.atan2(dy, dx);
-  const scale = dist / state.resizeBaseDist;
-  const deltaAngle = angle - state.resizeBaseAngle;
-  const snapThreshold = Math.PI / 90;
-  const quarterTurn = Math.PI / 2;
-  const nearest = Math.round(deltaAngle / quarterTurn) * quarterTurn;
-  let effectiveAngle = deltaAngle;
-  if (Math.abs(deltaAngle - nearest) < snapThreshold) effectiveAngle = nearest;
-  state.resizeCurrentAngle = effectiveAngle;
-  const cos = Math.cos(effectiveAngle), sin = Math.sin(effectiveAngle);
-
-  let minRx = Infinity, maxRx = -Infinity;
-  let minRy = Infinity, maxRy = -Infinity;
-  const strokeSnap = state.initialStrokesSnapshot || [];
-  const textSnap = state.initialTextBoxesSnapshot || [];
-
-  for (let i = 0; i < state.selectedStrokes.length; i++) {
-    const snapPts = strokeSnap[i]?.points || [];
-    for (let j = 0; j < snapPts.length; j++) {
-      const sp = snapPts[j];
-      const px = sp.x - pivot.x, py = sp.y - pivot.y;
-      const rx = px * cos - py * sin;
-      const ry = px * sin + py * cos;
-      if (rx < minRx) minRx = rx; if (rx > maxRx) maxRx = rx;
-      if (ry < minRy) minRy = ry; if (ry > maxRy) maxRy = ry;
-    }
-  }
-  for (let i = 0; i < state.selectedTextBoxes.length; i++) {
-    const stb = textSnap[i];
-    if (!stb) continue;
-    const corners = getTextBoxCorners(stb);
-    for (let c = 0; c < corners.length; c++) {
-      const px = corners[c].x - pivot.x, py = corners[c].y - pivot.y;
-      const rx = px * cos - py * sin;
-      const ry = px * sin + py * cos;
-      if (rx < minRx) minRx = rx; if (rx > maxRx) maxRx = rx;
-      if (ry < minRy) minRy = ry; if (ry > maxRy) maxRy = ry;
-    }
-  }
-  if (minRx === Infinity) return;
-
-  let effectiveScale = scale;
-  const spanRx = maxRx - minRx;
-  const spanRy = maxRy - minRy;
-  if (spanRx > 0 && spanRx * effectiveScale > PAGE_WIDTH) {
-    effectiveScale = Math.min(effectiveScale, PAGE_WIDTH / spanRx);
-  }
-  if (spanRy > 0 && spanRy * effectiveScale > PAGE_HEIGHT) {
-    effectiveScale = Math.min(effectiveScale, PAGE_HEIGHT / spanRy);
-  }
-
-  const minX = pivot.x + minRx * effectiveScale;
-  const maxX = pivot.x + maxRx * effectiveScale;
-  const minY = pivot.y + minRy * effectiveScale;
-  const maxY = pivot.y + maxRy * effectiveScale;
-
-  let shiftX = 0;
-  if (minX < 0) shiftX = -minX;
-  else if (maxX > PAGE_WIDTH) shiftX = PAGE_WIDTH - maxX;
-
-  let shiftY = 0;
-  if (minY < 0) shiftY = -minY;
-  else if (maxY > PAGE_HEIGHT) shiftY = PAGE_HEIGHT - maxY;
-
+function _applyTransformedStrokesInPlace(transformedStrokes) {
   for (let i = 0; i < state.selectedStrokes.length; i++) {
     const stroke = state.selectedStrokes[i];
-    const snapPts = strokeSnap[i]?.points || [];
+    const nextPts = transformedStrokes[i] || [];
     const pts = stroke.points;
-    for (let j = 0; j < snapPts.length; j++) {
-      const sp = snapPts[j];
-      const px = sp.x - pivot.x, py = sp.y - pivot.y;
-      const nx = Math.max(0, Math.min(PAGE_WIDTH, pivot.x + (px * cos - py * sin) * effectiveScale + shiftX));
-      const ny = Math.max(0, Math.min(PAGE_HEIGHT, pivot.y + (px * sin + py * cos) * effectiveScale + shiftY));
+    for (let j = 0; j < nextPts.length; j++) {
+      const np = nextPts[j];
       if (pts[j]) {
-        pts[j].x = nx;
-        pts[j].y = ny;
+        pts[j].x = np.x;
+        pts[j].y = np.y;
       } else {
         pts[j] = {
-          x: nx, y: ny, pressure: sp.pressure,
-          tiltX: sp.tiltX, tiltY: sp.tiltY,
-          speed: sp.speed, pointerType: sp.pointerType
+          x: np.x,
+          y: np.y,
+          pressure: np.pressure,
+          tiltX: np.tiltX,
+          tiltY: np.tiltY,
+          speed: np.speed,
+          pointerType: np.pointerType
         };
       }
     }
     invalidateStrokeBBox(stroke);
     if (stroke._cacheCanvas) invalidateStrokeBitmap(stroke);
   }
+}
 
+function _applyResizeNow(point, targetPage = null) {
+  if (!state.isResizingSelection || !state.resizePivot) return;
   const current = targetPage || _resolveSelectionPage();
+
+  if (state.resizeMode === 'vertex') {
+    const stroke = state.selectedStrokes[0];
+    if (!stroke || !Array.isArray(state.vertexEditBaseVertices)) return;
+    const offset = state.resizeOffset || { x: 0, y: 0 };
+    const target = { x: point.x - offset.x, y: point.y - offset.y };
+    const edited = applyVertexEditToVertices(
+      state.vertexEditBaseVertices,
+      state.vertexEditIndex,
+      target,
+      {
+        kind: state.vertexEditKind || 'polygon',
+        snapLineAxis: state.snapLines !== false,
+        pageWidth: PAGE_WIDTH,
+        pageHeight: PAGE_HEIGHT
+      }
+    );
+    state.vertexEditCurrentVertices = edited.vertices;
+    state.vertexEditSnapAxis = edited.snappedAxis;
+    stroke.points = rebuildShapeStrokePoints(state.vertexEditKind, edited.vertices);
+    invalidateStrokeBBox(stroke);
+    if (stroke._cacheCanvas) invalidateStrokeBitmap(stroke);
+    state.selectionMoved = true;
+    if (current && current.canvas) redrawSelectionOverlay(current);
+    return;
+  }
+
+  if (state.resizeMode === 'rotate') {
+    const center = state.resizePivot;
+    const deltaAngle = computePureRotationDeltaAngle(center, state.resizeBaseAngle, point);
+    state.resizeCurrentAngle = deltaAngle;
+    const mCtx = _measureCtx(current);
+    const transformed = computeRotatedSelectionItems({
+      strokeSnapshots: state.initialStrokesSnapshot || [],
+      textBoxSnapshots: state.initialTextBoxesSnapshot || [],
+      center,
+      deltaAngle,
+      measureTextBoxHeight: (stb) => {
+        const layout = layoutTextBox(mCtx, stb);
+        return Math.max(24, stb.height || layout.height || 32);
+      },
+      pageWidth: PAGE_WIDTH,
+      pageHeight: PAGE_HEIGHT
+    });
+    _applyTransformedStrokesInPlace(transformed.strokes);
+    for (let i = 0; i < state.selectedTextBoxes.length; i++) {
+      const tb = state.selectedTextBoxes[i];
+      const nextTb = transformed.textBoxes[i];
+      if (!tb || !nextTb) continue;
+      tb.x = nextTb.x;
+      tb.y = nextTb.y;
+      tb.angle = nextTb.angle;
+      tb._layoutCache = null;
+    }
+    state.selectionMoved = true;
+    if (current && current.canvas) redrawSelectionOverlay(current);
+    return;
+  }
+
+  // Modalità 'corner': ridimensionamento proporzionale dall'angolo opposto senza rotazione
+  const offset = state.resizeOffset || { x: 0, y: 0 };
+  const targetPoint = { x: point.x - offset.x, y: point.y - offset.y };
+  const textSnap = state.initialTextBoxesSnapshot || [];
+  const scaled = computeUniformScaleFromCorner({
+    pivot: state.resizePivot,
+    anchor: state.resizeAnchor,
+    targetPoint,
+    strokeSnapshots: state.initialStrokesSnapshot || [],
+    textBoxSnapshots: textSnap,
+    pageWidth: PAGE_WIDTH,
+    pageHeight: PAGE_HEIGHT
+  });
+  if (!scaled) return;
+
+  state.resizeCurrentAngle = 0;
+  _applyTransformedStrokesInPlace(scaled.strokes);
+
   const mCtx = _measureCtx(current);
   for (let i = 0; i < state.selectedTextBoxes.length; i++) {
     const tb = state.selectedTextBoxes[i];
-    const stb = textSnap[i];
-    if (!tb || !stb) continue;
-    const nextAngle = normalizeTextBoxAngle((stb.angle || 0) + effectiveAngle);
-    const origCx = stb.x + stb.width * 0.5;
-    const origCy = stb.y + stb.height * 0.5;
-    const px = origCx - pivot.x, py = origCy - pivot.y;
-    const newCx = pivot.x + (px * cos - py * sin) * effectiveScale + shiftX;
-    const newCy = pivot.y + (px * sin + py * cos) * effectiveScale + shiftY;
-    tb.angle = nextAngle;
-    tb.width = Math.max(80, Math.min(PAGE_WIDTH - 16, Math.round(stb.width * effectiveScale)));
-    tb.fontSize = Math.max(10, Math.min(72, Math.round(stb.fontSize * effectiveScale)));
+    const nextTb = scaled.textBoxes[i];
+    if (!tb || !nextTb) continue;
+    tb.angle = nextTb.angle;
+    tb.width = nextTb.width;
+    tb.fontSize = nextTb.fontSize;
     tb._layoutCache = null;
     const layout = layoutTextBox(mCtx, tb);
     const h = Math.max(24, tb.height || layout.height || 32);
-    const absCos = Math.abs(Math.cos(nextAngle));
-    const absSin = Math.abs(Math.sin(nextAngle));
+    const absCos = Math.abs(Math.cos(nextTb.angle));
+    const absSin = Math.abs(Math.sin(nextTb.angle));
     const halfSpanX = Math.min(PAGE_WIDTH * 0.5, (absCos * tb.width + absSin * h) * 0.5);
     const halfSpanY = Math.min(PAGE_HEIGHT * 0.5, (absSin * tb.width + absCos * h) * 0.5);
-    const clampedCx = Math.max(halfSpanX, Math.min(PAGE_WIDTH - halfSpanX, newCx));
-    const clampedCy = Math.max(halfSpanY, Math.min(PAGE_HEIGHT - halfSpanY, newCy));
+    const clampedCx = Math.max(halfSpanX, Math.min(PAGE_WIDTH - halfSpanX, nextTb.cx));
+    const clampedCy = Math.max(halfSpanY, Math.min(PAGE_HEIGHT - halfSpanY, nextTb.cy));
     tb.x = Math.round(clampedCx - tb.width * 0.5);
     tb.y = Math.round(clampedCy - h * 0.5);
   }
@@ -617,20 +712,12 @@ export function endResizeSelection(pageData, wasMoved = false, { skipMenuReveal 
   }
   const finalMoved = !!(wasMoved || state.selectionMoved);
 
-  state.isResizingSelection = false;
+  _resetResizeStateFields();
   state.isDrawing = false;
-  state.resizeHandle = null;
-  state.resizePivot = null;
-  state.resizeAnchor = null;
-  state.resizeOffset = null;
-  state.resizeCurrentAngle = 0;
-  state.initialStrokesSnapshot = null;
-  state.initialTextBoxesSnapshot = null;
-  state.selectionMoved = false;
 
   if (targetPage && targetPage.canvas) {
     _setCanvasCursor(targetPage, 'crosshair');
-    // Ridisegna overlay per rimuovere il badge dimensionale di resize attivo
+    // Ridisegna overlay per rimuovere il badge attivo e aggiornare eventuali maniglie forma
     redrawSelectionOverlay(targetPage);
   }
   _setSelectionMenuInteracting(false, { skipMenuReveal });
@@ -1333,7 +1420,9 @@ export function updateSelectionMenuPosition() {
     menuWidth: menu.offsetWidth || 360,
     menuHeight: menu.offsetHeight || 46,
     viewportRect,
-    minTop
+    minTop,
+    gap: 18,
+    bottomGap: 48
   });
   menu.dataset.placement = pos.placement;
   menu.style.transform = `translate3d(${pos.left}px, ${pos.top}px, 0)`;
@@ -1428,14 +1517,16 @@ export function canStartLassoDragOnTouch(e) {
   if (state.activeTool !== 'lasso' || !hasLassoSelection()) return false;
   const current = _resolveSelectionPage();
   if (!current || !current.canvas) return false;
-  const visualBBox = getVisualBoundingBox();
-  if (!visualBBox) return false;
+  const shapeGeo = getActiveEditableShapeGeometry();
+  const visualBBox = getVisualBoundingBox(null, shapeGeo);
+  if (!visualBBox && !shapeGeo) return false;
   const rect = getCanvasRect(current.canvas);
   if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
     return false;
   }
   const pt = getCanvasCoords(e, current.canvas);
-  return !!hitTestHandle(pt, visualBBox) || isPointInBBox(pt, visualBBox);
+  return !!hitTestHandle(pt, visualBBox, shapeGeo) ||
+    isPointInActiveSelectionBody(pt, visualBBox, shapeGeo);
 }
 
 export function updateCursorForSelection(e, pageData) {
@@ -1449,10 +1540,11 @@ export function updateCursorForSelection(e, pageData) {
     x: (e.clientX - rect.left) * (PAGE_WIDTH / rect.width),
     y: (e.clientY - rect.top) * (PAGE_HEIGHT / rect.height)
   };
-  const visualBBox = getVisualBoundingBox();
-  const handle = hitTestHandle(point, visualBBox);
-  if (handle) _setCanvasCursor(pageData, 'nwse-resize');
-  else if (isPointInBBox(point, visualBBox)) _setCanvasCursor(pageData, 'move');
+  const shapeGeo = getActiveEditableShapeGeometry();
+  const visualBBox = getVisualBoundingBox(null, shapeGeo);
+  const handle = hitTestHandle(point, visualBBox, shapeGeo);
+  if (handle) _setCanvasCursor(pageData, _getSelectionCursorForHandle(handle, false));
+  else if (isPointInActiveSelectionBody(point, visualBBox, shapeGeo)) _setCanvasCursor(pageData, 'move');
   else _setCanvasCursor(pageData, 'crosshair');
 }
 
@@ -1480,14 +1572,15 @@ export function flushLassoFrame(pageData = null) {
 }
 
 export function beginLasso(pageData, point) {
-  const visualBBox = getVisualBoundingBox();
-  if (visualBBox) {
-    const handle = hitTestHandle(point, visualBBox);
+  const shapeGeo = getActiveEditableShapeGeometry();
+  const visualBBox = getVisualBoundingBox(null, shapeGeo);
+  if (visualBBox || shapeGeo) {
+    const handle = hitTestHandle(point, visualBBox, shapeGeo);
     if (handle) {
       startResizeSelection(handle, point);
       return 'resize';
     }
-    if (isPointInBBox(point, visualBBox)) {
+    if (isPointInActiveSelectionBody(point, visualBBox, shapeGeo)) {
       beginSelectionDrag(point, pageData);
       return 'drag';
     }

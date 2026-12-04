@@ -146,7 +146,7 @@ export function createLassoDragController({
         maxY: v.maxY + dy,
         width: v.width,
         height: v.height
-      });
+      }, { dx, dy });
     } else {
       redrawSelectionOverlay(pageData);
     }

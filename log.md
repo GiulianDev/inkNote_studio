@@ -1,5 +1,11 @@
 # InkNote Studio — Changelog
 
+## v0.3.14 — 2026-12-03
+- **Modifica vertici forme geometriche, rotazione pura e scala ai 4 angoli nel Lazo (`selection-shape-edit.js`, `selection-shape-edit.test.js`, `lasso-overlay.js`, `lasso-overlay.test.js`, `lasso-drag.js`, `lazo.js`, `state.js`)**:
+  - Introdotto il rilevamento geometrico su forme singole selezionate (`line` con 2 estremi, `triangle` con 3 vertici, `rectangle` / `quad` con 4 vertici) con maniglie circolari interattive sui singoli vertici per modificare direttamente la forma mantenendo lati dritti, snap dolce H/V per le linee e aggiornamento live di lunghezza/angolo.
+  - Separata la **rotazione pura** dal ridimensionamento tramite maniglia dedicata a stelo con icona freccia curva (`rotate`), rotazione rigida attorno al centro senza distorsione di proporzioni/dimensioni, snap magnetico morbido ai multipli di `45°` e badge angolare live.
+  - Aggiornata la cornice esterna di selezione a **4 maniglie d'angolo** (`nw`, `ne`, `sw`, `se`) con scala proporzionale dall'angolo opposto senza rotazione involontaria, distanziamento adattivo tra cornice e vertici interni, hit-testing lungo il segmento per le linee e margini dedicati sulla barra flottante `#selectionMenu` (`gap: 18`, `bottomGap: 48`) per non coprire angoli o maniglia di rotazione.
+
 ## v0.3.13 — 2026-12-03
 - **Evidenziazione stato attivo su «Tutti locali» / «Tutti cloud» nella modale conflitti sync (`sync-ui.js`, `sync-helpers.js`, `sync-helpers.test.js`)**:
   - Aggiunto l'helper puro `resolveConflictBulkChoice` e l'evidenziazione visiva con colore attivo (`bg-indigo-600 text-white`, `aria-pressed="true"`) sui pulsanti **Tutti locali** e **Tutti cloud** quando tutte le voci in conflitto risultano selezionate su quella scelta (mantenendo invariata la preselezione automatica basata sull'ultima versione modificata e lasciando neutri entrambi i pulsanti in caso di selezioni miste).

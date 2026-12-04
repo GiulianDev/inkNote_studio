@@ -211,11 +211,13 @@ export const state = {
   /** @type {boolean} */
   selectionMoved: false,
 
-  // --- Resize selezione ---
+  // --- Resize / rotazione / editing vertici selezione ---
   /** @type {boolean} */
   isResizingSelection: false,
-  /** @type {'nw'|'se'|null} */
+  /** @type {'nw'|'ne'|'sw'|'se'|'rotate'|string|null} */
   resizeHandle: null,
+  /** @type {'corner'|'rotate'|'vertex'|null} */
+  resizeMode: null,
   /** @type {Point|null} */
   resizePivot: null,
   /** @type {Point|null} */
@@ -228,6 +230,16 @@ export const state = {
   resizeBaseDist: 0,
   /** @type {number} */
   resizeCurrentAngle: 0,
+  /** @type {string|null} */
+  vertexEditKind: null,
+  /** @type {number} */
+  vertexEditIndex: -1,
+  /** @type {Point[]|null} */
+  vertexEditBaseVertices: null,
+  /** @type {Point[]|null} */
+  vertexEditCurrentVertices: null,
+  /** @type {'h'|'v'|null} */
+  vertexEditSnapAxis: null,
   /** @type {Array<{color:string, size:number, tool:string, points:Point[]}>|null} */
   initialStrokesSnapshot: null,
   /** @type {Array<{x:number, y:number, width:number, fontSize:number, height:number}>|null} */

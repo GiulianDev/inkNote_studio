@@ -2,15 +2,26 @@
  * @module features/tools/lasso-overlay
  *
  * Geometria bounding box / maniglie della selezione lazo e rendering
- * dell'overlay selezione (percorso lazo, cornici, maniglie, badge e preview).
+ * dell'overlay selezione (percorso lazo, cornici, 4 angoli di scala,
+ * maniglia di rotazione dedicata, vertici forme geometriche, badge e preview).
  */
 
 import { state, viewport } from '../../../shared/core/state.js';
-import { isPaperDark, roundRect } from '../../render/canvas-helpers.js';
+import { PAGE_WIDTH, PAGE_HEIGHT, isPaperDark, roundRect } from '../../render/canvas-helpers.js';
 import { getSelectionBBoxFromItems, getTextBoxCorners } from '../../render/stroke-geometry.js';
 import { clearOverlay } from '../../render/canvas-overlay.js';
 import { drawTextBoxOnCanvas } from '../../render/text-box-render.js';
 import { drawStrokeWithCache } from '../../render/render.js';
+import { computeLineAngleDegrees } from '../shapes/line-snap.js';
+import {
+  CORNER_HANDLES,
+  detectEditableShapeGeometry,
+  getShapeSelectionFrameBox,
+  getSelectionControlsLayout,
+  hitTestSelectionControlAtScale,
+  isPointInSelectionDragArea,
+  getBBoxCenter
+} from './selection-shape-edit.js';
 
 export function getSelectionBoundingBox(includePad = true) {
   const pad = includePad ? 12 / viewport.scale : 0;
@@ -20,6 +31,20 @@ export function getSelectionBoundingBox(includePad = true) {
 export function hasLassoSelectionItems() {
   return (state.selectedStrokes.length > 0) ||
     (Array.isArray(state.selectedTextBoxes) && state.selectedTextBoxes.length > 0);
+}
+
+export function getActiveEditableShapeGeometry() {
+  if (state.isResizingSelection &&
+      state.resizeMode === 'vertex' &&
+      state.vertexEditKind &&
+      Array.isArray(state.vertexEditCurrentVertices)) {
+    return {
+      kind: state.vertexEditKind,
+      closed: state.vertexEditKind !== 'line',
+      vertices: state.vertexEditCurrentVertices
+    };
+  }
+  return detectEditableShapeGeometry(state.selectedStrokes, state.selectedTextBoxes);
 }
 
 export function getVisualBoundingBoxFromReal(real, scale = 1) {
@@ -34,8 +59,13 @@ export function getVisualBoundingBoxFromReal(real, scale = 1) {
   return { minX, maxX, minY, maxY, width: maxX - minX, height: maxY - minY };
 }
 
-export function getVisualBoundingBox(realBBox = null) {
+export function getVisualBoundingBox(realBBox = null, shapeGeo = null) {
   const real = realBBox || getSelectionBoundingBox(false);
+  if (!real) return null;
+  const geo = shapeGeo !== undefined ? shapeGeo : getActiveEditableShapeGeometry();
+  if (geo && geo.closed) {
+    return getShapeSelectionFrameBox(real, viewport.scale, geo);
+  }
   return getVisualBoundingBoxFromReal(real, viewport.scale);
 }
 
@@ -45,25 +75,39 @@ export function isPointInBBox(pt, bbox) {
 }
 
 export function getHandlePositions(bbox) {
+  if (!bbox) return {};
   return {
     nw: { x: bbox.minX, y: bbox.minY },
+    ne: { x: bbox.maxX, y: bbox.minY },
+    sw: { x: bbox.minX, y: bbox.maxY },
     se: { x: bbox.maxX, y: bbox.maxY }
   };
 }
 
-export function hitTestHandleAtScale(point, visualBBox, scale = 1) {
-  if (!point || !visualBBox) return null;
-  const handles = getHandlePositions(visualBBox);
-  const hitRadius = 16 / Math.max(0.05, scale || 1);
-  for (const name of ['nw', 'se']) {
-    const h = handles[name];
-    if (Math.hypot(point.x - h.x, point.y - h.y) < hitRadius) return name;
-  }
-  return null;
+export function hitTestHandleAtScale(point, visualBBox, scale = 1, shapeGeo = null) {
+  if (!point || (!visualBBox && !shapeGeo)) return null;
+  const controls = getSelectionControlsLayout({
+    frameBox: visualBBox,
+    scale,
+    shapeGeo
+  });
+  return hitTestSelectionControlAtScale(point, controls, scale);
 }
 
-export function hitTestHandle(point, visualBBox) {
-  return hitTestHandleAtScale(point, visualBBox, viewport.scale);
+export function hitTestHandle(point, visualBBox, shapeGeo = undefined) {
+  const geo = shapeGeo !== undefined ? shapeGeo : getActiveEditableShapeGeometry();
+  return hitTestHandleAtScale(point, visualBBox, viewport.scale, geo);
+}
+
+export function isPointInActiveSelectionBody(point, visualBBox = null, shapeGeo = undefined) {
+  const geo = shapeGeo !== undefined ? shapeGeo : getActiveEditableShapeGeometry();
+  const frameBox = visualBBox || getVisualBoundingBox(null, geo);
+  return isPointInSelectionDragArea(point, {
+    frameBox,
+    visualBBox: frameBox,
+    shapeGeo: geo,
+    scale: viewport.scale
+  });
 }
 
 export function findClosestPointInItems(target, strokes = [], textBoxes = []) {
@@ -100,45 +144,166 @@ export function findClosestPointInSelection(target) {
   return findClosestPointInItems(target, state.selectedStrokes, state.selectedTextBoxes);
 }
 
-export function drawSelectionHandles(ctx, visualBBox) {
-  const scale = viewport.scale;
-  const handles = getHandlePositions(visualBBox);
-  const r = 4.5 / scale;
-  const accent = state.isDarkMode ? '#818cf8' : '#4f46e5';
+function _drawCornerGrip(ctx, p, scale, accent, isActive) {
+  const half = 4.2 / scale;
+  const r = 1.8 / scale;
   ctx.save();
-  ['nw', 'se'].forEach(name => {
-    const p = handles[name];
-    ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = isActive ? accent : '#ffffff';
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 1.6 / scale;
+  roundRect(ctx, p.x - half, p.y - half, half * 2, half * 2, r);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function _drawVertexGrip(ctx, p, scale, accent, isActive, isSnapped) {
+  const r = (isActive ? 6.2 : 5.4) / scale;
+  const fillCol = isSnapped ? '#10b981' : (isActive ? '#1d4ed8' : accent);
+  ctx.save();
+  ctx.fillStyle = fillCol;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2 / scale;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function _drawRotationGrip(ctx, anchor, pos, scale, accent, isActive) {
+  const r = 9.5 / scale;
+  ctx.save();
+  if (anchor && pos) {
     ctx.strokeStyle = accent;
-    ctx.lineWidth = 1.5 / scale;
+    ctx.lineWidth = 1.25 / scale;
+    ctx.setLineDash([3 / scale, 2.5 / scale]);
     ctx.beginPath();
-    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(anchor.x, anchor.y);
+    ctx.lineTo(pos.x, pos.y);
     ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  ctx.fillStyle = isActive ? accent : (state.isDarkMode ? '#1e293b' : '#ffffff');
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 1.6 / scale;
+  ctx.beginPath();
+  ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Curved arrow icon inside rotation knob
+  const iconR = 4.6 / scale;
+  const startA = -Math.PI * 0.72;
+  const endA = Math.PI * 0.55;
+  ctx.strokeStyle = isActive ? '#ffffff' : accent;
+  ctx.fillStyle = isActive ? '#ffffff' : accent;
+  ctx.lineWidth = 1.4 / scale;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(pos.x, pos.y, iconR, startA, endA);
+  ctx.stroke();
+
+  const ax = pos.x + Math.cos(endA) * iconR;
+  const ay = pos.y + Math.sin(endA) * iconR;
+  const tx = -Math.sin(endA);
+  const ty = Math.cos(endA);
+  const nx = Math.cos(endA);
+  const ny = Math.sin(endA);
+  const tipLen = 2.6 / scale;
+  ctx.beginPath();
+  ctx.moveTo(ax + tx * tipLen * 0.7, ay + ty * tipLen * 0.7);
+  ctx.lineTo(ax - tx * tipLen * 0.6 + nx * tipLen * 0.9, ay - ty * tipLen * 0.6 + ny * tipLen * 0.9);
+  ctx.lineTo(ax - tx * tipLen * 0.6 - nx * tipLen * 0.9, ay - ty * tipLen * 0.6 - ny * tipLen * 0.9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawSelectionHandles(ctx, visualBBox, shapeGeo = null) {
+  const scale = viewport.scale;
+  const accent = state.isDarkMode ? '#818cf8' : '#2563eb';
+  const controls = getSelectionControlsLayout({
+    frameBox: visualBBox,
+    scale,
+    shapeGeo
   });
+  if (!controls) return;
+
+  ctx.save();
+  for (const name of CORNER_HANDLES) {
+    const p = controls.corners[name];
+    if (!p) continue;
+    _drawCornerGrip(ctx, p, scale, accent, state.isResizingSelection && state.resizeHandle === name);
+  }
+
+  if (controls.rotate) {
+    const isRotating = state.isResizingSelection && state.resizeMode === 'rotate';
+    if (isRotating && state.resizePivot) {
+      const center = state.resizePivot;
+      ctx.save();
+      ctx.strokeStyle = state.isDarkMode ? 'rgba(129, 140, 248, 0.55)' : 'rgba(37, 99, 235, 0.45)';
+      ctx.lineWidth = 1.1 / scale;
+      ctx.setLineDash([3 / scale, 3 / scale]);
+      ctx.beginPath();
+      ctx.moveTo(center.x, center.y);
+      ctx.lineTo(controls.rotate.x, controls.rotate.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, 3.2 / scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    _drawRotationGrip(ctx, controls.rotateAnchor, controls.rotate, scale, accent, isRotating);
+  }
+
+  if (Array.isArray(controls.vertices) && controls.vertices.length > 0) {
+    for (let i = 0; i < controls.vertices.length; i++) {
+      const v = controls.vertices[i];
+      const isActive = state.isResizingSelection && state.resizeMode === 'vertex' && state.vertexEditIndex === i;
+      const isSnapped = isActive && shapeGeo?.kind === 'line' && state.vertexEditSnapAxis != null;
+      _drawVertexGrip(ctx, v, scale, accent, isActive, isSnapped);
+    }
+  }
+
   if (state.isResizingSelection) {
     const realBBox = getSelectionBoundingBox(false);
-    const deg = Math.round(state.resizeCurrentAngle * 180 / Math.PI);
-    const dimLabel = realBBox
-      ? `${Math.round(realBBox.width)} × ${Math.round(realBBox.height)} px` : '';
-    const label = deg !== 0 ? `${dimLabel}  ·  ${deg}°` : dimLabel;
-    drawSelectionBadge(ctx, visualBBox, label);
+    const badgeBox = visualBBox || realBBox;
+    if (state.resizeMode === 'rotate') {
+      const deg = Math.round(state.resizeCurrentAngle * 180 / Math.PI);
+      const formatted = deg > 0 ? `+${deg}°` : `${deg}°`;
+      if (badgeBox) drawSelectionBadge(ctx, badgeBox, formatted);
+    } else if (state.resizeMode === 'vertex' && shapeGeo?.kind === 'line' && shapeGeo.vertices.length === 2) {
+      const [a, b] = shapeGeo.vertices;
+      const len = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
+      const angleDeg = computeLineAngleDegrees(a, b, state.lineAngleOrigin);
+      const isSnapped = state.vertexEditSnapAxis != null;
+      const label = `${len}px · ${angleDeg}°`;
+      if (badgeBox) {
+        drawSelectionBadge(ctx, badgeBox, label, isSnapped ? 'rgba(16, 185, 129, 0.94)' : null);
+      }
+    } else if (realBBox && badgeBox) {
+      drawSelectionBadge(ctx, badgeBox, `${Math.round(realBBox.width)} × ${Math.round(realBBox.height)} px`);
+    }
   }
   ctx.restore();
 }
 
-export function drawSelectionBadge(ctx, bbox, label) {
-  if (!label) return;
+export function drawSelectionBadge(ctx, bbox, label, fillOverride = null) {
+  if (!label || !bbox) return;
   const scale = viewport.scale;
   const midX = bbox.minX + bbox.width / 2;
-  const by = bbox.minY - 32 / scale;
+  const by = Math.max(6 / scale, bbox.minY - 32 / scale);
   ctx.save();
   ctx.font = `600 ${12 / scale}px Inter, system-ui, sans-serif`;
   const textW = ctx.measureText(label).width;
   const padX = 8 / scale;
   const badgeW = textW + padX * 2;
   const badgeH = 22 / scale;
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+  ctx.fillStyle = fillOverride || 'rgba(15, 23, 42, 0.9)';
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
   ctx.lineWidth = 1 / scale;
   roundRect(ctx, midX - badgeW / 2, by, badgeW, badgeH, 8 / scale);
@@ -190,30 +355,68 @@ export function drawLassoIncrementalOnOverlay(pageData) {
   octx.restore();
 }
 
-export function drawSelectionBBoxOnOverlay(pageData, overrideVisualBBox = null) {
+function _shiftShapeGeo(shapeGeo, dx, dy) {
+  if (!shapeGeo || (!dx && !dy)) return shapeGeo;
+  return {
+    ...shapeGeo,
+    vertices: shapeGeo.vertices.map(v => ({ x: v.x + dx, y: v.y + dy }))
+  };
+}
+
+export function drawSelectionBBoxOnOverlay(pageData, overrideVisualBBox = null, dragOffset = null) {
   if (!pageData.overlayCtx) return;
+  let shapeGeo = getActiveEditableShapeGeometry();
+  if (dragOffset && shapeGeo) {
+    shapeGeo = _shiftShapeGeo(shapeGeo, dragOffset.dx || 0, dragOffset.dy || 0);
+  }
   let visualBBox = overrideVisualBBox;
   if (!visualBBox) {
     const hasStrokes = state.selectedStrokes.length > 0;
     const hasText = Array.isArray(state.selectedTextBoxes) && state.selectedTextBoxes.length > 0;
     if (!hasStrokes && !hasText) return;
-    visualBBox = getVisualBoundingBox();
+    visualBBox = getVisualBoundingBox(null, shapeGeo);
   }
-  if (!visualBBox) return;
+  if (!visualBBox && !shapeGeo) return;
   const octx = pageData.overlayCtx;
   const dpr = pageData.overlayDpr || pageData.dpr || 1;
   const scale = viewport.scale;
-  const strokeCol = state.isDarkMode ? 'rgba(129, 140, 248, 0.78)' : 'rgba(79, 70, 229, 0.65)';
-  const fillCol = state.isDarkMode ? 'rgba(129, 140, 248, 0.045)' : 'rgba(79, 70, 229, 0.03)';
+  const strokeCol = state.isDarkMode ? 'rgba(129, 140, 248, 0.78)' : 'rgba(37, 99, 235, 0.65)';
+  const fillCol = state.isDarkMode ? 'rgba(129, 140, 248, 0.045)' : 'rgba(37, 99, 235, 0.03)';
   octx.save();
   octx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  octx.fillStyle = fillCol;
-  octx.strokeStyle = strokeCol;
-  octx.lineWidth = 1 / scale;
-  roundRect(octx, visualBBox.minX, visualBBox.minY, visualBBox.width, visualBBox.height, 4 / scale);
-  octx.fill();
-  octx.stroke();
-  drawSelectionHandles(octx, visualBBox);
+
+  if (shapeGeo && shapeGeo.kind === 'line' && shapeGeo.vertices.length === 2) {
+    const [a, b] = shapeGeo.vertices;
+    octx.strokeStyle = state.isDarkMode ? 'rgba(129, 140, 248, 0.35)' : 'rgba(37, 99, 235, 0.25)';
+    octx.lineWidth = Math.max(6 / scale, 4);
+    octx.lineCap = 'round';
+    octx.beginPath();
+    octx.moveTo(a.x, a.y);
+    octx.lineTo(b.x, b.y);
+    octx.stroke();
+  } else if (visualBBox) {
+    octx.fillStyle = fillCol;
+    octx.strokeStyle = strokeCol;
+    octx.lineWidth = 1 / scale;
+    roundRect(octx, visualBBox.minX, visualBBox.minY, visualBBox.width, visualBBox.height, 4 / scale);
+    octx.fill();
+    octx.stroke();
+  }
+
+  const realBBox = visualBBox || {
+    minX: Math.min(...shapeGeo.vertices.map(v => v.x)),
+    maxX: Math.max(...shapeGeo.vertices.map(v => v.x)),
+    minY: Math.min(...shapeGeo.vertices.map(v => v.y)),
+    maxY: Math.max(...shapeGeo.vertices.map(v => v.y)),
+    width: 0,
+    height: 0
+  };
+  if (realBBox && realBBox.width === 0 && shapeGeo?.kind === 'line') {
+    realBBox.width = realBBox.maxX - realBBox.minX;
+    realBBox.height = realBBox.maxY - realBBox.minY;
+  }
+
+  drawSelectionHandles(octx, visualBBox || realBBox, shapeGeo);
   octx.restore();
 }
 
@@ -246,3 +449,5 @@ export function redrawSelectionOverlay(pageData, opts = null) {
     drawSelectionBBoxOnOverlay(pageData);
   }
 }
+
+export { getBBoxCenter, PAGE_WIDTH, PAGE_HEIGHT };

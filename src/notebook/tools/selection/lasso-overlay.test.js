@@ -45,12 +45,17 @@ test('isPointInBBox and hitTestHandleAtScale respect boundaries and zoom scale',
   const handles = getHandlePositions(bbox);
   assert.deepEqual(handles, {
     nw: { x: 50, y: 60 },
+    ne: { x: 150, y: 60 },
+    sw: { x: 50, y: 160 },
     se: { x: 150, y: 160 }
   });
 
   assert.equal(hitTestHandleAtScale({ x: 54, y: 64 }, bbox, 1), 'nw');
+  assert.equal(hitTestHandleAtScale({ x: 146, y: 64 }, bbox, 1), 'ne');
+  assert.equal(hitTestHandleAtScale({ x: 54, y: 156 }, bbox, 1), 'sw');
   assert.equal(hitTestHandleAtScale({ x: 145, y: 155 }, bbox, 1), 'se');
-  // At 2x zoom hit radius is 8px, so distance sqrt(10^2 + 0) = 10 misses
+  assert.equal(hitTestHandleAtScale({ x: 100, y: 188 }, bbox, 1), 'rotate');
+  // At 2x zoom corner hit radius is 7.5px, so distance 10 misses
   assert.equal(hitTestHandleAtScale({ x: 60, y: 60 }, bbox, 2), null);
 });
 
