@@ -455,7 +455,6 @@ function _tryHideMenu(menu) {
 
   hidden.add(menu);
   updateSettings({ mainMenuHidden: [...hidden] }, { persist: true });
-  showToast(`Modalità nascosta: ${MENU_META[menu].label}`, '👁️');
 }
 
 // ============================================================
@@ -1457,70 +1456,42 @@ export function toggleSnapLines() {
   const next = !getToolbarSettings().snapLines;
   updateToolbarSettings({ snapLines: next });
   applySnapTogglesToUI();
-  showToast(
-    next ? 'Linee dritte: riconoscimento attivo' : 'Linee dritte: riconoscimento disattivato',
-    next ? '📏' : '🚫'
-  );
 }
 
 export function toggleSnapCircles() {
   const next = !getToolbarSettings().snapCircles;
   updateToolbarSettings({ snapCircles: next });
   applySnapTogglesToUI();
-  showToast(
-    next ? 'Cerchi: riconoscimento attivo' : 'Cerchi: riconoscimento disattivato',
-    next ? '⭕' : '🚫'
-  );
 }
 
 export function toggleSnapRectangles() {
   const next = !getToolbarSettings().snapRectangles;
   updateToolbarSettings({ snapRectangles: next });
   applySnapTogglesToUI();
-  showToast(
-    next ? 'Rettangoli: riconoscimento attivo' : 'Rettangoli: riconoscimento disattivato',
-    next ? '⬛' : '🚫'
-  );
 }
 
 export function toggleSnapTriangles() {
   const next = !getToolbarSettings().snapTriangles;
   updateToolbarSettings({ snapTriangles: next });
   applySnapTogglesToUI();
-  showToast(
-    next ? 'Triangoli: riconoscimento attivo' : 'Triangoli: riconoscimento disattivato',
-    next ? '🔺' : '🚫'
-  );
 }
 
 export function toggleSnapArrows() {
   const next = !getToolbarSettings().snapArrows;
   updateToolbarSettings({ snapArrows: next });
   applySnapTogglesToUI();
-  showToast(
-    next ? 'Frecce: riconoscimento attivo' : 'Frecce: riconoscimento disattivato',
-    next ? '➡️' : '🚫'
-  );
 }
 
 export function toggleSnapMathSymbols() {
   const next = !getToolbarSettings().snapMathSymbols;
   updateToolbarSettings({ snapMathSymbols: next });
   applySnapTogglesToUI();
-  showToast(
-    next ? 'Simboli matematici: riconoscimento attivo' : 'Simboli matematici: riconoscimento disattivato',
-    next ? '∑' : '🚫'
-  );
 }
 
 export function toggleSnapGreekLetters() {
   const next = !getToolbarSettings().snapGreekLetters;
   updateToolbarSettings({ snapGreekLetters: next });
   applySnapTogglesToUI();
-  showToast(
-    next ? 'Lettere greche: riconoscimento attivo' : 'Lettere greche: riconoscimento disattivato',
-    next ? 'α' : '🚫'
-  );
 }
 
 export function toggleSnapShapes() {
@@ -1543,10 +1514,6 @@ export function toggleSnapShapes() {
     snapGreekLetters: next
   });
   applySnapTogglesToUI();
-  showToast(
-    next ? 'Forme geometriche: riconoscimento attivo' : 'Forme geometriche: riconoscimento disattivato',
-    next ? '◻️' : '🚫'
-  );
 }
 
 export function setLineAngleOrigin(origin) {
@@ -1554,12 +1521,6 @@ export function setLineAngleOrigin(origin) {
   if (getToolbarSettings().lineAngleOrigin === next) return;
   updateToolbarSettings({ lineAngleOrigin: next });
   applySnapTogglesToUI();
-  showToast(
-    next === 'y'
-      ? 'Angolo linee: 0° su asse Y (topografico)'
-      : 'Angolo linee: 0° su asse X',
-    'ruler'
-  );
 }
 
 export function applySnapTogglesToUI() {
@@ -1629,8 +1590,6 @@ export function selectEraserLevel(level) {
   updateToolbarSettings({ eraserSize: n });
   _activateToolFromConfigPopover();
   applyEraserLevelToUI();
-  const labels = ['Piccola', 'Medio-piccola', 'Media', 'Medio-grande', 'Grande'];
-  showToast(`Gomma: ${labels[n - 1] || 'Media'}`, '🧹');
 }
 
 export function updateEraserMode(mode) {
@@ -1946,7 +1905,6 @@ export function resetPageColors() {
     pushHistory();
     scheduleSave({ markDirty: false });
   }
-  showToast('Colori foglio: predefiniti del tema', '↺');
 }
 
 export function updateShowMargins(visible) {
@@ -2147,7 +2105,6 @@ function _tryShowMenu(menu) {
   if (!hidden.has(menu)) return;
   hidden.delete(menu);
   updateSettings({ mainMenuHidden: [...hidden] }, { persist: true });
-  showToast(`${MENU_META[menu].label} di nuovo visibile`, '👁️');
 }
 
 // ============================================================
@@ -2480,10 +2437,6 @@ export function toggleCompactMode() {
   if (state.compactMode !== next) {
     updateToolbarSettings({ compactMode: next });
   }
-  showToast(
-    next ? 'Schermo intero attivo' : 'Modalità completa ripristinata',
-    next ? '⛶' : '↩️'
-  );
   setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
 }
 

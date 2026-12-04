@@ -190,13 +190,6 @@ function _cloneTextBoxData(tb, freshId = false) {
   };
 }
 
-function _formatSelectionLabel(strokesCount, textCount) {
-  const parts = [];
-  if (strokesCount > 0) parts.push(`${strokesCount} ${strokesCount === 1 ? 'tratto' : 'tratti'}`);
-  if (textCount > 0) parts.push(`${textCount} ${textCount === 1 ? 'testo' : 'testi'}`);
-  return parts.join(' · ');
-}
-
 function _isTextBoxInPolygon(tb, polygon, ctx) {
   if (!tb) return false;
   const layout = layoutTextBox(ctx, tb);
@@ -321,8 +314,6 @@ export function selectStrokesInsideLasso(pageData) {
   if (hasLassoSelection()) {
     _selectionPageId = pageData.pageId || null;
     showSelectionMenu();
-    const label = _formatSelectionLabel(state.selectedStrokes.length, state.selectedTextBoxes.length);
-    showToast(`${label} selezionati`, '✂️');
     if (pageData.canvas) {
       const dirtyRect = _getSelectionDirtyRect(state.selectedStrokes, state.selectedTextBoxes);
       redrawPageCanvas(pageData, state.isDarkMode, dirtyRect ? { dirtyRect } : {});
@@ -757,7 +748,6 @@ export function changeSelectionColor(newColor) {
   if (current) markPageDirty(current.pageId);
   scheduleSave();
   pushHistory();
-  showToast('Colore aggiornato', '🎨');
 }
 
 export function previewSelectionWidth(newWidth) {
@@ -785,7 +775,6 @@ export function changeSelectionWidth(newWidth) {
   if (current) markPageDirty(current.pageId);
   scheduleSave();
   pushHistory();
-  showToast('Spessore aggiornato', '📏');
 }
 
 function _syncSelectionFontSizeUI() {
@@ -945,7 +934,6 @@ export function changeSelectionStyle(newStyle) {
     if (current) markPageDirty(current.pageId);
     scheduleSave();
     pushHistory();
-    showToast('Stile tratto aggiornato', '〰️');
   }
   return true;
 }
@@ -982,7 +970,6 @@ export function deleteSelection() {
   scheduleSave();
   pushHistory();
   _notifySelectionChanged();
-  showToast('Elementi eliminati', '🗑️');
   return true;
 }
 
@@ -996,7 +983,7 @@ function _captureVisibleSelectionMenuRect() {
   return { left: r.left, top: r.top, width: r.width, height: r.height };
 }
 
-export function copySelection({ silent = false, clearAfter = true, showPinnedPaste = clearAfter } = {}) {
+export function copySelection({ clearAfter = true, showPinnedPaste = clearAfter } = {}) {
   if (!hasLassoSelection()) return false;
   const prevMenuRect = showPinnedPaste ? _captureVisibleSelectionMenuRect() : null;
   const current = _resolveSelectionPage();
@@ -1008,7 +995,6 @@ export function copySelection({ silent = false, clearAfter = true, showPinnedPas
     targetPasteCount: 0,
     wasCut: false
   };
-  const label = _formatSelectionLabel(_clipboard.strokes.length, _clipboard.textBoxes.length);
   if (clearAfter) {
     clearSelection({ dismissPinnedPaste: true });
     if (showPinnedPaste) {
@@ -1017,18 +1003,13 @@ export function copySelection({ silent = false, clearAfter = true, showPinnedPas
   } else {
     _notifySelectionChanged();
   }
-  if (!silent) {
-    showToast(`Copiati: ${label}`, '📋');
-  }
   return true;
 }
 
 export function cutSelection() {
   if (!hasLassoSelection()) return false;
   const prevMenuRect = _captureVisibleSelectionMenuRect();
-  if (!copySelection({ silent: true, clearAfter: false, showPinnedPaste: false })) return false;
-  const strokesLen = _clipboard.strokes.length;
-  const textLen = _clipboard.textBoxes.length;
+  if (!copySelection({ clearAfter: false, showPinnedPaste: false })) return false;
   _clipboard.wasCut = true;
   _cancelResizeFrame();
   resetSelectionDragState();
@@ -1056,8 +1037,6 @@ export function cutSelection() {
   }
   showPinnedPasteMenu({ prevMenuRect });
   _notifySelectionChanged();
-  const label = _formatSelectionLabel(strokesLen, textLen);
-  showToast(`Tagliati: ${label}`, '✂️');
   return true;
 }
 
@@ -1198,9 +1177,7 @@ export function pasteSelection(targetPage = null, { atPoint = null } = {}) {
   if (atPoint && Number.isFinite(atPoint.x) && Number.isFinite(atPoint.y)) {
     _clipboard.lastTargetPageId = pageData.pageId || null;
     _clipboard.targetPasteCount = 1;
-    const ok = _pasteItemsIntoPage(pageData, _clipboard, 0, 0, { atPoint });
-    if (ok) showToast('Elementi incollati', '📋');
-    return ok;
+    return _pasteItemsIntoPage(pageData, _clipboard, 0, 0, { atPoint });
   }
 
   const offset = resolveClipboardPasteOffset({
@@ -1213,11 +1190,7 @@ export function pasteSelection(targetPage = null, { atPoint = null } = {}) {
   _clipboard.lastTargetPageId = offset.nextLastTargetPageId;
   _clipboard.targetPasteCount = offset.nextTargetPasteCount;
 
-  const ok = _pasteItemsIntoPage(pageData, _clipboard, offset.dx, offset.dy);
-  if (ok) {
-    showToast('Elementi incollati', '📋');
-  }
-  return ok;
+  return _pasteItemsIntoPage(pageData, _clipboard, offset.dx, offset.dy);
 }
 
 export function duplicateSelection() {
@@ -1228,11 +1201,7 @@ export function duplicateSelection() {
     strokes: packStrokes(state.selectedStrokes),
     textBoxes: state.selectedTextBoxes.map(tb => _cloneTextBoxData(tb, false))
   };
-  const ok = _pasteItemsIntoPage(current, snapshot, 20, 20);
-  if (ok) {
-    showToast('Selezione duplicata', '⧉');
-  }
-  return ok;
+  return _pasteItemsIntoPage(current, snapshot, 20, 20);
 }
 
 function _positionPinnedPasteMenu() {

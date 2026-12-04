@@ -899,7 +899,6 @@ async function _toggleNotebookFavorite(nb) {
     nb.isFavorite = next;
     broadcastTabEvent('library:mutated', { source: 'favorite', notebookId: nb.id });
     renderLibraryView();
-    showToast(next ? 'Aggiunto ai preferiti' : 'Rimosso dai preferiti', next ? '⭐' : '☆');
   } catch (err) {
     console.error('[library] toggle favorite failed:', err);
     showToast('Errore aggiornamento preferiti', '❌');
@@ -923,7 +922,6 @@ async function _handleEditNotebook(nb) {
     nb.coverColor = normalized.coverColor;
     broadcastTabEvent('library:mutated', { source: 'edit-notebook', notebookId: nb.id });
     renderLibraryView();
-    showToast('Quaderno aggiornato', '📓');
   } catch (err) {
     console.error('[library] edit notebook failed:', err);
     showToast('Modifica quaderno fallita', '❌');
@@ -943,12 +941,8 @@ async function _handleMoveNotebook(nb) {
   try {
     await updateNotebookMetadataInDB(nb.id, { folderId: destId }, { touchUpdatedAt: true });
     nb.folderId = destId;
-    const destName = destId
-      ? (_cachedFolders.find(f => f.id === destId)?.name || 'Raccolta')
-      : 'Libreria';
     broadcastTabEvent('library:mutated', { source: 'move-notebook', notebookId: nb.id });
     renderLibraryView();
-    showToast(`Quaderno spostato in "${destName}"`, '🗂️');
   } catch (err) {
     console.error('[library] move notebook failed:', err);
     showToast('Spostamento quaderno fallito', '❌');
@@ -985,7 +979,6 @@ async function _handleCreateFolder() {
     }
     broadcastTabEvent('library:mutated', { source: 'create-folder', folderId: folder.id });
     renderLibraryView();
-    showToast(`Raccolta "${folder.name}" creata`, '🗂️');
   } catch (err) {
     console.error('[library] create collection failed:', err);
     showToast('Creazione raccolta fallita', '❌');
@@ -1007,7 +1000,6 @@ async function _handleEditFolder(folder) {
     });
     broadcastTabEvent('library:mutated', { source: 'edit-folder', folderId: folder.id });
     renderLibraryView();
-    showToast('Raccolta aggiornata', '🗂️');
   } catch (err) {
     console.error('[library] edit collection failed:', err);
     showToast('Modifica raccolta fallita', '❌');
@@ -1033,7 +1025,6 @@ async function _handleMoveFolder(folder) {
     });
     broadcastTabEvent('library:mutated', { source: 'move-folder', folderId: folder.id });
     renderLibraryView();
-    showToast('Raccolta spostata', '🗂️');
   } catch (err) {
     console.error('[library] move collection failed:', err);
     showToast('Spostamento fallito', '❌');
@@ -1163,18 +1154,9 @@ async function _handleMoveSelection() {
         await saveFolderToDB({ ...folder, parentId: destId });
       }
     }
-    const destName = destId
-      ? (_cachedFolders.find(f => f.id === destId)?.name || 'Raccolta')
-      : 'Libreria';
     _exitSelectionMode();
     broadcastTabEvent('library:mutated', { source: 'move-selection' });
     renderLibraryView();
-    showToast(
-      total === 1
-        ? `Elemento spostato in "${destName}"`
-        : `${total} elementi spostati in "${destName}"`,
-      '🗂️'
-    );
   } catch (err) {
     console.error('[library] move selection failed:', err);
     showToast('Spostamento fallito', '❌');
@@ -1200,7 +1182,7 @@ function _canMoveDraggedToFolder(dragged, destId, allowRoot) {
   return false;
 }
 
-async function _moveDraggedItemToFolder(dragged, destId, targetLabel) {
+async function _moveDraggedItemToFolder(dragged, destId) {
   try {
     if (dragged.type === 'notebook') {
       const nb = _cachedNotebooks.find(n => n.id === dragged.id);
@@ -1208,7 +1190,6 @@ async function _moveDraggedItemToFolder(dragged, destId, targetLabel) {
       await updateNotebookMetadataInDB(dragged.id, { folderId: destId });
       broadcastTabEvent('library:mutated', { source: 'dnd-move' });
       renderLibraryView();
-      showToast(`"${nb.title}" spostato in "${targetLabel}"`, '🗂️');
     } else if (dragged.type === 'folder') {
       const folder = _cachedFolders.find(f => f.id === dragged.id);
       if (!folder || (folder.parentId || null) === destId) return;
@@ -1219,7 +1200,6 @@ async function _moveDraggedItemToFolder(dragged, destId, targetLabel) {
       await saveFolderToDB({ ...folder, parentId: destId });
       broadcastTabEvent('library:mutated', { source: 'dnd-move' });
       renderLibraryView();
-      showToast(`"${folder.name}" spostata in "${targetLabel}"`, '🗂️');
     }
   } catch (err) {
     console.error('[library-dnd] move item failed:', err);
@@ -1230,15 +1210,12 @@ async function _moveDraggedItemToFolder(dragged, destId, targetLabel) {
 async function _handleDndDropOnCollection(dragged, targetFolderId) {
   const targetFolder = _cachedFolders.find(f => f.id === targetFolderId);
   if (!targetFolder) return;
-  await _moveDraggedItemToFolder(dragged, targetFolderId, targetFolder.name);
+  await _moveDraggedItemToFolder(dragged, targetFolderId);
 }
 
 async function _handleDndDropOnBreadcrumb(dragged, targetFolderId) {
   const destId = targetFolderId || null;
-  const targetName = destId
-    ? (_cachedFolders.find(f => f.id === destId)?.name || 'Raccolta')
-    : 'Libreria';
-  await _moveDraggedItemToFolder(dragged, destId, targetName);
+  await _moveDraggedItemToFolder(dragged, destId);
 }
 
 async function _handleDndMergeNotebooks(sourceNbId, targetNbId) {
@@ -1272,7 +1249,6 @@ async function _handleDndMergeNotebooks(sourceNbId, targetNbId) {
     await updateNotebookMetadataInDB(sourceNb.id, { folderId: newFolder.id });
     broadcastTabEvent('library:mutated', { source: 'dnd-merge' });
     renderLibraryView();
-    showToast(`Raccolta "${newFolder.name}" creata`, '🗂️');
   } catch (err) {
     console.error('[library-dnd] merge notebooks failed:', err);
     showToast('Creazione raccolta fallita', '❌');
@@ -1336,11 +1312,7 @@ export function bindLibraryUI() {
   document.getElementById('openSettingsBtnLib')?.addEventListener('click', openSettingsModal);
   initAppFullscreenSync();
   document.getElementById('libraryFullscreenBtn')?.addEventListener('click', () => {
-    const next = toggleAppFullscreen();
-    showToast(
-      next ? 'Schermo intero attivo' : 'Schermo intero disattivato',
-      next ? '⛶' : '↩️'
-    );
+    toggleAppFullscreen();
   });
   document.getElementById('confirmCreateNbBtn')?.addEventListener('click', () => newModalCtrl.confirmCreate());
   document.getElementById('cancelNewNbBtn')?.addEventListener('click', closeNewNotebookModal);
@@ -1386,8 +1358,7 @@ export function bindLibraryUI() {
         else if (action === 'select') _enterSelectionMode(null);
         else if (action === 'import') _backupInputController?.openPicker();
         else if (action === 'fullscreen') {
-          const next = toggleAppFullscreen();
-          showToast(next ? 'Schermo intero attivo' : 'Schermo intero disattivato', next ? '⛶' : '↩️');
+          toggleAppFullscreen();
         } else if (action === 'install') {
           triggerPWAInstall({ allowBrowserGuide: true });
         }

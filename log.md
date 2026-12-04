@@ -1,5 +1,10 @@
 # InkNote Studio — Changelog
 
+## v0.3.18 — 2026-12-04
+- **Toast silenziosi su azioni ovvie in editor, impostazioni e libreria (`lazo.js`, `text.js`, `scribble.js`, `gestures.js`, `pages.js`, `pages-sidebar.js`, `toolbar.js`, `settings-modal.js`, `library.js`)**:
+  - Rimossi i toast ridondanti su azioni sincrone o dal riscontro visivo immediato (selezione/colore/spessore/stile/copia/taglia/incolla/duplica/elimina nel lazo, eliminazione casella testo e scribble, aggiunta/pulizia/eliminazione pagina, toggle riconoscimento forme, dimensione gomma, reset colori foglio, aggiunta/rimozione preferiti, creazione/modifica/spostamento raccolte e quaderni, salvataggio impostazioni, reset pressione e cambio schermo intero).
+  - Mantenute le notifiche solo per operazioni asincrone (sync cloud, backup `.inknote`, esportazione PDF, autenticazione, condivisione), errori, avvisi di blocco/validazione e conferme di eliminazione o duplicazione asincrona.
+
 ## v0.3.17 — 2026-12-04
 - **Pulizia overlay e selezione lazo su Undo/Redo dopo spostamento (`history.js`, `history-helpers.js`, `history-helpers.test.js`, `pages.js`)**:
   - Risolto il bug per cui spostando un oggetto selezionato con il lazo e premendo **Undo**, lo stato di selezione veniva svuotato prima dell'evento `history:restore`, impedendo a `restorePageFromSnapshot()` di eseguire `clearSelection()` e lasciando l'oggetto spostato e la cornice lazo duplicati su `overlayCanvas` fino al clic successivo.

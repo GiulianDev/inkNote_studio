@@ -6,7 +6,6 @@
 
 import { state, viewport } from '../../shared/core/state.js';
 import { PULL_THRESHOLD } from '../render/canvas-helpers.js';
-import { showToast } from '../../shared/ui-components/toast.js';
 import { getPullIndicatorIconSvg } from '../../shared/ui-components/ui-icons.js';
 import { getScrollSensitivity } from '../../shared/core/app-settings.js';
 import { abortCurrentDrawing } from '../tools/dispatcher.js';
@@ -712,7 +711,6 @@ export function setupViewportGestures() {
 
       if (shouldAddPage) {
         addNewPage();
-        showToast('Nuova pagina aggiunta!', '➕');
         _resetVelocitySamples();
         _scrollAxisLocked = false;
         _scrollDecisionMade = false;
@@ -862,11 +860,4 @@ function hidePullIndicator() {
 // TOGGLE FINGER WRITING
 // ============================================================
 
-export function toggleFingerWriting(enabled) {
-  showToast(
-    enabled
-      ? 'Scrittura con il dito ATTIVA: 1 dito scrive, 2 dita muovono/zoomano'
-      : 'Scrittura con il dito DISATTIVA: 1 dito muove, la penna scrive',
-    enabled ? '✏️' : '🖐️'
-  );
-}
+export function toggleFingerWriting() {}

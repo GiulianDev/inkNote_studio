@@ -601,8 +601,7 @@ function _setupThumbDelegation() {
       const currentIdx = _resolveThumbIndex(thumb);
       if (currentIdx < 0 || state.pages.length <= 1) return;
 
-      const ok = deletePage(currentIdx);
-      if (ok) showToast(`Pagina ${currentIdx + 1} eliminata`, '🗑️');
+      deletePage(currentIdx);
       return;
     }
 

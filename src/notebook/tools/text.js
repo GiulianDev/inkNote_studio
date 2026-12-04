@@ -15,7 +15,6 @@
 
 import { state, viewport } from '../../shared/core/state.js';
 import { PAGE_WIDTH, PAGE_HEIGHT, getEffectiveColor, isPaperDark } from '../render/canvas-helpers.js';
-import { showToast } from '../../shared/ui-components/toast.js';
 import { redrawPageCanvas } from '../render/render.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
 import {
@@ -714,7 +713,6 @@ export function deleteSelectedTextBox() {
     _notifyPageContentDirty(pageData);
     pushHistory();
     scheduleSave({ markDirty: false });
-    showToast('Casella di testo eliminata', '🗑️');
   }
   _notifyTextSelectionChanged();
   return true;

@@ -13,7 +13,6 @@ import { state, viewport } from '../../shared/core/state.js';
 import { PAGE_WIDTH, PAGE_HEIGHT } from '../render/canvas-helpers.js';
 import { emit, on } from '../../shared/core/events.js';
 import { generatePageId } from '../../shared/core/helpers.js';
-import { showToast } from '../../shared/ui-components/toast.js';
 import { showConfirmDialog } from '../../shared/ui-components/confirm-dialog.js';
 import { redrawPageCanvas } from '../render/render.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
@@ -419,7 +418,6 @@ export async function clearCurrentPage() {
   markPageDirty(page.pageId);
   scheduleSave({ markDirty: false });
   if (isActive) pushHistory();
-  showToast('Pagina pulita', '🧹');
 
   window.dispatchEvent(new CustomEvent('inknote:pages-changed'));
 }

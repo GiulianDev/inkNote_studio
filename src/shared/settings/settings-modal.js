@@ -15,7 +15,6 @@
 
 import { state } from '../core/state.js';
 import { emit } from '../core/events.js';
-import { showToast } from '../ui-components/toast.js';
 import {
   DEFAULT_SETTINGS, getSettings, updateSettings
 } from '../core/app-settings.js';
@@ -284,7 +283,6 @@ export function confirmSettings() {
   }, { persist: true });
 
   closeSettingsModal({ cancel: false });
-  showToast('Impostazioni salvate', '⚙️');
 }
 
 // ------------------------------------------------------------
@@ -397,10 +395,6 @@ function _bindAll() {
   document.getElementById('settingsFullscreenBtn')?.addEventListener('click', () => {
     const next = toggleAppFullscreen();
     _syncSettingsFullscreenCard(next);
-    showToast(
-      next ? 'Schermo intero attivo' : 'Modalità completa ripristinata',
-      next ? '⛶' : '↩️'
-    );
     setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
   });
 
@@ -440,5 +434,4 @@ function _resetPressureDefaults() {
   _setValue('pressureCurveSlider',       DEFAULT_SETTINGS.pressureCurve);
   _setValue('pressureSpeedWeightSlider', DEFAULT_SETTINGS.pressureSpeedWeight);
   _refreshLabels();
-  showToast('Valori di pressione ripristinati', '↩️');
 }

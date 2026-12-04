@@ -5,7 +5,6 @@
 import { state } from '../../shared/core/state.js';
 import { sliderToBaseSize } from '../render/canvas-helpers.js';
 import { fastHypot } from '../../shared/core/helpers.js';
-import { showToast } from '../../shared/ui-components/toast.js';
 import { redrawPageCanvas } from '../render/render.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
 import { invalidateStrokeBitmap } from '../render/stroke-cache.js';
@@ -317,9 +316,6 @@ export function finalizeScribble(pageData) {
     pageData.strokes = pageData.strokes.filter(s => !targets.includes(s));
     scheduleSave({ pageId: pageData?.pageId });
     pushHistory();
-    showToast(
-      targets.length === 1 ? 'Tratto cancellato' : `${targets.length} tratti cancellati`, '🧹'
-    );
   }
   state.scribbleMode = false;
   state.scribbleTargets = [];
