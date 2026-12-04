@@ -124,6 +124,35 @@ body.dark .notebook-card:hover .notebook-cover {
   pointer-events: none;
 }
 
+.notebook-cover.is-page-preview .notebook-spine {
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--cover-color) 84%, #000000 16%) 0%,
+    var(--cover-color) 68%,
+    color-mix(in srgb, var(--cover-color) 76%, #000000 24%) 100%
+  );
+  border-right: 1px solid rgba(0, 0, 0, 0.14);
+}
+
+.notebook-page-preview-stage {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 11px;
+  right: 4px;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.notebook-page-thumb-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
 /* Bordo netto blocco fogli a destra */
 .notebook-paper-edge {
   position: absolute;
@@ -135,6 +164,15 @@ body.dark .notebook-card:hover .notebook-cover {
   background: rgba(255, 255, 255, 0.90);
   border-left: 1px solid rgba(0, 0, 0, 0.12);
   pointer-events: none;
+}
+
+.notebook-cover.is-page-preview .notebook-paper-edge {
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.72));
+}
+
+body.dark .notebook-cover.is-page-preview .notebook-paper-edge {
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.28), rgba(255, 255, 255, 0.12));
+  border-left-color: rgba(255, 255, 255, 0.10);
 }
 
 /* Accenno grafico tecnico del pattern fogli nell'angolo inferiore destro */
@@ -254,8 +292,31 @@ body.dark .folder-cover-label {
   pointer-events: none;
 }
 
+.notebook-cover.is-page-preview .notebook-cover-footer {
+  left: 11px;
+  right: 4px;
+  padding: 20px 8px 7px 9px;
+  background: linear-gradient(
+    to top,
+    rgba(17, 17, 19, 0.76) 0%,
+    rgba(17, 17, 19, 0.36) 62%,
+    transparent 100%
+  );
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
 .folder-cover-footer {
   padding-left: 10px;
+}
+
+.notebook-cover-title-line {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .notebook-cover-path-line,
@@ -1000,6 +1061,62 @@ body.dark #editorAuthBtn.is-has-unread {
   appearance: none;
 }
 
+/* --- Controlli compatti mobile nella barra controlli libreria --- */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.lib-ctrl-icon-btn {
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--ink-bg-surface);
+  color: var(--ink-text-secondary);
+  border: 1px solid var(--ink-border);
+  cursor: pointer;
+  transition: background-color .14s ease, color .14s ease, border-color .14s ease, transform .1s ease;
+}
+
+.lib-ctrl-icon-btn:active {
+  transform: scale(0.95);
+}
+
+.lib-ctrl-icon-btn.active {
+  background-color: var(--ink-accent-soft);
+  border-color: var(--ink-accent-border);
+  color: var(--ink-accent-text);
+}
+
+#libraryMobileFavBtn.active {
+  background-color: #fef3c7;
+  border-color: #f59e0b;
+  color: #b45309;
+}
+
+#libraryMobileFavBtn.active .fav-filter-star {
+  fill: #f59e0b;
+  stroke: #d97706;
+}
+
+body.dark #libraryMobileFavBtn.active {
+  background-color: rgba(245, 158, 11, 0.20);
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fcd34d;
+}
+
+body.dark #libraryMobileFavBtn.active .fav-filter-star {
+  fill: #fbbf24;
+  stroke: #fbbf24;
+}
+
 /* --- Toggle Filtro Preferiti attivo --- */
 #libraryFavFilterBtn.active {
   background-color: #fef3c7;
@@ -1353,8 +1470,26 @@ body.dark .list-row-thumb {
   top: 0;
   bottom: 0;
   width: 4px;
+  z-index: 2;
   background: rgba(0, 0, 0, 0.24);
   border-right: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.list-row-thumb.is-page-preview .list-row-spine {
+  background: var(--cover-color);
+  border-right: 1px solid rgba(0, 0, 0, 0.16);
+}
+
+.list-row-page-canvas {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 4px;
+  width: calc(100% - 4px);
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
 }
 
 .list-path-pill {

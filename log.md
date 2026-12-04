@@ -1,5 +1,12 @@
 # InkNote Studio — Changelog
 
+## v0.3.15 — 2026-12-04
+- **Opzione miniatura reale della Pagina 1 sulle copertine (`app-settings.js`, `settings-modal.html`, `settings-modal.js`, `db.js`, `library-helpers.js`, `library-thumbnail.js`, `library-cards.js`, `library.js`, `library.css`)**:
+  - Aggiunta la preferenza globale **Mostra miniatura della pagina 1 sulle copertine** in *Impostazioni → Aspetto* (disattivata di default) con anteprima live e persistenza immediata.
+  - Introdotto `loadNotebookFirstPagesFromDB()` e il renderer canvas offscreen con cache LRU in `library-thumbnail.js` per disegnare carta, pattern, margini, tratti e caselle di testo della Pagina 1 dentro copertina con dorso colorato e bordo carta in griglia e vista lista, con aggiornamento automatico su salvataggi, tema chiaro/scuro e import backup.
+- **Compattazione barra controlli libreria su mobile (`390px`) (`library-page.html`, `library.js`, `library-helpers.js`, `library.css`, `library-helpers.test.js`)**:
+  - Ridotto l'ingombro verticale fisso su schermi stretti (`<640px`) comprimendo breadcrumb su singola riga scorrevole e pulsanti icona compatti per **Cerca**, **Preferiti** e **Ordina e vista**, con pannello apribile su richiesta così la prima riga di quaderni è subito visibile senza occupare spazio inutile.
+
 ## v0.3.14 — 2026-12-03
 - **Modifica vertici forme geometriche, rotazione pura e scala ai 4 angoli nel Lazo (`selection-shape-edit.js`, `selection-shape-edit.test.js`, `lasso-overlay.js`, `lasso-overlay.test.js`, `lasso-drag.js`, `lazo.js`, `state.js`)**:
   - Introdotto il rilevamento geometrico su forme singole selezionate (`line` con 2 estremi, `triangle` con 3 vertici, `rectangle` / `quad` con 4 vertici) con maniglie circolari interattive sui singoli vertici per modificare direttamente la forma mantenendo lati dritti, snap dolce H/V per le linee e aggiornamento live di lunghezza/angolo.

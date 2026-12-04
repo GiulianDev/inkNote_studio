@@ -8,9 +8,10 @@ import { on } from '../shared/core/events.js';
 import { showToast } from '../shared/ui-components/toast.js';
 import { showConfirmDialog } from '../shared/ui-components/confirm-dialog.js';
 import { getEmptyStateIconSvg } from '../shared/ui-components/ui-icons.js';
+import { state } from '../shared/core/state.js';
 import { getSettings, updateSettings, onSettingsChanged } from '../shared/core/app-settings.js';
 import {
-  loadAllNotebooksFromDB, deleteNotebookFromDB,
+  loadAllNotebooksFromDB, loadNotebookFirstPagesFromDB, deleteNotebookFromDB,
   updateNotebookMetadataInDB, loadAllFoldersFromDB, saveFolderToDB, deleteLibraryItemsFromDB
 } from '../shared/persistence/db.js';
 import { waitForPendingSaves } from '../shared/persistence/session.js';
@@ -39,9 +40,17 @@ import {
   collectNotebookIdsInSelection,
   collectSubtreeSummary,
   computeLibraryControlsVisibility,
-  normalizeNotebookMetadataUpdate
+  normalizeNotebookMetadataUpdate,
+  resolveLibraryMobileControlsState
 } from './library-helpers.js';
 import { createFolderCardElement, createNotebookCardElement } from './library-cards.js';
+import {
+  scheduleNotebookFirstPageThumbnails,
+  cancelPendingLibraryThumbnails,
+  clearNotebookThumbnailCache,
+  invalidateNotebookThumbnailCache,
+  getNotebookPagePreviewBgColor
+} from './library-thumbnail.js';
 import {
   pushFolderBackState,
   navigateBreadcrumbBackState
@@ -81,6 +90,7 @@ let _lastRenderIsEmpty = true;
 let _lastEmptyMeta = { isSearching: false, onlyFavorites: false, rawQuery: '' };
 let _loadingTitleText = 'Caricamento libreria...';
 let _loadingSubtitleText = 'Verifica account e archivio locale in corso';
+let _mobileControlsDrawerMode = null; // null | 'search' | 'filters'
 
 let _notebookHandlers = {
   openNotebook: null,
@@ -207,8 +217,11 @@ export function setLibraryLoading(active, {
 
 export function resetLibraryForAccountSwitch() {
   if (_selectionMode) _exitSelectionMode();
+  cancelPendingLibraryThumbnails();
+  clearNotebookThumbnailCache();
   _currentFolderId = null;
   _searchQuery = '';
+  _mobileControlsDrawerMode = null;
   _cachedFolders = [];
   _cachedNotebooks = [];
   _lastRenderedFolderId = undefined;
@@ -222,6 +235,7 @@ export function resetLibraryForAccountSwitch() {
     emptyMsg.classList.add('hidden');
     emptyMsg.classList.remove('flex');
   }
+  _syncLibraryControlsToUI();
 }
 
 function _syncLibraryControlsToUI() {
@@ -258,6 +272,44 @@ function _syncLibraryControlsToUI() {
     clearBtn.classList.toggle('hidden', !hasQuery);
     clearBtn.classList.toggle('flex', hasQuery);
   }
+
+  const mobileState = resolveLibraryMobileControlsState({
+    drawerMode: _mobileControlsDrawerMode,
+    hasSearchQuery: _searchQuery.trim().length > 0,
+    onlyFavorites: !!s.libraryOnlyFavorites
+  });
+  const drawerEl = document.getElementById('libraryControlsDrawer');
+  const searchWrap = document.getElementById('librarySearchFieldWrap');
+  const filterWrap = document.getElementById('libraryFilterRowWrap');
+  const mobSearchBtn = document.getElementById('libraryMobileSearchBtn');
+  const mobFavBtn = document.getElementById('libraryMobileFavBtn');
+  const mobFiltersBtn = document.getElementById('libraryMobileFiltersBtn');
+
+  if (drawerEl) {
+    drawerEl.classList.toggle('hidden', !mobileState.showDrawer);
+    drawerEl.classList.toggle('flex', mobileState.showDrawer);
+  }
+  if (searchWrap) {
+    searchWrap.classList.toggle('hidden', !mobileState.showSearchRow);
+  }
+  if (filterWrap) {
+    filterWrap.classList.toggle('hidden', !mobileState.showFilterRow);
+    filterWrap.classList.toggle('flex', mobileState.showFilterRow);
+  }
+  if (mobSearchBtn) {
+    mobSearchBtn.classList.toggle('active', mobileState.searchActive);
+    mobSearchBtn.setAttribute('aria-expanded', String(_mobileControlsDrawerMode === 'search'));
+  }
+  if (mobFavBtn) {
+    mobFavBtn.classList.toggle('active', mobileState.favActive);
+    mobFavBtn.setAttribute('aria-pressed', String(mobileState.favActive));
+  }
+  if (mobFiltersBtn) {
+    mobFiltersBtn.classList.toggle('active', mobileState.filtersActive);
+    mobFiltersBtn.setAttribute('aria-expanded', String(mobileState.filtersActive));
+  }
+
+  _syncLibraryScrollState?.({ forceReveal: mobileState.showDrawer });
 }
 
 function _renderBreadcrumbs(folderMap, query, onlyFavorites) {
@@ -588,6 +640,8 @@ export function renderLibraryView() {
     const onlyFavorites = !!s.libraryOnlyFavorites;
     const viewMode = s.libraryViewMode === 'list' ? 'list' : 'grid';
     const showTextBelow = !!s.libraryShowTextBelow;
+    const showPagePreview = !!s.libraryShowPagePreview;
+    const isDarkMode = !!state.isDarkMode;
     const rawQuery = _searchQuery.trim();
     const isSearching = rawQuery.length > 0;
 
@@ -616,6 +670,7 @@ export function renderLibraryView() {
     const grid = document.getElementById('notebooksGrid');
     const emptyMsg = document.getElementById('emptyLibraryMessage');
     if (!grid || !emptyMsg) return;
+    cancelPendingLibraryThumbnails();
     grid.innerHTML = '';
 
     const visibleNbIds = new Set(visibleNotebooks.map(n => n.id));
@@ -654,6 +709,8 @@ export function renderLibraryView() {
     const showPathTags = isSearching || (onlyFavorites && _currentFolderId === null);
 
     _applyLibraryLoadingDOM();
+
+    const thumbTargets = [];
 
     if (!isEmpty) {
       const fragment = document.createDocumentFragment();
@@ -697,12 +754,14 @@ export function renderLibraryView() {
       }
 
       for (const nb of visibleNotebooks) {
-        fragment.appendChild(createNotebookCardElement({
+        const cardEl = createNotebookCardElement({
           nb,
           folderMap,
           showPathTags,
           viewMode,
           showTextBelow,
+          showPagePreview,
+          previewBgColor: showPagePreview ? getNotebookPagePreviewBgColor(nb, isDarkMode) : '#ffffff',
           getDndController: () => _dndController,
           onLongPress: (targetNb) => {
             if (!_selectionMode) {
@@ -724,7 +783,14 @@ export function renderLibraryView() {
           onEdit: _handleEditNotebook,
           onMove: _handleMoveNotebook,
           onDelete: _deleteNotebook
-        }));
+        });
+        if (showPagePreview) {
+          const thumbCanvas = cardEl.querySelector(
+            viewMode === 'list' ? '.list-row-page-canvas' : '.notebook-page-thumb-canvas'
+          );
+          if (thumbCanvas) thumbTargets.push({ nb, canvas: thumbCanvas });
+        }
+        fragment.appendChild(cardEl);
       }
 
       grid.appendChild(fragment);
@@ -740,6 +806,27 @@ export function renderLibraryView() {
 
     document.getElementById('libraryView')?.classList.remove('hidden');
     _syncLibraryScrollState?.({ resetScroll: folderChanged });
+
+    if (showPagePreview && thumbTargets.length > 0) {
+      const targetIds = thumbTargets.map(item => item.nb.id);
+      loadNotebookFirstPagesFromDB(targetIds)
+        .then((firstPagesMap) => {
+          if (token !== _renderRequestToken) return;
+          scheduleNotebookFirstPageThumbnails({
+            items: thumbTargets,
+            firstPagesMap,
+            isDarkMode
+          });
+        })
+        .catch(() => {
+          if (token !== _renderRequestToken) return;
+          scheduleNotebookFirstPageThumbnails({
+            items: thumbTargets,
+            firstPagesMap: new Map(),
+            isDarkMode
+          });
+        });
+    }
   }).catch((err) => {
     if (token !== _renderRequestToken) return;
     console.error('[library] render failed:', err);
@@ -1329,6 +1416,27 @@ export function bindLibraryUI() {
     renderLibraryView();
   });
 
+  document.getElementById('libraryMobileFavBtn')?.addEventListener('click', () => {
+    updateSettings({ libraryOnlyFavorites: !getSettings().libraryOnlyFavorites });
+    renderLibraryView();
+  });
+
+  document.getElementById('libraryMobileSearchBtn')?.addEventListener('click', () => {
+    if (_mobileControlsDrawerMode === 'search' && !_searchQuery.trim()) {
+      _mobileControlsDrawerMode = null;
+      _syncLibraryControlsToUI();
+      return;
+    }
+    _mobileControlsDrawerMode = 'search';
+    _syncLibraryControlsToUI();
+    requestAnimationFrame(() => searchInput?.focus());
+  });
+
+  document.getElementById('libraryMobileFiltersBtn')?.addEventListener('click', () => {
+    _mobileControlsDrawerMode = _mobileControlsDrawerMode === 'filters' ? null : 'filters';
+    _syncLibraryControlsToUI();
+  });
+
   document.getElementById('librarySortSelect')?.addEventListener('change', (e) => {
     const nextSort = e.target.value;
     const prevSort = getSettings().librarySortBy;
@@ -1366,7 +1474,11 @@ export function bindLibraryUI() {
     ) {
       _syncLibraryControlsToUI();
     }
-    if (changed.includes('libraryShowTextBelow')) {
+    if (
+      changed.includes('libraryShowTextBelow') ||
+      changed.includes('libraryShowPagePreview') ||
+      ((changed.includes('theme') || changed.includes('theme.effective')) && getSettings().libraryShowPagePreview)
+    ) {
       const libView = document.getElementById('libraryView');
       if (libView && !libView.classList.contains('hidden')) {
         renderLibraryView();
@@ -1551,7 +1663,10 @@ export function bindLibraryUI() {
   _backupInputController = bindBackupFileInput({
     importButton: document.getElementById('importBackupBtn'),
     fileInput: document.getElementById('importFileInput'),
-    onImported: () => renderLibraryView()
+    onImported: () => {
+      clearNotebookThumbnailCache();
+      renderLibraryView();
+    }
   });
 
   document.querySelectorAll('#coverColorOptions button').forEach(btn => {
@@ -1567,6 +1682,18 @@ export function bindLibraryUI() {
   _syncLibraryControlsToUI();
 }
 
+on('db:item-saved', (payload) => {
+  if (payload?.kind === 'notebooks' && payload?.id) {
+    invalidateNotebookThumbnailCache(payload.id);
+  }
+});
+on('db:items-deleted', (payload) => {
+  if (Array.isArray(payload?.notebookIds)) {
+    for (const nbId of payload.notebookIds) {
+      invalidateNotebookThumbnailCache(nbId);
+    }
+  }
+});
 on('library:refresh', renderLibraryView);
 on('library:open-notebook', (nbId) => {
   if (nbId) _openNotebook(nbId);

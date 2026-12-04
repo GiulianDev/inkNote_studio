@@ -18,7 +18,10 @@ import {
   collectFoldersForExport,
   computeLibraryControlsVisibility,
   formatNotebookCardMeta,
-  normalizeNotebookMetadataUpdate
+  normalizeNotebookMetadataUpdate,
+  resolveNotebookThumbnailAppearance,
+  buildNotebookThumbnailCacheKey,
+  resolveLibraryMobileControlsState
 } from './library-helpers.js';
 
 test('getFolderPath & formatFolderPathLabel build hierarchy and guard against cycles', () => {
@@ -301,5 +304,74 @@ test('normalizeNotebookMetadataUpdate normalizes title/color and reports actual 
     { title: 'Fisica 1', coverColor: '#2563EB' }
   );
   assert.deepEqual(blankFallback, { title: 'Fisica 1', coverColor: '#2563eb', changed: false });
+});
+
+test('resolveNotebookThumbnailAppearance & buildNotebookThumbnailCacheKey normalize theme, pattern, and invalidation keys', () => {
+  const nb = {
+    id: 'nb-1',
+    pattern: 'grid',
+    lastEditAt: '2026-12-04T10:00:00Z',
+    toolbarSettings: {
+      paperColor: '#FAF5E4',
+      patternColor: '#AABBCC',
+      showMargins: false
+    }
+  };
+
+  assert.deepEqual(resolveNotebookThumbnailAppearance(nb, true), {
+    pattern: 'grid',
+    paperColor: '#faf5e4',
+    patternColor: '#aabbcc',
+    showMargins: false,
+    isDarkMode: true
+  });
+
+  const fallback = resolveNotebookThumbnailAppearance({ id: 'nb-2', pattern: 'unknown', toolbarSettings: { paperColor: 'red' } }, false);
+  assert.deepEqual(fallback, {
+    pattern: 'ruled',
+    paperColor: null,
+    patternColor: null,
+    showMargins: true,
+    isDarkMode: false
+  });
+
+  const kLight = buildNotebookThumbnailCacheKey(nb, false);
+  const kDark = buildNotebookThumbnailCacheKey(nb, true);
+  assert.notEqual(kLight, kDark);
+  assert.equal(kLight, buildNotebookThumbnailCacheKey({ ...nb }, false));
+  assert.notEqual(kLight, buildNotebookThumbnailCacheKey({ ...nb, lastEditAt: '2026-12-04T11:00:00Z' }, false));
+});
+
+test('resolveLibraryMobileControlsState manages compact mobile drawer and active indicators', () => {
+  assert.deepEqual(resolveLibraryMobileControlsState({ drawerMode: null, hasSearchQuery: false, onlyFavorites: false }), {
+    drawerMode: null,
+    showDrawer: false,
+    showSearchRow: false,
+    showFilterRow: false,
+    searchActive: false,
+    filtersActive: false,
+    favActive: false
+  });
+
+  assert.deepEqual(resolveLibraryMobileControlsState({ drawerMode: 'search', hasSearchQuery: false, onlyFavorites: true }), {
+    drawerMode: 'search',
+    showDrawer: true,
+    showSearchRow: true,
+    showFilterRow: false,
+    searchActive: true,
+    filtersActive: false,
+    favActive: true
+  });
+
+  // Active search query keeps search row visible even if drawerMode switches to filters or closes
+  assert.deepEqual(resolveLibraryMobileControlsState({ drawerMode: 'filters', hasSearchQuery: true, onlyFavorites: false }), {
+    drawerMode: 'filters',
+    showDrawer: true,
+    showSearchRow: true,
+    showFilterRow: true,
+    searchActive: true,
+    filtersActive: true,
+    favActive: false
+  });
 });
 

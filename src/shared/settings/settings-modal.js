@@ -187,6 +187,8 @@ export function openSettingsModal() {
   if (autoHideEl) autoHideEl.checked = !!s.autoHideDock;
   const libTextEl = document.getElementById('settingLibraryShowTextBelow');
   if (libTextEl) libTextEl.checked = !!s.libraryShowTextBelow;
+  const libPreviewEl = document.getElementById('settingLibraryShowPagePreview');
+  if (libPreviewEl) libPreviewEl.checked = !!s.libraryShowPagePreview;
   const fingerEl = document.getElementById('palmRejectionCheck');
   if (fingerEl) fingerEl.checked = s.palmRejection === false;
   const hLockEl = document.getElementById('horizontalScrollLockCheck');
@@ -249,6 +251,8 @@ export function confirmSettings() {
   const autoHideDock = autoHideEl ? !!autoHideEl.checked : !!s.autoHideDock;
   const libTextEl    = document.getElementById('settingLibraryShowTextBelow');
   const libraryShowTextBelow = libTextEl ? !!libTextEl.checked : !!s.libraryShowTextBelow;
+  const libPreviewEl = document.getElementById('settingLibraryShowPagePreview');
+  const libraryShowPagePreview = libPreviewEl ? !!libPreviewEl.checked : !!s.libraryShowPagePreview;
   const fingerEl     = document.getElementById('palmRejectionCheck');
   const palmRejection = fingerEl ? !fingerEl.checked : s.palmRejection;
   const hLockEl      = document.getElementById('horizontalScrollLockCheck');
@@ -269,6 +273,7 @@ export function confirmSettings() {
     pagesSidebar: { ...s.pagesSidebar, position: sidebarPos },
     autoHideDock,
     libraryShowTextBelow,
+    libraryShowPagePreview,
     palmRejection,
     horizontalScrollLock,
     pressureSensitivity,
@@ -347,6 +352,11 @@ function _bindAll() {
   document.getElementById('settingLibraryShowTextBelow')
     ?.addEventListener('change', (e) => {
       updateSettings({ libraryShowTextBelow: !!e.target.checked }, { persist: false });
+    });
+
+  document.getElementById('settingLibraryShowPagePreview')
+    ?.addEventListener('change', (e) => {
+      updateSettings({ libraryShowPagePreview: !!e.target.checked }, { persist: false });
     });
 
   document.getElementById('palmRejectionCheck')

@@ -62,7 +62,8 @@ export const DEFAULT_SETTINGS = {
   librarySortDir: 'desc',     // 'asc' | 'desc'
   libraryOnlyFavorites: false,
   libraryViewMode: 'grid',    // 'grid' | 'list'
-  libraryShowTextBelow: true
+  libraryShowTextBelow: true,
+  libraryShowPagePreview: false
 };
 
 /** @type {typeof DEFAULT_SETTINGS|null} */
@@ -136,6 +137,7 @@ function _normalizeSettings(raw) {
   out.libraryOnlyFavorites = !!out.libraryOnlyFavorites;
   out.libraryViewMode = out.libraryViewMode === 'list' ? 'list' : 'grid';
   out.libraryShowTextBelow = !!out.libraryShowTextBelow;
+  out.libraryShowPagePreview = !!out.libraryShowPagePreview;
 
   const clampNum = (v, min, max, fallback) =>
     (typeof v === 'number' && Number.isFinite(v)) ? Math.max(min, Math.min(max, v)) : fallback;

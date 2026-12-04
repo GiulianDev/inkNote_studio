@@ -701,6 +701,76 @@ export function loadAllNotebooksFromDB(opts = {}) {
   });
 }
 
+/**
+ * Carica in una singola transazione readonly solo la pagina 1 di ciascun quaderno
+ * indicato (per generare miniature reali in libreria senza caricare tutte le pagine).
+ *
+ * @param {string[]} notebookIds
+ * @returns {Promise<Map<string, { pageId: string|null, strokes: Array, textBoxes: Array }>>}
+ */
+export function loadNotebookFirstPagesFromDB(notebookIds = []) {
+  return new Promise((resolve, reject) => {
+    const ids = Array.from(new Set((notebookIds || []).filter((id) => typeof id === 'string' && id)));
+    if (ids.length === 0) {
+      resolve(new Map());
+      return;
+    }
+    if (!db) return reject(_dbUnavailableError());
+
+    const result = new Map();
+    const tx = db.transaction(['pageOrders', 'pages'], 'readonly');
+    const orderStore = tx.objectStore('pageOrders');
+    const pagesStore = tx.objectStore('pages');
+    const pagesByNbIndex = pagesStore.index('notebookId');
+
+    const loadFallbackFirstPage = (nbId) => {
+      const cursorReq = pagesByNbIndex.openCursor(IDBKeyRange.only(nbId));
+      cursorReq.onsuccess = (ev) => {
+        const cursor = ev.target.result;
+        if (!cursor) return;
+        const rec = cursor.value;
+        if (rec) {
+          result.set(nbId, {
+            pageId: typeof rec.pageId === 'string' ? rec.pageId : null,
+            strokes: Array.isArray(rec.strokes) ? rec.strokes : [],
+            textBoxes: Array.isArray(rec.textBoxes) ? rec.textBoxes : []
+          });
+        }
+      };
+    };
+
+    for (const nbId of ids) {
+      const orderReq = orderStore.get(nbId);
+      orderReq.onsuccess = () => {
+        const orderRec = orderReq.result;
+        const firstId = Array.isArray(orderRec?.order)
+          ? orderRec.order.find((pid) => typeof pid === 'string' && pid)
+          : null;
+        if (firstId) {
+          const pageReq = pagesStore.get([nbId, firstId]);
+          pageReq.onsuccess = () => {
+            const rec = pageReq.result;
+            if (rec) {
+              result.set(nbId, {
+                pageId: firstId,
+                strokes: Array.isArray(rec.strokes) ? rec.strokes : [],
+                textBoxes: Array.isArray(rec.textBoxes) ? rec.textBoxes : []
+              });
+            } else {
+              loadFallbackFirstPage(nbId);
+            }
+          };
+        } else {
+          loadFallbackFirstPage(nbId);
+        }
+      };
+    }
+
+    tx.oncomplete = () => resolve(result);
+    tx.onerror = () => reject(tx.error || new Error('Errore lettura anteprime pagina 1'));
+  });
+}
+
 export function deleteNotebookFromDB(id, opts = {}) {
   return new Promise((resolve, reject) => {
     if (!db) return reject(_dbUnavailableError());

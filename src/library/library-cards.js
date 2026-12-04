@@ -348,6 +348,8 @@ export function createNotebookCardElement({
   showPathTags,
   viewMode,
   showTextBelow,
+  showPagePreview = false,
+  previewBgColor = '#ffffff',
   getDndController,
   onLongPress,
   onClick,
@@ -366,6 +368,7 @@ export function createNotebookCardElement({
   const coverColor = nb.coverColor || '#2563eb';
   const safeId = escapeHtml(nb.id);
   const safeCoverColor = escapeHtml(coverColor);
+  const safePreviewBg = escapeHtml(previewBgColor || '#ffffff');
   const favTitle = isFav ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti';
 
   const card = document.createElement('div');
@@ -384,7 +387,8 @@ export function createNotebookCardElement({
         ${DRAG_HANDLE_SVG}
       </button>
       <div class="selection-dot is-list" aria-hidden="true">${CHECK_SVG}</div>
-      <div class="list-row-thumb" style="background-color: ${safeCoverColor};">
+      <div class="list-row-thumb ${showPagePreview ? 'is-page-preview' : ''}" style="--cover-color: ${safeCoverColor}; background-color: ${showPagePreview ? safePreviewBg : safeCoverColor};">
+        ${showPagePreview ? '<canvas class="list-row-page-canvas" width="72" height="102" aria-hidden="true"></canvas>' : ''}
         <span class="list-row-spine"></span>
       </div>
       <div class="min-w-0 flex-1">
@@ -404,10 +408,14 @@ export function createNotebookCardElement({
     `;
   } else {
     card.innerHTML = `
-      <div class="notebook-cover" data-pattern="${escapeHtml(pattern)}" style="--cover-color: ${safeCoverColor}; background-color: ${safeCoverColor};">
+      <div class="notebook-cover ${showPagePreview ? 'is-page-preview' : ''}" data-pattern="${escapeHtml(pattern)}" style="--cover-color: ${safeCoverColor}; background-color: ${showPagePreview ? safePreviewBg : safeCoverColor};">
+        ${showPagePreview ? `
+        <div class="notebook-page-preview-stage" aria-hidden="true">
+          <canvas class="notebook-page-thumb-canvas" width="240" height="339"></canvas>
+        </div>` : ''}
         <div class="notebook-spine" aria-hidden="true"></div>
         <div class="notebook-paper-edge" aria-hidden="true"></div>
-        <div class="notebook-pattern-peek" aria-hidden="true"></div>
+        ${!showPagePreview ? '<div class="notebook-pattern-peek" aria-hidden="true"></div>' : ''}
 
         <div class="selection-dot" aria-hidden="true">${CHECK_SVG}</div>
 
@@ -424,12 +432,14 @@ export function createNotebookCardElement({
           ${_renderNotebookRightActionButtons('w-3 h-3', { isList: false, safeId })}
         </div>
 
+        ${!showPagePreview ? `
         <div class="notebook-cover-label">
           <span class="notebook-cover-title">${escapeHtml(nb.title || 'Quaderno')}</span>
-        </div>
+        </div>` : ''}
 
         ${!showTextBelow ? `
         <div class="notebook-cover-footer">
+          ${showPagePreview ? `<span class="notebook-cover-title-line">${escapeHtml(nb.title || 'Quaderno')}</span>` : ''}
           ${folderLabel ? `<span class="notebook-cover-path-line">${escapeHtml(folderLabel)}</span>` : ''}
           <span class="notebook-cover-meta-line tabular-nums">${escapeHtml(metaStr)}</span>
         </div>` : ''}

@@ -198,16 +198,46 @@
     <div id="libraryContentStage" class="relative flex-1 min-h-0 w-full overflow-hidden">
 
     <!-- BARRA CONTROLLI LIBRERIA IN OVERLAY: breadcrumb + cerca + preferiti + ordinamento + vista -->
-    <div id="libraryControlsWrap" class="absolute top-0 left-0 z-20 bg-[#F7F7F8]/95 dark:bg-[#111214]/95 backdrop-blur-md px-3.5 sm:px-6 md:px-10 pt-2.5 sm:pt-3.5 pb-2.5 sm:pb-3">
-    <div id="libraryControlsBar" class="max-w-6xl w-full mx-auto flex flex-col gap-2">
-        <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
-            <nav id="libraryBreadcrumbs" aria-label="Percorso raccolte" class="flex items-center flex-wrap gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300 min-w-0 max-w-full"></nav>
-            <span id="libraryItemsSummary" class="font-mono text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums"></span>
+    <div id="libraryControlsWrap" class="absolute top-0 left-0 z-20 bg-[#F7F7F8]/95 dark:bg-[#111214]/95 backdrop-blur-md px-3 sm:px-6 md:px-10 py-1.5 sm:pt-3.5 sm:pb-3">
+    <div id="libraryControlsBar" class="max-w-6xl w-full mx-auto flex flex-col gap-1.5 sm:gap-2">
+        <div class="flex items-center justify-between gap-2 min-w-0">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+                <nav id="libraryBreadcrumbs" aria-label="Percorso raccolte" class="flex items-center flex-nowrap sm:flex-wrap gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300 min-w-0 overflow-x-auto no-scrollbar"></nav>
+                <span id="libraryItemsSummary" class="shrink-0 font-mono text-[10.5px] sm:text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap"></span>
+            </div>
+
+            <!-- Controlli compatti mobile (<640px): 1 riga con Cerca, Preferiti, Ordina e Vista -->
+            <div id="libraryMobileControlsTriggers" class="flex sm:hidden items-center gap-1 shrink-0">
+                <button id="libraryMobileSearchBtn" type="button"
+                    class="lib-ctrl-icon-btn" aria-expanded="false" aria-controls="libraryControlsDrawer"
+                    title="Cerca quaderni o raccolte" aria-label="Cerca quaderni o raccolte">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+                    </svg>
+                </button>
+                <button id="libraryMobileFavBtn" type="button"
+                    class="lib-ctrl-icon-btn" aria-pressed="false"
+                    title="Mostra solo i quaderni preferiti" aria-label="Mostra solo i quaderni preferiti">
+                    <svg class="w-4 h-4 fav-filter-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                    </svg>
+                </button>
+                <button id="libraryMobileFiltersBtn" type="button"
+                    class="lib-ctrl-icon-btn" aria-expanded="false" aria-controls="libraryControlsDrawer"
+                    title="Ordina e modalità vista" aria-label="Ordina e modalità vista">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/>
+                        <line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/>
+                        <line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/>
+                        <line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>
+                    </svg>
+                </button>
+            </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 min-w-0">
+        <div id="libraryControlsDrawer" class="hidden sm:flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 min-w-0">
             <!-- Ricerca -->
-            <div class="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:max-w-sm">
+            <div id="librarySearchFieldWrap" class="hidden sm:block relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:max-w-sm">
                 <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
                 </svg>
@@ -223,9 +253,9 @@
             </div>
 
             <!-- Filtro preferiti + ordinamento + vista Griglia/Lista -->
-            <div class="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full sm:w-auto flex-wrap min-w-0">
+            <div id="libraryFilterRowWrap" class="hidden sm:flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full sm:w-auto flex-wrap min-w-0">
                 <button id="libraryFavFilterBtn" type="button"
-                    class="h-9 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 font-semibold text-xs px-2.5 sm:px-3 rounded-[9px] transition flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    class="hidden sm:flex h-9 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 font-semibold text-xs px-2.5 sm:px-3 rounded-[9px] transition items-center gap-1.5 shrink-0 cursor-pointer"
                     title="Mostra solo i quaderni preferiti">
                     <svg class="w-3.5 h-3.5 fav-filter-star shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
@@ -233,10 +263,10 @@
                     <span>Preferiti</span>
                 </button>
 
-                <div class="h-9 flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[9px] overflow-hidden min-w-0">
-                    <div class="relative flex items-center h-full min-w-0">
+                <div class="h-9 flex-1 sm:flex-initial flex items-center justify-between sm:justify-start bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[9px] overflow-hidden min-w-0">
+                    <div class="relative flex items-center h-full flex-1 sm:flex-initial min-w-0">
                         <select id="librarySortSelect" aria-label="Ordina libreria per"
-                            class="appearance-none bg-transparent text-xs font-semibold text-slate-700 dark:text-slate-200 h-full pl-2.5 pr-6 sm:pl-3 sm:pr-7 outline-none cursor-pointer max-w-full truncate">
+                            class="appearance-none bg-transparent text-xs font-semibold text-slate-700 dark:text-slate-200 h-full w-full sm:w-auto pl-2.5 pr-6 sm:pl-3 sm:pr-7 outline-none cursor-pointer max-w-full truncate">
                             <option value="updatedAt">Ultima modifica</option>
                             <option value="createdAt">Data creazione</option>
                             <option value="title">Nome</option>
@@ -247,7 +277,7 @@
                         </svg>
                     </div>
                     <button id="librarySortDirBtn" type="button"
-                        class="h-full px-2 sm:px-2.5 border-l border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-center shrink-0 cursor-pointer"
+                        class="h-full px-2.5 border-l border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-center shrink-0 cursor-pointer"
                         title="Cambia ordine crescente/decrescente" aria-label="Inverti ordinamento">
                         <svg id="librarySortDirIcon" class="w-3.5 h-3.5 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M12 5v14"/><path d="m18 13-6 6-6-6"/>
@@ -257,7 +287,7 @@
 
                 <div class="h-9 flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[9px] p-0.5 shrink-0" role="group" aria-label="Modalità vista">
                     <button id="libraryViewGridBtn" type="button"
-                        class="library-view-btn active h-full px-2 rounded-[7px] transition flex items-center justify-center"
+                        class="library-view-btn active h-full px-2.5 sm:px-2 rounded-[7px] transition flex items-center justify-center"
                         title="Vista Griglia" aria-label="Vista Griglia">
                         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/>
@@ -265,7 +295,7 @@
                         </svg>
                     </button>
                     <button id="libraryViewListBtn" type="button"
-                        class="library-view-btn h-full px-2 rounded-[7px] transition flex items-center justify-center"
+                        class="library-view-btn h-full px-2.5 sm:px-2 rounded-[7px] transition flex items-center justify-center"
                         title="Vista Lista" aria-label="Vista Lista">
                         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/>

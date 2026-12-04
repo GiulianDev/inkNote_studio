@@ -451,3 +451,74 @@ export function computeLibraryControlsVisibility({
     ignoreScrollUntilMs
   };
 }
+
+const VALID_PATTERNS = new Set(['ruled', 'grid', 'dots', 'blank']);
+
+/**
+ * Risolve i parametri visivi della miniatura pagina 1 di un quaderno
+ * combinando pattern, toolbarSettings e tema attivo.
+ */
+export function resolveNotebookThumbnailAppearance(nb, isDarkMode = false) {
+  const ts = (nb && nb.toolbarSettings && typeof nb.toolbarSettings === 'object')
+    ? nb.toolbarSettings
+    : {};
+  const pattern = VALID_PATTERNS.has(nb?.pattern) ? nb.pattern : 'ruled';
+  const paperColor = (typeof ts.paperColor === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(ts.paperColor.trim()))
+    ? ts.paperColor.trim().toLowerCase()
+    : null;
+  const patternColor = (typeof ts.patternColor === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(ts.patternColor.trim()))
+    ? ts.patternColor.trim().toLowerCase()
+    : null;
+  const showMargins = ts.showMargins !== false;
+
+  return {
+    pattern,
+    paperColor,
+    patternColor,
+    showMargins,
+    isDarkMode: !!isDarkMode
+  };
+}
+
+/**
+ * Chiave cache deterministica per invalidare la miniatura solo quando cambia
+ * contenuto, pagina/pattern o tema.
+ */
+export function buildNotebookThumbnailCacheKey(nb, isDarkMode = false) {
+  const app = resolveNotebookThumbnailAppearance(nb, isDarkMode);
+  const id = String(nb?.id || '');
+  const stamp = String(nb?.lastEditAt || nb?.updatedAt || '');
+  return [
+    id,
+    stamp,
+    app.isDarkMode ? '1' : '0',
+    app.pattern,
+    app.paperColor || '',
+    app.patternColor || '',
+    app.showMargins ? '1' : '0'
+  ].join('|');
+}
+
+/**
+ * Risolve visibilità e stati attivi dei controlli compatti della libreria su mobile (<640px).
+ */
+export function resolveLibraryMobileControlsState({
+  drawerMode = null,
+  hasSearchQuery = false,
+  onlyFavorites = false
+} = {}) {
+  const queryActive = !!hasSearchQuery;
+  const mode = (drawerMode === 'search' || drawerMode === 'filters') ? drawerMode : null;
+  const showSearchRow = mode === 'search' || queryActive;
+  const showFilterRow = mode === 'filters';
+  return {
+    drawerMode: mode,
+    showDrawer: showSearchRow || showFilterRow,
+    showSearchRow,
+    showFilterRow,
+    searchActive: mode === 'search' || queryActive,
+    filtersActive: mode === 'filters',
+    favActive: !!onlyFavorites
+  };
+}
+
