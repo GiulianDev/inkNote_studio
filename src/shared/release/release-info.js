@@ -2,17 +2,26 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.3.17",
-  "builtAt": "2026-12-04T19:26:54.557Z",
+  "version": "0.3.18",
+  "builtAt": "2026-12-04T19:39:13.669Z",
   "date": "2026-12-04",
   "currentNotes": [
-    "**Pulizia overlay e selezione lazo su Undo/Redo dopo spostamento (`history.js`, `history-helpers.js`, `history-helpers.test.js`, `pages.js`)**:",
-    "Risolto il bug per cui spostando un oggetto selezionato con il lazo e premendo **Undo**, lo stato di selezione veniva svuotato prima dell'evento `history:restore`, impedendo a `restorePageFromSnapshot()` di eseguire `clearSelection()` e lasciando l'oggetto spostato e la cornice lazo duplicati su `overlayCanvas` fino al clic successivo.",
-    "Introdotto l'helper `shouldClearSelectionOnRestore`, posticipato il reset di fallback della selezione dopo `emit('history:restore', ...)` e aggiunta la pulizia esplicita di `clearOverlay(page)` durante il ripristino dello snapshot."
+    "**Toast silenziosi su azioni ovvie in editor, impostazioni e libreria (`lazo.js`, `text.js`, `scribble.js`, `gestures.js`, `pages.js`, `pages-sidebar.js`, `toolbar.js`, `settings-modal.js`, `library.js`)**:",
+    "Rimossi i toast ridondanti su azioni sincrone o dal riscontro visivo immediato (selezione/colore/spessore/stile/copia/taglia/incolla/duplica/elimina nel lazo, eliminazione casella testo e scribble, aggiunta/pulizia/eliminazione pagina, toggle riconoscimento forme, dimensione gomma, reset colori foglio, aggiunta/rimozione preferiti, creazione/modifica/spostamento raccolte e quaderni, salvataggio impostazioni, reset pressione e cambio schermo intero).",
+    "Mantenute le notifiche solo per operazioni asincrone (sync cloud, backup `.inknote`, esportazione PDF, autenticazione, condivisione), errori, avvisi di blocco/validazione e conferme di eliminazione o duplicazione asincrona."
   ],
-  "notesSourceVersion": "0.3.17",
+  "notesSourceVersion": "0.3.18",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.3.18",
+      "date": "2026-12-04",
+      "items": [
+        "**Toast silenziosi su azioni ovvie in editor, impostazioni e libreria (`lazo.js`, `text.js`, `scribble.js`, `gestures.js`, `pages.js`, `pages-sidebar.js`, `toolbar.js`, `settings-modal.js`, `library.js`)**:",
+        "Rimossi i toast ridondanti su azioni sincrone o dal riscontro visivo immediato (selezione/colore/spessore/stile/copia/taglia/incolla/duplica/elimina nel lazo, eliminazione casella testo e scribble, aggiunta/pulizia/eliminazione pagina, toggle riconoscimento forme, dimensione gomma, reset colori foglio, aggiunta/rimozione preferiti, creazione/modifica/spostamento raccolte e quaderni, salvataggio impostazioni, reset pressione e cambio schermo intero).",
+        "Mantenute le notifiche solo per operazioni asincrone (sync cloud, backup `.inknote`, esportazione PDF, autenticazione, condivisione), errori, avvisi di blocco/validazione e conferme di eliminazione o duplicazione asincrona."
+      ]
+    },
     {
       "version": "0.3.17",
       "date": "2026-12-04",
