@@ -2,8 +2,8 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.3.19",
-  "builtAt": "2026-12-04T21:51:14.875Z",
+  "version": "0.3.20",
+  "builtAt": "2026-12-04T21:55:14.141Z",
   "date": "2026-12-04",
   "currentNotes": [
     "**Setup completo Tauri v2 (`src-tauri/`, `tauri-ipc-contract.test.js`, `.github/workflows/desktop-release.yml`, `package.json`, `.gitignore`)**:",
@@ -14,7 +14,7 @@ export const RELEASE_INFO = Object.freeze({
     "Aggiunto il flusso **Desktop Auth Bridge** (`?desktop_auth=1` su browser di sistema + callback loopback `127.0.0.1` + `signInWithCredential`) sia per l'accesso Google sia per l'autorizzazione contatti Google, con validazione rigorosa di porta/state e disattivazione automatica di Service Worker / installazione PWA in Tauri (`build:tauri` e `TAURI_ENV_PLATFORM`)."
   ],
   "notesSourceVersion": "0.3.19",
-  "hasExactChangelog": true,
+  "hasExactChangelog": false,
   "releases": [
     {
       "version": "0.3.19",
