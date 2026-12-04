@@ -2,16 +2,26 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.3.20",
-  "builtAt": "2026-12-04T21:59:52.361Z",
+  "version": "0.3.21",
+  "builtAt": "2026-12-04T22:08:19.826Z",
   "date": "2026-12-04",
   "currentNotes": [
-    "**Fix sintassi YAML nel workflow desktop GitHub Actions (`.github/workflows/desktop-release.yml`, `tauri-ipc-contract.test.js`)**:",
-    "Risolto l'errore di parsing YAML alla riga `with:` dovuto agli apici singoli annidati dentro `releaseName`, estraendo la risoluzione del tag nello step `prep` (`steps.prep.outputs.tag`) e aggiungendo una verifica automatica nei test."
+    "**Allineamento `package-lock.json` e Node 24 in CI (`package-lock.json`, `.github/workflows/desktop-release.yml`)**:",
+    "Rigenerato `package-lock.json` per includere le dipendenze Tauri e `vite-plugin-pwa` richieste da `npm ci` su GitHub Actions.",
+    "Aggiornato `node-version` a `'24'` nel workflow desktop per allinearlo ai requisiti `@firebase/*` (`>=24.12.0`)."
   ],
-  "notesSourceVersion": "0.3.20",
+  "notesSourceVersion": "0.3.21",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.3.21",
+      "date": "2026-12-04",
+      "items": [
+        "**Allineamento `package-lock.json` e Node 24 in CI (`package-lock.json`, `.github/workflows/desktop-release.yml`)**:",
+        "Rigenerato `package-lock.json` per includere le dipendenze Tauri e `vite-plugin-pwa` richieste da `npm ci` su GitHub Actions.",
+        "Aggiornato `node-version` a `'24'` nel workflow desktop per allinearlo ai requisiti `@firebase/*` (`>=24.12.0`)."
+      ]
+    },
     {
       "version": "0.3.20",
       "date": "2026-12-04",

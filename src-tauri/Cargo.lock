@@ -1653,7 +1653,7 @@ dependencies = [
 
 [[package]]
 name = "inknote-studio"
-version = "0.3.20"
+version = "0.3.21"
 dependencies = [
  "serde",
  "serde_json",
