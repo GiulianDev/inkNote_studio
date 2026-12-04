@@ -2,18 +2,26 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.3.12",
-  "builtAt": "2026-12-03T19:55:47.340Z",
+  "version": "0.3.13",
+  "builtAt": "2026-12-04T14:11:53.073Z",
   "date": "2026-12-03",
   "currentNotes": [
-    "**Pattern su tutto il foglio, margini laterali A4 rossi leggeri e tema Dark OneNote più profondo (`paper-pattern-spec.js`, `paper-background.js`, `pages-sidebar.js`, `export-pdf.js`, `pressure-preview.js`, `src/style.css`)**:",
-    "Ripristinati righe, quadretti e puntini su tutta la superficie del foglio (`0..794 × 0..1123`).",
-    "Sostituita la cornice a 4 lati con **due sole righe verticali laterali sottili** (`0,9 px` a `47 px` dai bordi destro/sinistro) in rosso tenue (`#F5C2C7` in tema chiaro, `#4A262B` in tema scuro) per indicare i margini di stampa A4.",
-    "Reso lo sfondo dark più nero stile OneNote (`#131416`) con linee blu (`#1E2D45`) e puntini (`#2E4366`) più discreti e riposanti."
+    "**Evidenziazione stato attivo su «Tutti locali» / «Tutti cloud» nella modale conflitti sync (`sync-ui.js`, `sync-helpers.js`, `sync-helpers.test.js`)**:",
+    "Aggiunto l'helper puro `resolveConflictBulkChoice` e l'evidenziazione visiva con colore attivo (`bg-indigo-600 text-white`, `aria-pressed=\"true\"`) sui pulsanti **Tutti locali** e **Tutti cloud** quando tutte le voci in conflitto risultano selezionate su quella scelta (mantenendo invariata la preselezione automatica basata sull'ultima versione modificata e lasciando neutri entrambi i pulsanti in caso di selezioni miste)."
   ],
-  "notesSourceVersion": "0.3.12",
+  "notesSourceVersion": "0.3.13",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.3.14",
+      "date": "2026-12-03",
+      "items": [
+        "**Modifica vertici forme geometriche, rotazione pura e scala ai 4 angoli nel Lazo (`selection-shape-edit.js`, `selection-shape-edit.test.js`, `lasso-overlay.js`, `lasso-overlay.test.js`, `lasso-drag.js`, `lazo.js`, `state.js`)**:",
+        "Introdotto il rilevamento geometrico su forme singole selezionate (`line` con 2 estremi, `triangle` con 3 vertici, `rectangle` / `quad` con 4 vertici) con maniglie circolari interattive sui singoli vertici per modificare direttamente la forma mantenendo lati dritti, snap dolce H/V per le linee e aggiornamento live di lunghezza/angolo.",
+        "Separata la **rotazione pura** dal ridimensionamento tramite maniglia dedicata a stelo con icona freccia curva (`rotate`), rotazione rigida attorno al centro senza distorsione di proporzioni/dimensioni, snap magnetico morbido ai multipli di `45°` e badge angolare live.",
+        "Aggiornata la cornice esterna di selezione a **4 maniglie d'angolo** (`nw`, `ne`, `sw`, `se`) con scala proporzionale dall'angolo opposto senza rotazione involontaria, distanziamento adattivo tra cornice e vertici interni, hit-testing lungo il segmento per le linee e margini dedicati sulla barra flottante `#selectionMenu` (`gap: 18`, `bottomGap: 48`) per non coprire angoli o maniglia di rotazione."
+      ]
+    },
     {
       "version": "0.3.13",
       "date": "2026-12-03",
