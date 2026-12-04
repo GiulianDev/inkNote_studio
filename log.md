@@ -1,5 +1,10 @@
 # InkNote Studio — Changelog
 
+## v0.3.16 — 2026-12-04
+- **Controllo flottante dimensione quaderni e raccolte in Libreria (`library-page.html`, `library.css`, `library.js`, `library-helpers.js`, `library-helpers.test.js`, `app-settings.js`, `types.js`)**:
+  - Aggiunta la barra flottante compatta `#librarySizeBar` nell'angolo inferiore destro della libreria con pulsanti **Riduci (`-`)**, **ripristino rapido Medio (`S`/`M`/`L`)** e **Aumenta (`+`)**, disabilitazione ai limiti e occultamento automatico con libreria vuota, caricamento, selezione multipla o drag-and-drop.
+  - Introdotta la preferenza globale persistita `libraryCardSize` (`'small'` | `'medium'` | `'large'`) con aggiornamento istantaneo del layout senza ricaricare i dati: regolazione colonne su desktop e mobile (`3`/`2`/`1` colonne) con pulsanti cover ridimensionati per evitare sovrapposizioni su 3 colonne mobile, e ridimensionamento proporzionale di miniature, righe e tipografia anche in *Vista Lista*.
+
 ## v0.3.15 — 2026-12-04
 - **Opzione miniatura reale della Pagina 1 sulle copertine (`app-settings.js`, `settings-modal.html`, `settings-modal.js`, `db.js`, `library-helpers.js`, `library-thumbnail.js`, `library-cards.js`, `library.js`, `library.css`)**:
   - Aggiunta la preferenza globale **Mostra miniatura della pagina 1 sulle copertine** in *Impostazioni → Aspetto* (disattivata di default) con anteprima live e persistenza immediata.

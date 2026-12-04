@@ -522,3 +522,62 @@ export function resolveLibraryMobileControlsState({
   };
 }
 
+export const LIBRARY_CARD_SIZES = Object.freeze(['small', 'medium', 'large']);
+
+const LIBRARY_CARD_SIZE_SPECS = Object.freeze({
+  small: {
+    size: 'small',
+    label: 'Piccolo',
+    shortLabel: 'S',
+    gridClasses: 'grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-7 xl:grid-cols-9 gap-2.5 sm:gap-3',
+    listClasses: 'flex-col gap-1'
+  },
+  medium: {
+    size: 'medium',
+    label: 'Medio',
+    shortLabel: 'M',
+    gridClasses: 'grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-4',
+    listClasses: 'flex-col gap-1.5'
+  },
+  large: {
+    size: 'large',
+    label: 'Grande',
+    shortLabel: 'L',
+    gridClasses: 'grid-cols-1 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-5',
+    listClasses: 'flex-col gap-2'
+  }
+});
+
+/**
+ * Restituisce configurazione classi CSS e metadati per la dimensione card in griglia o lista.
+ */
+export function resolveLibraryCardSizeConfig(rawSize = 'medium', viewMode = 'grid') {
+  const size = (rawSize === 'small' || rawSize === 'large') ? rawSize : 'medium';
+  const spec = LIBRARY_CARD_SIZE_SPECS[size];
+  const isList = viewMode === 'list';
+  const index = LIBRARY_CARD_SIZES.indexOf(size);
+  return {
+    size: spec.size,
+    label: spec.label,
+    shortLabel: spec.shortLabel,
+    canDecrease: index > 0,
+    canIncrease: index < LIBRARY_CARD_SIZES.length - 1,
+    isDefault: spec.size === 'medium',
+    containerLayoutClasses: isList ? spec.listClasses : spec.gridClasses,
+    displayModeClass: isList ? 'flex' : 'grid'
+  };
+}
+
+/**
+ * Calcola il livello successivo/precedente di dimensione card nella libreria.
+ */
+export function stepLibraryCardSize(currentSize = 'medium', delta = 0) {
+  const normalized = (currentSize === 'small' || currentSize === 'large') ? currentSize : 'medium';
+  const idx = LIBRARY_CARD_SIZES.indexOf(normalized);
+  if (!Number.isFinite(delta) || delta === 0) return normalized;
+  const step = delta > 0 ? 1 : -1;
+  const nextIdx = Math.max(0, Math.min(LIBRARY_CARD_SIZES.length - 1, idx + step));
+  return LIBRARY_CARD_SIZES[nextIdx];
+}
+
+

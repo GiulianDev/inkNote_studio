@@ -41,7 +41,9 @@ import {
   collectSubtreeSummary,
   computeLibraryControlsVisibility,
   normalizeNotebookMetadataUpdate,
-  resolveLibraryMobileControlsState
+  resolveLibraryMobileControlsState,
+  resolveLibraryCardSizeConfig,
+  stepLibraryCardSize
 } from './library-helpers.js';
 import { createFolderCardElement, createNotebookCardElement } from './library-cards.js';
 import {
@@ -167,12 +169,39 @@ function _getSelectionActionsController() {
 // CONTROLLI & BREADCRUMBS
 // ============================================================
 
-function _applyGridDisplayClasses(grid, viewMode, shouldHide) {
-  if (!grid) return;
-  if (viewMode === 'list') {
-    grid.className = `${shouldHide ? 'hidden' : 'flex'} flex-col gap-1.5 min-w-0`;
-  } else {
-    grid.className = `${shouldHide ? 'hidden' : 'grid'} grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-4 min-w-0`;
+function _applyGridDisplayClasses(grid, viewMode, shouldHide, cardSize = getSettings().libraryCardSize) {
+  if (!grid) return null;
+  const cfg = resolveLibraryCardSizeConfig(cardSize, viewMode);
+  grid.dataset.cardSize = cfg.size;
+  grid.className = `${shouldHide ? 'hidden' : cfg.displayModeClass} ${cfg.containerLayoutClasses} min-w-0`;
+  return cfg;
+}
+
+function _syncLibrarySizeBarToUI() {
+  const bar = document.getElementById('librarySizeBar');
+  if (!bar) return;
+
+  const s = getSettings();
+  const viewMode = s.libraryViewMode === 'list' ? 'list' : 'grid';
+  const cfg = resolveLibraryCardSizeConfig(s.libraryCardSize, viewMode);
+  const hasItems = _cachedFolders.length > 0 || _cachedNotebooks.length > 0;
+  const shouldShow = !_externalLoadingActive && !_lastRenderIsEmpty && hasItems && !_selectionMode;
+
+  bar.classList.toggle('hidden', !shouldShow);
+
+  const decBtn = document.getElementById('librarySizeDecBtn');
+  const incBtn = document.getElementById('librarySizeIncBtn');
+  const resetBtn = document.getElementById('librarySizeResetBtn');
+  const labelEl = document.getElementById('librarySizeLabel');
+
+  if (labelEl) labelEl.textContent = cfg.shortLabel;
+  if (decBtn) decBtn.disabled = !cfg.canDecrease;
+  if (incBtn) incBtn.disabled = !cfg.canIncrease;
+  if (resetBtn) {
+    resetBtn.title = cfg.isDefault
+      ? `Dimensione ${cfg.label} (predefinita)`
+      : `Dimensione: ${cfg.label} · Clicca per ripristinare Medio`;
+    resetBtn.setAttribute('aria-label', `Dimensione attuale ${cfg.label}, ripristina Medio`);
   }
 }
 
@@ -182,7 +211,8 @@ function _applyLibraryLoadingDOM() {
   const subEl = document.getElementById('libraryLoadingSubtitle');
   const emptyMsg = document.getElementById('emptyLibraryMessage');
   const grid = document.getElementById('notebooksGrid');
-  const viewMode = getSettings().libraryViewMode === 'list' ? 'list' : 'grid';
+  const s = getSettings();
+  const viewMode = s.libraryViewMode === 'list' ? 'list' : 'grid';
 
   if (loadingEl) {
     if (titleEl && _loadingTitleText) titleEl.textContent = _loadingTitleText;
@@ -192,15 +222,16 @@ function _applyLibraryLoadingDOM() {
   }
 
   if (_externalLoadingActive) {
-    _applyGridDisplayClasses(grid, viewMode, true);
+    _applyGridDisplayClasses(grid, viewMode, true, s.libraryCardSize);
     if (emptyMsg) {
       emptyMsg.classList.add('hidden');
       emptyMsg.classList.remove('flex');
     }
   } else {
-    _applyGridDisplayClasses(grid, viewMode, _lastRenderIsEmpty);
+    _applyGridDisplayClasses(grid, viewMode, _lastRenderIsEmpty, s.libraryCardSize);
     _updateEmptyState({ isVisible: _lastRenderIsEmpty, ..._lastEmptyMeta });
   }
+  _syncLibrarySizeBarToUI();
 }
 
 export function setLibraryLoading(active, {
@@ -260,7 +291,8 @@ function _syncLibraryControlsToUI() {
   document.getElementById('libraryViewListBtn')?.classList.toggle('active', viewMode === 'list');
 
   const grid = document.getElementById('notebooksGrid');
-  _applyGridDisplayClasses(grid, viewMode, _externalLoadingActive || _lastRenderIsEmpty);
+  _applyGridDisplayClasses(grid, viewMode, _externalLoadingActive || _lastRenderIsEmpty, s.libraryCardSize);
+  _syncLibrarySizeBarToUI();
 
   const searchInput = document.getElementById('librarySearchInput');
   const clearBtn = document.getElementById('librarySearchClearBtn');
@@ -490,6 +522,7 @@ function _enterSelectionMode(initial = null) {
 
   closeAllAuthDropdowns();
   _syncHeaderModeUI();
+  _syncLibrarySizeBarToUI();
   _applySelectionStateToCards();
   _updateSelectionBar();
 }
@@ -500,6 +533,7 @@ function _exitSelectionMode() {
   selectedFolderIds.clear();
 
   _syncHeaderModeUI();
+  _syncLibrarySizeBarToUI();
   _applySelectionStateToCards();
 }
 
@@ -1465,14 +1499,32 @@ export function bindLibraryUI() {
     renderLibraryView();
   });
 
+  const applyCardSizeStep = (delta) => {
+    const current = resolveLibraryCardSizeConfig(getSettings().libraryCardSize).size;
+    const next = stepLibraryCardSize(current, delta);
+    if (next === current) return;
+    updateSettings({ libraryCardSize: next });
+  };
+  document.getElementById('librarySizeDecBtn')?.addEventListener('click', () => applyCardSizeStep(-1));
+  document.getElementById('librarySizeIncBtn')?.addEventListener('click', () => applyCardSizeStep(1));
+  document.getElementById('librarySizeResetBtn')?.addEventListener('click', () => {
+    const current = resolveLibraryCardSizeConfig(getSettings().libraryCardSize).size;
+    if (current === 'medium') return;
+    updateSettings({ libraryCardSize: 'medium' });
+  });
+
   onSettingsChanged(({ changed }) => {
     if (
       changed.includes('librarySortBy') ||
       changed.includes('librarySortDir') ||
       changed.includes('libraryOnlyFavorites') ||
-      changed.includes('libraryViewMode')
+      changed.includes('libraryViewMode') ||
+      changed.includes('libraryCardSize')
     ) {
       _syncLibraryControlsToUI();
+      if (changed.includes('libraryCardSize')) {
+        requestAnimationFrame(() => _syncLibraryScrollState?.());
+      }
     }
     if (
       changed.includes('libraryShowTextBelow') ||
@@ -1558,6 +1610,7 @@ export function bindLibraryUI() {
         if (sbw !== scrollState.lastScrollbarWidth) {
           scrollState.lastScrollbarWidth = sbw;
           controlsWrap.style.setProperty('--lib-scrollbar-w', `${sbw}px`);
+          document.getElementById('librarySizeBar')?.style.setProperty('--lib-scrollbar-w', `${sbw}px`);
         }
       }
       return scrollState.controlsHeight;
@@ -1656,7 +1709,7 @@ export function bindLibraryUI() {
   document.addEventListener('click', (e) => {
     if (!_selectionMode) return;
     if (isAnyModalOpen()) return;
-    if (e.target.closest('.notebook-card, .folder-card, #libraryHeader, #libraryControlsWrap, #librarySelectionBar, #libraryMobileMenu')) return;
+    if (e.target.closest('.notebook-card, .folder-card, #libraryHeader, #libraryControlsWrap, #librarySelectionBar, #libraryMobileMenu, #librarySizeBar')) return;
     _exitSelectionMode();
   });
 

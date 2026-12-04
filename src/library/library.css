@@ -1842,3 +1842,435 @@ body.dark .library-dnd-ghost-title {
   border-radius: 9999px;
   box-shadow: var(--ink-elevation-float);
 }
+
+/* --- Barra flottante dimensione quaderni e raccolte --- */
+.lib-size-bar:not(.hidden) {
+  display: inline-flex;
+}
+
+.lib-size-bar {
+  position: absolute;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  right: max(14px, calc(14px + var(--lib-scrollbar-w, 0px)));
+  z-index: 25;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--ink-text-secondary);
+  border: 1px solid var(--ink-border);
+  box-shadow: var(--ink-elevation-float, 0 6px 20px -6px rgba(15, 23, 42, 0.16));
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity 0.18s ease, transform 0.18s ease, border-color 0.15s ease;
+}
+
+body.dark .lib-size-bar {
+  background: rgba(24, 25, 28, 0.94);
+  border-color: var(--ink-border);
+  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.48);
+}
+
+body.library-dnd-active .lib-size-bar {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+}
+
+@media (max-width: 639px) {
+  .lib-size-bar {
+    bottom: max(10px, env(safe-area-inset-bottom, 0px));
+    right: max(12px, calc(12px + var(--lib-scrollbar-w, 0px)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lib-size-bar,
+  .lib-size-btn,
+  .lib-size-label-btn {
+    transition: none;
+  }
+}
+
+.lib-size-btn,
+.lib-size-label-btn {
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  color: var(--ink-text-secondary);
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, transform 0.1s ease, opacity 0.12s ease;
+}
+
+.lib-size-btn {
+  width: 26px;
+}
+
+.lib-size-label-btn {
+  gap: 4px;
+  min-width: 42px;
+  padding: 0 7px;
+  font-family: var(--ink-font-mono, ui-monospace, monospace);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ink-text-primary);
+}
+
+.lib-size-btn:hover:not(:disabled),
+.lib-size-label-btn:hover:not(:disabled) {
+  background: var(--ink-bg-subtle);
+  color: var(--ink-text-primary);
+}
+
+.lib-size-label-btn:hover:not(:disabled) {
+  background: var(--ink-accent-soft);
+  color: var(--ink-accent-text);
+}
+
+.lib-size-btn:active:not(:disabled),
+.lib-size-label-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.lib-size-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+.lib-size-btn:focus-visible,
+.lib-size-label-btn:focus-visible {
+  outline: 2px solid var(--ink-accent);
+  outline-offset: 1px;
+}
+
+/* --- Scala proporzionale card in Griglia & Lista (#notebooksGrid[data-card-size]) --- */
+#notebooksGrid[data-card-size="small"] .notebook-card:not(.is-list-item),
+#notebooksGrid[data-card-size="small"] .folder-card:not(.is-list-item) {
+  gap: 5px;
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-spine {
+  width: 8px;
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-page-preview-stage {
+  left: 8px;
+  right: 3px;
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-paper-edge {
+  width: 3px;
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-cover-label {
+  left: 14%;
+  right: 8%;
+  top: 25%;
+  min-height: 30px;
+  padding: 4px 6px;
+  border-radius: 5px;
+}
+
+#notebooksGrid[data-card-size="small"] .folder-cover-label {
+  left: 7px;
+  right: 7px;
+  top: 22px;
+  padding: 4px 6px;
+  border-radius: 5px;
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-cover-title,
+#notebooksGrid[data-card-size="small"] .folder-cover-title {
+  font-size: 9.5px;
+  line-height: 1.2;
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-cover-footer,
+#notebooksGrid[data-card-size="small"] .folder-cover-footer {
+  padding: 12px 7px 5px 11px;
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-cover.is-page-preview .notebook-cover-footer {
+  left: 8px;
+  right: 3px;
+  padding: 14px 5px 4px 6px;
+}
+
+#notebooksGrid[data-card-size="small"] .folder-cover-footer {
+  padding-left: 7px;
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-cover-title-line {
+  font-size: 9.5px;
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-cover-meta-line,
+#notebooksGrid[data-card-size="small"] .folder-cover-meta-line,
+#notebooksGrid[data-card-size="small"] .notebook-cover-path-line,
+#notebooksGrid[data-card-size="small"] .folder-cover-path-line {
+  font-size: 8.5px;
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-card:not(.is-list-item) .notebook-title,
+#notebooksGrid[data-card-size="small"] .folder-card:not(.is-list-item) .folder-name {
+  font-size: 11.5px;
+  line-height: 1.24;
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-card:not(.is-list-item) .notebook-date,
+#notebooksGrid[data-card-size="small"] .folder-card:not(.is-list-item) .folder-meta {
+  font-size: 10px;
+}
+
+#notebooksGrid[data-card-size="small"] .folder-tab-ear {
+  height: 8px;
+}
+
+#notebooksGrid[data-card-size="small"] .folder-back {
+  top: 7px;
+}
+
+#notebooksGrid[data-card-size="small"] .folder-peek-area {
+  left: 7px;
+  right: 7px;
+  top: 10px;
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-cover .dnd-drag-handle.is-notebook,
+#notebooksGrid[data-card-size="small"] .notebook-cover .favorite-nb-btn,
+#notebooksGrid[data-card-size="small"] .notebook-cover .nb-action-btn,
+#notebooksGrid[data-card-size="small"] .folder-cover .dnd-drag-handle.is-folder,
+#notebooksGrid[data-card-size="small"] .folder-cover .folder-action-btn {
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-cover .dnd-drag-handle.is-notebook svg,
+#notebooksGrid[data-card-size="small"] .notebook-cover .favorite-nb-btn svg,
+#notebooksGrid[data-card-size="small"] .notebook-cover .nb-action-btn svg,
+#notebooksGrid[data-card-size="small"] .folder-cover .dnd-drag-handle.is-folder svg,
+#notebooksGrid[data-card-size="small"] .folder-cover .folder-action-btn svg {
+  width: 10px;
+  height: 10px;
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-cover .dnd-drag-handle.is-notebook {
+  top: 4px;
+  left: 10px;
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-cover .favorite-nb-btn {
+  top: 4px;
+  left: 29px;
+}
+
+#notebooksGrid[data-card-size="small"] .folder-cover .dnd-drag-handle.is-folder {
+  top: 4px;
+  left: 4px;
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-actions,
+#notebooksGrid[data-card-size="small"] .folder-actions:not(.is-list) {
+  top: 4px;
+  right: 4px;
+  gap: 1.5px;
+}
+
+#notebooksGrid[data-card-size="small"] .selection-dot:not(.is-list) {
+  top: 5px;
+  right: 5px;
+  width: 18px;
+  height: 18px;
+}
+
+/* Large — Griglia */
+#notebooksGrid[data-card-size="large"] .notebook-card:not(.is-list-item),
+#notebooksGrid[data-card-size="large"] .folder-card:not(.is-list-item) {
+  gap: 9px;
+}
+
+@media (max-width: 639px) {
+  #notebooksGrid[data-card-size="large"] .notebook-card:not(.is-list-item),
+  #notebooksGrid[data-card-size="large"] .folder-card:not(.is-list-item) {
+    max-width: 280px;
+    width: 100%;
+    margin-inline: auto;
+  }
+}
+
+#notebooksGrid[data-card-size="large"] .notebook-spine {
+  width: 14px;
+}
+
+#notebooksGrid[data-card-size="large"] .notebook-page-preview-stage {
+  left: 14px;
+  right: 5px;
+}
+
+#notebooksGrid[data-card-size="large"] .notebook-paper-edge {
+  width: 5px;
+}
+
+#notebooksGrid[data-card-size="large"] .notebook-cover.is-page-preview .notebook-cover-footer {
+  left: 14px;
+  right: 5px;
+}
+
+#notebooksGrid[data-card-size="large"] .notebook-cover-label {
+  min-height: 52px;
+  padding: 8px 12px;
+  border-radius: 7px;
+}
+
+#notebooksGrid[data-card-size="large"] .folder-cover-label {
+  left: 12px;
+  right: 12px;
+  top: 42px;
+  padding: 8px 12px;
+  border-radius: 7px;
+}
+
+#notebooksGrid[data-card-size="large"] .notebook-cover-title,
+#notebooksGrid[data-card-size="large"] .folder-cover-title {
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+
+#notebooksGrid[data-card-size="large"] .notebook-cover-title-line {
+  font-size: 12.5px;
+}
+
+#notebooksGrid[data-card-size="large"] .notebook-cover-meta-line,
+#notebooksGrid[data-card-size="large"] .folder-cover-meta-line {
+  font-size: 11px;
+}
+
+#notebooksGrid[data-card-size="large"] .notebook-card:not(.is-list-item) .notebook-title,
+#notebooksGrid[data-card-size="large"] .folder-card:not(.is-list-item) .folder-name {
+  font-size: 14.5px;
+  line-height: 1.32;
+}
+
+#notebooksGrid[data-card-size="large"] .notebook-card:not(.is-list-item) .notebook-date,
+#notebooksGrid[data-card-size="large"] .folder-card:not(.is-list-item) .folder-meta {
+  font-size: 12px;
+}
+
+#notebooksGrid[data-card-size="large"] .folder-tab-ear {
+  height: 13px;
+}
+
+#notebooksGrid[data-card-size="large"] .folder-back {
+  top: 11px;
+}
+
+/* Small — Vista Lista */
+#notebooksGrid[data-card-size="small"] .notebook-card.is-list-item,
+#notebooksGrid[data-card-size="small"] .folder-card.is-list-item {
+  padding: 6px 10px;
+  gap: 9px;
+  border-radius: 8px;
+}
+
+#notebooksGrid[data-card-size="small"] .list-row-thumb {
+  width: 22px;
+  height: 28px;
+}
+
+#notebooksGrid[data-card-size="small"] .list-row-thumb.is-folder {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+}
+
+#notebooksGrid[data-card-size="small"] .list-row-thumb.is-folder svg {
+  width: 14px;
+  height: 14px;
+}
+
+#notebooksGrid[data-card-size="small"] .list-row-spine {
+  width: 3px;
+}
+
+#notebooksGrid[data-card-size="small"] .list-row-page-canvas {
+  left: 3px;
+  width: calc(100% - 3px);
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-card.is-list-item .notebook-title,
+#notebooksGrid[data-card-size="small"] .folder-card.is-list-item .folder-name {
+  font-size: 12.5px;
+}
+
+#notebooksGrid[data-card-size="small"] .notebook-card.is-list-item .notebook-date,
+#notebooksGrid[data-card-size="small"] .folder-card.is-list-item .folder-meta {
+  font-size: 10.5px;
+}
+
+#notebooksGrid[data-card-size="small"] .favorite-nb-btn.is-list,
+#notebooksGrid[data-card-size="small"] .nb-action-btn.is-list,
+#notebooksGrid[data-card-size="small"] .delete-nb-btn.is-list,
+#notebooksGrid[data-card-size="small"] .folder-actions.is-list .folder-action-btn {
+  width: 23px;
+  height: 23px;
+}
+
+/* Large — Vista Lista */
+#notebooksGrid[data-card-size="large"] .notebook-card.is-list-item,
+#notebooksGrid[data-card-size="large"] .folder-card.is-list-item {
+  padding: 12px 14px;
+  gap: 14px;
+  border-radius: 12px;
+}
+
+#notebooksGrid[data-card-size="large"] .list-row-thumb {
+  width: 38px;
+  height: 50px;
+  border-radius: 3px 6px 6px 3px;
+}
+
+#notebooksGrid[data-card-size="large"] .list-row-thumb.is-folder {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+}
+
+#notebooksGrid[data-card-size="large"] .list-row-thumb.is-folder svg {
+  width: 20px;
+  height: 20px;
+}
+
+#notebooksGrid[data-card-size="large"] .list-row-spine {
+  width: 5px;
+}
+
+#notebooksGrid[data-card-size="large"] .list-row-page-canvas {
+  left: 5px;
+  width: calc(100% - 5px);
+}
+
+#notebooksGrid[data-card-size="large"] .notebook-card.is-list-item .notebook-title,
+#notebooksGrid[data-card-size="large"] .folder-card.is-list-item .folder-name {
+  font-size: 14.5px;
+}
+
+#notebooksGrid[data-card-size="large"] .notebook-card.is-list-item .notebook-date,
+#notebooksGrid[data-card-size="large"] .folder-card.is-list-item .folder-meta {
+  font-size: 12px;
+}
+
+#notebooksGrid[data-card-size="large"] .favorite-nb-btn.is-list,
+#notebooksGrid[data-card-size="large"] .nb-action-btn.is-list,
+#notebooksGrid[data-card-size="large"] .delete-nb-btn.is-list,
+#notebooksGrid[data-card-size="large"] .folder-actions.is-list .folder-action-btn {
+  width: 30px;
+  height: 30px;
+}
+

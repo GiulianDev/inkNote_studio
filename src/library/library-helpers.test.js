@@ -21,8 +21,12 @@ import {
   normalizeNotebookMetadataUpdate,
   resolveNotebookThumbnailAppearance,
   buildNotebookThumbnailCacheKey,
-  resolveLibraryMobileControlsState
+  resolveLibraryMobileControlsState,
+  LIBRARY_CARD_SIZES,
+  resolveLibraryCardSizeConfig,
+  stepLibraryCardSize
 } from './library-helpers.js';
+import { normalizeLibraryCardSize } from '../shared/core/app-settings.js';
 
 test('getFolderPath & formatFolderPathLabel build hierarchy and guard against cycles', () => {
   const folders = [
@@ -374,4 +378,47 @@ test('resolveLibraryMobileControlsState manages compact mobile drawer and active
     favActive: false
   });
 });
+
+test('resolveLibraryCardSizeConfig, stepLibraryCardSize & normalizeLibraryCardSize manage grid/list sizes cleanly', () => {
+  assert.deepEqual(LIBRARY_CARD_SIZES, ['small', 'medium', 'large']);
+  assert.equal(normalizeLibraryCardSize('small'), 'small');
+  assert.equal(normalizeLibraryCardSize('large'), 'large');
+  assert.equal(normalizeLibraryCardSize('giant'), 'medium');
+  assert.equal(normalizeLibraryCardSize(undefined), 'medium');
+
+  const smallGrid = resolveLibraryCardSizeConfig('small', 'grid');
+  assert.equal(smallGrid.size, 'small');
+  assert.equal(smallGrid.shortLabel, 'S');
+  assert.equal(smallGrid.label, 'Piccolo');
+  assert.equal(smallGrid.canDecrease, false);
+  assert.equal(smallGrid.canIncrease, true);
+  assert.equal(smallGrid.isDefault, false);
+  assert.equal(smallGrid.displayModeClass, 'grid');
+  assert.match(smallGrid.containerLayoutClasses, /\bgrid-cols-3\b/);
+  assert.match(smallGrid.containerLayoutClasses, /\bxl:grid-cols-9\b/);
+
+  const medGrid = resolveLibraryCardSizeConfig('invalid', 'grid');
+  assert.equal(medGrid.size, 'medium');
+  assert.equal(medGrid.shortLabel, 'M');
+  assert.equal(medGrid.canDecrease, true);
+  assert.equal(medGrid.canIncrease, true);
+  assert.equal(medGrid.isDefault, true);
+  assert.match(medGrid.containerLayoutClasses, /\bgrid-cols-2\b/);
+  assert.match(medGrid.containerLayoutClasses, /\bxl:grid-cols-7\b/);
+
+  const largeList = resolveLibraryCardSizeConfig('large', 'list');
+  assert.equal(largeList.size, 'large');
+  assert.equal(largeList.shortLabel, 'L');
+  assert.equal(largeList.canDecrease, true);
+  assert.equal(largeList.canIncrease, false);
+  assert.equal(largeList.displayModeClass, 'flex');
+  assert.match(largeList.containerLayoutClasses, /\bflex-col\b/);
+
+  assert.equal(stepLibraryCardSize('medium', 1), 'large');
+  assert.equal(stepLibraryCardSize('large', 1), 'large');
+  assert.equal(stepLibraryCardSize('medium', -1), 'small');
+  assert.equal(stepLibraryCardSize('small', -1), 'small');
+  assert.equal(stepLibraryCardSize('small', 0), 'small');
+});
+
 

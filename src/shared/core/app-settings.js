@@ -57,11 +57,12 @@ export const DEFAULT_SETTINGS = {
   mainMenuHidden:    [],  // max 2 (min 3 visibili)
   writingToolsOrder: ['marker', 'pencil', 'pen', 'highlighter'],
 
-  // Preferenze libreria (ordinamento, filtro preferiti, vista & testo sotto cover)
+  // Preferenze libreria (ordinamento, filtro preferiti, vista, dimensione card & testo sotto cover)
   librarySortBy: 'updatedAt', // 'updatedAt' | 'createdAt' | 'title' | 'pageCount'
   librarySortDir: 'desc',     // 'asc' | 'desc'
   libraryOnlyFavorites: false,
   libraryViewMode: 'grid',    // 'grid' | 'list'
+  libraryCardSize: 'medium',  // 'small' | 'medium' | 'large'
   libraryShowTextBelow: true,
   libraryShowPagePreview: false
 };
@@ -70,6 +71,10 @@ export const DEFAULT_SETTINGS = {
 let _current = null;
 
 export function normalizeUndoRedoSize(size) {
+  return (size === 'small' || size === 'large') ? size : 'medium';
+}
+
+export function normalizeLibraryCardSize(size) {
   return (size === 'small' || size === 'large') ? size : 'medium';
 }
 
@@ -136,6 +141,7 @@ function _normalizeSettings(raw) {
   out.librarySortDir = out.librarySortDir === 'asc' ? 'asc' : 'desc';
   out.libraryOnlyFavorites = !!out.libraryOnlyFavorites;
   out.libraryViewMode = out.libraryViewMode === 'list' ? 'list' : 'grid';
+  out.libraryCardSize = normalizeLibraryCardSize(out.libraryCardSize);
   out.libraryShowTextBelow = !!out.libraryShowTextBelow;
   out.libraryShowPagePreview = !!out.libraryShowPagePreview;
 

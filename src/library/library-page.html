@@ -198,7 +198,7 @@
     <div id="libraryContentStage" class="relative flex-1 min-h-0 w-full overflow-hidden">
 
     <!-- BARRA CONTROLLI LIBRERIA IN OVERLAY: breadcrumb + cerca + preferiti + ordinamento + vista -->
-    <div id="libraryControlsWrap" class="absolute top-0 left-0 z-20 bg-[#F7F7F8]/95 dark:bg-[#111214]/95 backdrop-blur-md px-3 sm:px-6 md:px-10 py-1.5 sm:pt-3.5 sm:pb-3">
+    <div id="libraryControlsWrap" class="absolute top-0 left-0 z-20 bg-[#F7F7F8]/95 dark:bg-[#111214]/95 backdrop-blur-md px-3 sm:px-6 md:px-10 py-1 sm:pt-3.5 sm:pb-3">
     <div id="libraryControlsBar" class="max-w-6xl w-full mx-auto flex flex-col gap-1.5 sm:gap-2">
         <div class="flex items-center justify-between gap-2 min-w-0">
             <div class="flex items-center gap-2 min-w-0 flex-1">
@@ -309,7 +309,7 @@
     </div>
 
     <!-- SEZIONE SCROLLABILE QUADERNI E RACCOLTE -->
-    <div id="libraryNotebooksScroll" class="h-full w-full overflow-y-auto overflow-x-hidden custom-scrollbar px-4 sm:px-6 md:px-10 pb-6 sm:pb-10 flex flex-col">
+    <div id="libraryNotebooksScroll" class="h-full w-full overflow-y-auto overflow-x-hidden custom-scrollbar px-4 sm:px-6 md:px-10 pb-16 sm:pb-20 flex flex-col">
     <div class="max-w-6xl w-full mx-auto flex-1 min-w-0">
         <div id="libraryLoadingState" class="flex flex-col items-center justify-center py-20 text-center text-slate-500 dark:text-slate-400" role="status" aria-live="polite">
           <span class="w-8 h-8 rounded-full border-[2.5px] border-indigo-600 dark:border-indigo-400 border-t-transparent animate-spin mb-3" aria-hidden="true"></span>
@@ -327,6 +327,27 @@
         <p id="emptyLibrarySubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Clicca su "Nuovo Quaderno" per iniziare a prendere appunti.</p>
         </div>
     </div>
+    </div>
+
+    <!-- BARRA FLOTTANTE DIMENSIONE QUADERNI E RACCOLTE -->
+    <div id="librarySizeBar" class="lib-size-bar hidden" role="group" aria-label="Dimensione quaderni e raccolte">
+        <button id="librarySizeDecBtn" type="button" class="lib-size-btn" title="Riduci dimensione" aria-label="Riduci dimensione quaderni e raccolte">
+            <svg class="w-3.5 h-3.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M5 12h14"/>
+            </svg>
+        </button>
+        <button id="librarySizeResetBtn" type="button" class="lib-size-label-btn" title="Dimensione media (predefinita)" aria-label="Ripristina dimensione media">
+            <svg class="w-3 h-3 shrink-0 opacity-75 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/>
+                <rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>
+            </svg>
+            <span id="librarySizeLabel" class="tabular-nums">M</span>
+        </button>
+        <button id="librarySizeIncBtn" type="button" class="lib-size-btn" title="Aumenta dimensione" aria-label="Aumenta dimensione quaderni e raccolte">
+            <svg class="w-3.5 h-3.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M5 12h14"/><path d="M12 5v14"/>
+            </svg>
+        </button>
     </div>
     </div>
     </div>
