@@ -2,8 +2,8 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.3.25",
-  "builtAt": "2026-12-05T10:33:16.128Z",
+  "version": "0.3.26",
+  "builtAt": "2026-12-05T10:34:01.283Z",
   "date": "2026-12-05",
   "currentNotes": [
     "**Separazione controlli Stabilizzazione live e Arrotondamento post-tratto (`ink-calibration.js`, `tool-shared.js`, `toolbar-settings.js`, `toolbar.html`, `toolbar.js`, `editor.js`, `ui-bindings.js`, `state.js`, `sync-helpers.js`)**:",
@@ -11,7 +11,7 @@ export const RELEASE_INFO = Object.freeze({
     "Aggiunta migrazione automatica retrocompatibile per quaderni esistenti (`toolbar-settings.js`), persistenza in Cloud Sync (`sync-helpers.js`) e nuovi unit test (`ink-calibration.test.js`, `toolbar-settings.test.js`, `sync-helpers.test.js`)."
   ],
   "notesSourceVersion": "0.3.25",
-  "hasExactChangelog": true,
+  "hasExactChangelog": false,
   "releases": [
     {
       "version": "0.3.25",
