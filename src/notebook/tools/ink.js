@@ -202,18 +202,17 @@ export function moveInkStroke(pageData, e) {
   pushPointsToBatch(points);
   scheduleFlush(pageData);
 
-  if (isPredictionSupported(e)) {
-    const predicted = e.getPredictedEvents();
+  if (e.pointerType === 'pen' && !state.scribbleMode) {
+    const predicted = isPredictionSupported(e) ? e.getPredictedEvents() : null;
     const pending = getPendingBatchPoints();
     const latestStrokePt = state.currentStroke?.points?.length
       ? state.currentStroke.points[state.currentStroke.points.length - 1]
       : null;
     const hasPredicted = Array.isArray(predicted) && predicted.length > 0;
-    const hasVisibleBridge = state.platform?.family === 'desktop' &&
-      pending.length > 0 &&
+    const hasVisibleBridge = pending.length > 0 &&
       latestStrokePt &&
       fastHypot(pending[pending.length - 1].x - latestStrokePt.x, pending[pending.length - 1].y - latestStrokePt.y) >= 0.75;
-    if (hasPredicted || hasVisibleBridge) {
+    if (hasPredicted || hasVisibleBridge || (state.currentStroke?.points?.length >= 2)) {
       drawPredictions(pageData, hasPredicted ? predicted : [], getCanvasRect(pageData.canvas), pending);
     }
   }

@@ -32,15 +32,6 @@ const DEFAULT_MAX_RENDER_DPR = 4;
 const DEFAULT_MAX_ZOOM_DPR_BOOST = 1.3;
 const IOS_MAX_CANVAS_PIXELS = 13_500_000;
 
-function _getBaseOverlayDpr() {
-  const deviceDpr = state.platform.dpr || window.devicePixelRatio || 1;
-  const rendering = getDeviceProfile(state.platform?.family).rendering;
-  const maxOverlay = rendering.maxOverlayDpr != null
-    ? rendering.maxOverlayDpr
-    : (state.platform.isIOS ? 2 : 1.5);
-  return Math.min(deviceDpr, maxOverlay);
-}
-
 class PageSlot {
   constructor() {
     this.canvas = document.createElement('canvas');
@@ -266,9 +257,7 @@ function _resizeSlot(slot, page, cachedVpRect = null, opts = {}) {
   const maxOverlay = rendering.maxOverlayDpr != null
     ? rendering.maxOverlayDpr
     : (state.platform.isIOS ? 2 : 1.5);
-  const oDpr = (state.platform?.family === 'ios' || state.platform?.family === 'desktop')
-    ? Math.min(dpr, maxOverlay)
-    : Math.min(dpr, _getBaseOverlayDpr());
+  const oDpr = Math.min(dpr, maxOverlay);
   const oW = Math.floor(PAGE_WIDTH * oDpr);
   const oH = Math.floor(PAGE_HEIGHT * oDpr);
 

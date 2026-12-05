@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import {
   PREDICTION_ALPHA,
   acquirePredictionContext,
-  computePredictionPolylinePoints
+  computePredictionPolylinePoints,
+  computeKinematicPredictionPoints,
+  computeTaperedPredictionSegments
 } from './prediction.js';
 import { PAGE_WIDTH, PAGE_HEIGHT } from './canvas-helpers.js';
 
@@ -61,5 +63,48 @@ describe('prediction context & polyline bridging', () => {
     assert.equal(poly.maxY, 144);
 
     assert.equal(computePredictionPolylinePoints(lastPoint, [], [], rect), null);
+  });
+
+  it('synthesizes clamped kinematic lookahead points only when moving consistently', () => {
+    const moving = [
+      { x: 100, y: 100, timeStamp: 1000 },
+      { x: 108, y: 102, timeStamp: 1008 },
+      { x: 117, y: 104, timeStamp: 1016 }
+    ];
+    const kin = computeKinematicPredictionPoints(moving, []);
+    assert.equal(kin.length, 2);
+    assert.ok(kin[0][0] > 117 && kin[1][0] > kin[0][0]);
+    assert.ok(Math.hypot(kin[1][0] - 117, kin[1][1] - 104) <= 28.01);
+
+    // Stationary micro-jitter must not emit fake lookahead
+    const stationary = [
+      { x: 100, y: 100, timeStamp: 1000 },
+      { x: 100.3, y: 100.2, timeStamp: 1008 }
+    ];
+    assert.deepEqual(computeKinematicPredictionPoints(stationary, []), []);
+
+    // Sharp reversal must suppress overshoot
+    const reversal = [
+      { x: 100, y: 100, timeStamp: 1000 },
+      { x: 120, y: 100, timeStamp: 1008 },
+      { x: 110, y: 100, timeStamp: 1016 }
+    ];
+    assert.deepEqual(computeKinematicPredictionPoints(reversal, []), []);
+  });
+
+  it('produces smooth midpoint quadratic segments with progressive tip tapering for pen', () => {
+    const pts = [[0, 0], [10, 2], [22, 10], [34, 24]];
+    const segs = computeTaperedPredictionSegments(pts, 4.0, { tool: 'pen' });
+    assert.equal(segs.length, 3);
+    assert.equal(segs[0].width, 4.0);
+    assert.ok(segs[1].width < segs[0].width);
+    assert.ok(segs[2].width < segs[1].width);
+    // Continuity from segment end to next segment start
+    assert.equal(segs[0].x1, segs[1].x0);
+    assert.equal(segs[1].x1, segs[2].x0);
+
+    // Highlighter stays constant width
+    const hlSegs = computeTaperedPredictionSegments(pts, 12.0, { tool: 'highlighter' });
+    assert.ok(hlSegs.every((s) => s.width === 12.0));
   });
 });

@@ -61,15 +61,53 @@ function getSpeedNorm(pt) {
   return Math.min(1, pt.speed / 8);
 }
 
-function getTaper(idx, n, tool, includeExit = true) {
+export function computeDynamicExitTaper(pts, idx, tool, includeExit = true, nOverride = null) {
+  const n = Array.isArray(pts) ? pts.length : (nOverride || 0);
   if (tool !== 'pen' || n < 5) return 1.0;
   if (idx === 0) return 0.86;
   if (idx === 1) return 0.94;
-  if (includeExit) {
+  if (!includeExit || idx < n - 3) return 1.0;
+
+  if (!Array.isArray(pts)) {
     if (idx === n - 1) return 0.84;
     if (idx === n - 2) return 0.94;
+    return 1.0;
   }
+
+  const pLast = pts[n - 1];
+  const pPrev = pts[n - 2];
+  const sLast = Number.isFinite(pLast?.speed) ? pLast.speed : 0;
+  const sPrev = Number.isFinite(pPrev?.speed) ? pPrev.speed : 0;
+  const peakSpeed = Math.max(sLast, sPrev * 0.9);
+
+  let speedFactor;
+  if (peakSpeed > 0) {
+    speedFactor = Math.min(1, peakSpeed / 9.0);
+  } else {
+    const endDist = fastHypot((pLast?.x || 0) - (pPrev?.x || 0), (pLast?.y || 0) - (pPrev?.y || 0));
+    speedFactor = endDist > 2.0 ? Math.min(1, (endDist - 1.5) / 14.0) : 0;
+  }
+
+  const pRefA = Number.isFinite(pts[n - 4]?.pressure) ? pts[n - 4].pressure : 0.5;
+  const pRefB = Number.isFinite(pts[n - 3]?.pressure) ? pts[n - 3].pressure : pRefA;
+  const pAnchor = Math.max(pRefA, pRefB);
+  const pTip = Number.isFinite(pLast?.pressure) ? pLast.pressure : pAnchor;
+  const pPreTip = Number.isFinite(pPrev?.pressure) ? pPrev.pressure : pTip;
+  const pEndMin = Math.min(pTip, pPreTip);
+  const relDrop = pAnchor > pEndMin
+    ? Math.min(1, (pAnchor - pEndMin) / Math.max(0.12, pAnchor))
+    : 0;
+
+  const intensity = Math.min(1, Math.max(0, speedFactor * 0.62 + relDrop * 0.52));
+
+  if (idx === n - 1) return 0.96 - 0.58 * intensity;
+  if (idx === n - 2) return 0.98 - 0.32 * intensity;
+  if (idx === n - 3) return 1.00 - 0.12 * intensity;
   return 1.0;
+}
+
+function getTaper(idx, n, tool, includeExit = true, pts = null) {
+  return computeDynamicExitTaper(pts, idx, tool, includeExit, n);
 }
 
 function getPointNibFactor(pts, idx, tool, minSpanPx = 0) {
@@ -345,7 +383,7 @@ export function computeFullStrokePointsAndWidths(
       pt.pressure,
       getTiltNorm(pt),
       getSpeedNorm(pt),
-      getTaper(i, n, stroke.tool, true),
+      getTaper(i, n, stroke.tool, true, renderPts),
       baseSize,
       inkParams
     );

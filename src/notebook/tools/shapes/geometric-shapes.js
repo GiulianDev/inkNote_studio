@@ -8,6 +8,7 @@
 
 import { distSqPointToSegment } from './arrow-recognition.js';
 import { trimStationaryTail } from '../ink-calibration.js';
+import { getDeviceProfile } from '../../platform/profiles/index.js';
 import { cleanIosShapePoints } from '../../platform/profiles/ios.js';
 
 /**
@@ -419,9 +420,12 @@ function _fitOrientedRectangle(uPts, verts, bboxDiag) {
 function _detectGeometricShapeIos(rawPoints, {
   allowCircle = true,
   allowRect = true,
-  allowTriangle = true
+  allowTriangle = true,
+  cleanShapePoints = cleanIosShapePoints
 } = {}) {
-  let pts = cleanIosShapePoints(rawPoints, 10.5);
+  let pts = typeof cleanShapePoints === 'function'
+    ? cleanShapePoints(rawPoints)
+    : cleanIosShapePoints(rawPoints, 10.5);
   if (!Array.isArray(pts) || pts.length < 8) return null;
 
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, pathLen = 0;
@@ -787,8 +791,14 @@ export function detectGeometricShape(rawPoints, {
 } = {}) {
   if (!allowCircle && !allowRect && !allowTriangle) return null;
   if (!Array.isArray(rawPoints) || rawPoints.length < 8) return null;
-  if (platform === 'ios') {
-    return _detectGeometricShapeIos(rawPoints, { allowCircle, allowRect, allowTriangle });
+  const profile = getDeviceProfile(platform);
+  if (profile?.recognition?.shapeDetection === 'ios-istraw-rdp') {
+    return _detectGeometricShapeIos(rawPoints, {
+      allowCircle,
+      allowRect,
+      allowTriangle,
+      cleanShapePoints: profile.recognition.cleanShapePoints
+    });
   }
 
   const pts = trimStationaryTail(rawPoints, 6.0);

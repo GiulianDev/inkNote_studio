@@ -11,10 +11,12 @@ import {
   androidProfile
 } from './index.js';
 import { cleanIosLinePoints, cleanIosShapePoints, cleanIosReleasePoints } from './ios.js';
+import { cleanAndroidLinePoints, cleanAndroidShapePoints, cleanAndroidReleasePoints } from './android.js';
 import {
   evaluateLineHoldCandidate,
   evaluateUltraStraightLineCandidate
 } from '../../tools/shapes/line-snap.js';
+import { detectGeometricShape } from '../../tools/shapes/geometric-shapes.js';
 import { computePlatformSegmentSteps } from '../../render/stroke-geometry.js';
 
 function makeLine(x0, y0, x1, y1, count = 24, wobbleAmp = 0) {
@@ -240,5 +242,65 @@ describe('platform profiles registry & Surface/iPadOS/Android separation', () =>
     const holdRes = evaluateLineHoldCandidate(pts, { platform: 'ios' });
     assert.ok(holdRes, 'iPadOS hold-to-snap should absorb tail cluster and lift-off slip');
     assert.ok(holdRes.end.x - holdRes.start.x >= 140);
+  });
+
+  it('brings Android profile to parity with continuous ribbon, HiDPI caps, sub-pixel dedup, cleaners, and RDP shape snap', () => {
+    assert.equal(androidProfile.rendering.useContinuousRibbon, true);
+    assert.equal(androidProfile.rendering.smoothPressurePass, true);
+    assert.ok(androidProfile.rendering.nibTangentMinSpanPx >= 4);
+    assert.equal(androidProfile.rendering.maxOverlayDpr, 2.5);
+    assert.equal(androidProfile.rendering.maxZoomDprBoost, 1.65);
+    assert.equal(androidProfile.rendering.maxRenderDpr, 3.6);
+    assert.equal(androidProfile.rendering.scratchMaxDim, 3200);
+
+    assert.equal(androidProfile.input.capturePointerUpEndpoint, true);
+    assert.ok(androidProfile.input.dedupCoalescedMinDistPx > 0);
+    assert.ok(androidProfile.input.landingStabilizePx > 0);
+    assert.equal(androidProfile.recognition.shapeDetection, 'ios-istraw-rdp');
+    assert.equal(androidProfile.recognition.cleanReleasePoints, cleanAndroidReleasePoints);
+    assert.equal(androidProfile.recognition.cleanLinePoints, cleanAndroidLinePoints);
+    assert.equal(androidProfile.recognition.cleanShapePoints, cleanAndroidShapePoints);
+
+    const prev = { x: 100, y: 100 };
+    const last = { x: 110, y: 100 };
+    assert.equal(
+      androidProfile.input.shouldCapturePointerUpEndpoint({ pointerType: 'pen', buttons: 0, pressure: 0 }, prev, last, { x: 112, y: 100 }),
+      false
+    );
+    assert.equal(
+      androidProfile.input.shouldCapturePointerUpEndpoint({ pointerType: 'pen', buttons: 1, pressure: 0.25 }, prev, last, { x: 112, y: 100.2 }),
+      true
+    );
+
+    // Line snap with micro-hooks on Android
+    const linePts = [
+      { x: 75, y: 207, pressure: 0.08 },
+      { x: 77, y: 204, pressure: 0.12 },
+      ...makeLine(80, 200, 280, 202, 48, 0.5),
+      { x: 284, y: 196, pressure: 0.03 }
+    ];
+    const lineRes = evaluateUltraStraightLineCandidate(linePts, { platform: 'android' });
+    assert.ok(lineRes, 'Android straight line with micro-hooks should snap');
+
+    // Rotated rectangle recognition via ios-istraw-rdp on Android
+    const angle = 25 * Math.PI / 180;
+    const ux = Math.cos(angle), uy = Math.sin(angle);
+    const vx = -uy, vy = ux;
+    const corners = [
+      { x: 200 - 60 * ux - 35 * vx, y: 200 - 60 * uy - 35 * vy },
+      { x: 200 + 60 * ux - 35 * vx, y: 200 + 60 * uy - 35 * vy },
+      { x: 200 + 60 * ux + 35 * vx, y: 200 + 60 * uy + 35 * vy },
+      { x: 200 - 60 * ux + 35 * vx, y: 200 - 60 * uy + 35 * vy }
+    ];
+    const rectPts = [];
+    for (let s = 0; s < 4; s++) {
+      const a = corners[s];
+      const b = corners[(s + 1) % 4];
+      const seg = makeLine(a.x, a.y, b.x, b.y, 12, 0.4);
+      if (s > 0) seg.shift();
+      rectPts.push(...seg);
+    }
+    const shapeRes = detectGeometricShape(rectPts, { platform: 'android' });
+    assert.ok(shapeRes && shapeRes.kind === 'rectangle', `expected rotated rectangle on Android, got ${shapeRes?.kind}`);
   });
 });

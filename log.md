@@ -1,5 +1,15 @@
 # InkNote Studio — Changelog
 
+## v0.3.30 — 2026-12-05
+- **Fix trasversali di input, predizione e rastremazione penna (`dispatcher.js`, `pointer-cancel-helpers.js`, `ink.js`, `prediction.js`, `stroke-renderer.js`)**:
+  - Gestito in modo sicuro l'evento `pointercancel` tramite `handlePointerCancel`: scarta senza salvare i tratti accidentali (`touch`, `lasso`, forme pendenti, `scribble` o micro-tocchi penna brevi interrotti da palm rejection, Scribble o gesture di sistema su iPadOS/Android) preservando invece la coerenza di `pushHistory()` per cancellazioni, testo o tratti penna lunghi già consolidati.
+  - Sbloccato il bridge predittivo in attesa di `requestAnimationFrame` anche su iOS e Android (rimosso il vincolo esclusivo desktop in `ink.js`) e aggiunta la predizione cinematica leggera a 1 frame di fallback quando `getPredictedEvents()` non è disponibile o restituisce array vuoto, disegnando la coda predittiva con raccordi quadratici e rastremazione progressiva della punta.
+  - Sostituita la rastremazione statica di uscita in `stroke-renderer.js` (`computeDynamicExitTaper`) con un tapering dinamico guidato da velocità di sollevamento e calo pressione finale (stacco rapido -> punta affilata, sosta in pressione -> punta piena).
+  - Soppressa l'apertura accidentale del menu contestuale `#pasteContextMenu` su eventi `contextmenu` generati da tasto laterale stilo (S Pen / Surface), penna attiva o finestra di cooldown subito dopo scrittura/cancellazione.
+- **Parità profilo Android per tablet e stilo attivi (`android.js`, `stroke-cleaners.js`, `ios.js`, `geometric-shapes.js`, `page-pool.js`, `profiles.test.js`)**:
+  - Attivati su `androidProfile` il rendering a nastro continuo (`useContinuousRibbon: true`, `smoothPressurePass: true`, `nibTangentMinSpanPx: 5`), la deduplica sub-pixel per stili 240/360 Hz (`dedupCoalescedMinDistPx: 0.85`), la stabilizzazione di atterraggio (`landingStabilizePx: 2.0`), la cattura filtrata di `pointerup` e i pulitori conservativi di estremità (`cleanAndroidReleasePoints`, `cleanAndroidLinePoints`, `cleanAndroidShapePoints`).
+  - Sbloccati i cap HiDPI per tablet Android (`maxOverlayDpr: 2.5`, `maxZoomDprBoost: 1.65`, `maxRenderDpr: 3.6`, `scratchMaxDim: 3200`) aggiornando `page-pool.js` per usare uniformemente `maxOverlayDpr` del profilo, e attivato il riconoscimento forme orientate `ios-istraw-rdp` in `geometric-shapes.js` anche su Android.
+
 ## v0.3.29 — 2026-12-05
 - **Zoom HD ritagliato stile OneNote oltre il 150% (`hd-zoom.js`, `hd-zoom-helpers.js`, `hd-zoom-helpers.test.js`, `paper-background.js`, `render.js`, `page-pool.js`, `ink.js`, `tool-shared.js`, `canvas-overlay.js`, `gestures.js`, `pages.js`, `style.css`)**:
   - Introdotta la ri-vettorializzazione progressiva della sola porzione visibile del foglio (+22% buffer di scorrimento) sul layer `.hd-page-canvas` per zoom `> 150%` fino al `400%` (DPR fino a `6.0x`, con tetto pixel/dimensione sicuro per Surface Go 1 e iPad), mantenendo il canvas base sottostante come fallback istantaneo durante pinch e pan rapidi e liberando la memoria HD appena si torna a zoom normale o la pagina esce dallo schermo.
