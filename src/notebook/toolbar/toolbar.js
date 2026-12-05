@@ -69,6 +69,8 @@ import {
   resolveToolToActivateOnPopoverEdit,
   canAutoCloseHoverPopover
 } from './toolbar-hover-preview.js';
+import { getDefaultCanvasCursorForTool } from '../tools/pen-cursor-helpers.js';
+import { syncBodyInkCursorClass } from '../tools/pen-cursor.js';
 import {
   initAppFullscreenSync,
   toggleAppFullscreen,
@@ -516,7 +518,10 @@ const TOOL_TO_MENU = {
 };
 
 function _syncPageCursorsForActiveTool() {
-  const nextCursor = state.activeTool === 'text' ? 'text' : 'crosshair';
+  const nextCursor = getDefaultCanvasCursorForTool(state.activeTool, {
+    penEraserActive: !!state._penEraserActive
+  });
+  syncBodyInkCursorClass();
   state.pages.forEach(p => {
     if (p && p.canvas) p.canvas.style.cursor = nextCursor;
   });

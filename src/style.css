@@ -375,6 +375,11 @@ body.dark .page-wrapper {
   left: 0;
 }
 
+body.ink-cursor-active .page-wrapper,
+body.ink-cursor-active .page-canvas {
+  cursor: none;
+}
+
 .overlay-canvas {
   border-radius: 4px;
   width: 100%;
@@ -571,6 +576,28 @@ body.compact-mode #viewport {
 body.dark .eraser-cursor {
   border-color: rgba(248, 250, 252, 0.75);
   background: rgba(248, 250, 252, 0.06);
+}
+
+/* ============================================================
+   CURSORE PENNA (pallino proporzionale stile OneNote)
+   ============================================================ */
+.pen-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 9998;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 1.25px solid rgba(255, 255, 255, 0.92);
+  transform: translate(-50%, -50%);
+  will-change: transform, width, height;
+  opacity: 0;
+  transition: opacity 0.08s ease;
+}
+
+.pen-cursor.visible {
+  opacity: 1;
 }
 
 /* Export PDF con canvas offscreen */

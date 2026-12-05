@@ -17,6 +17,7 @@ import {
   cancelBackgroundPagePrewarm
 } from '../render/render-worker-client.js';
 import { redrawSelectionOverlay, hasLassoSelectionItems } from '../tools/selection/lasso-overlay.js';
+import { getDefaultCanvasCursorForTool } from '../tools/pen-cursor-helpers.js';
 
 const POOL_SIZE = 5;
 const POOL_RADIUS = 2;
@@ -162,6 +163,9 @@ class PageRendererPool {
     page.overlayCtx = slot.overlayCtx;
     page.dpr = 0;
     page.overlayDpr = 0;
+    slot.canvas.style.cursor = getDefaultCanvasCursorForTool(state.activeTool, {
+      penEraserActive: !!state._penEraserActive
+    });
 
     _resizeSlot(slot, page, null, opts);
     return true;
