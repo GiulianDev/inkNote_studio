@@ -3,16 +3,41 @@
 
 export const RELEASE_INFO = Object.freeze({
   "version": "0.3.26",
-  "builtAt": "2026-12-05T10:34:01.283Z",
+  "builtAt": "2026-12-05T11:06:03.695Z",
   "date": "2026-12-05",
   "currentNotes": [
-    "**Separazione controlli Stabilizzazione live e Arrotondamento post-tratto (`ink-calibration.js`, `tool-shared.js`, `toolbar-settings.js`, `toolbar.html`, `toolbar.js`, `editor.js`, `ui-bindings.js`, `state.js`, `sync-helpers.js`)**:",
-    "Sostituito lo slider unico *Levigatura* nel popover strumento con due controlli indipendenti e salvati per singolo strumento: **Stabilizzazione live** (`#stabilizationSlider`, default `30`) dedicato esclusivamente al filtro spaziale gaussiano leggero anti-tremolio (rimossa la modalità elastica `'strong'` per mantenere sempre zero lag dietro la punta) e **Arrotondamento post-tratto** (`#smoothingSlider`, default `50`) dedicato alla morbidezza delle curve al rilascio della penna (`buildGaussianSmoothedPoints`).",
-    "Aggiunta migrazione automatica retrocompatibile per quaderni esistenti (`toolbar-settings.js`), persistenza in Cloud Sync (`sync-helpers.js`) e nuovi unit test (`ink-calibration.test.js`, `toolbar-settings.test.js`, `sync-helpers.test.js`)."
+    "**Cursore a pallino stile OneNote per gli strumenti di scrittura (`pen-cursor.js`, `pen-cursor-helpers.js`, `pen-cursor-helpers.test.js`, `dispatcher.js`, `toolbar.js`, `page-pool.js`, `text.js`, `lazo.js`, `lasso-drag.js`, `floating-menu.js`, `style.css`)**:",
+    "Sostituito il cursore `crosshair` sui fogli con un puntino dinamico centrato sulla punta per `Penna`, `Matita`, `Stilografica` ed `Evidenziatore`, aggiornato in `requestAnimationFrame` e accompagnato da `cursor: none` esclusivamente sopra il foglio per evitare doppi cursori.",
+    "Dimensione del pallino proporzionale allo spessore impostato sullo strumento attivo (incluso l'evidenziatore più largo) e al livello di zoom corrente con soglia minima leggibile (`4,5 px`); colore pieno adattivo a tema/foglio scuro (traslucido per l'evidenziatore) con micro-bordo a contrasto.",
+    "Mantenuto invariato il comportamento per `Gomma` (cerchio tratteggiato, incluso tasto gomma della penna), `Testo`, `Lazo/Selezione`, input `touch` e controlli delle toolbar, con suite di unit test dedicati.",
+    "**Riallineamento versioni (`package.json`, `log.md`, `release-info.js`, `tauri.conf.json`, `Cargo.toml`)**:",
+    "Allineati i manifest web e Tauri desktop, i metadati di release e il changelog alla versione **`v0.3.26`** (successiva alla `v0.3.25`)."
   ],
-  "notesSourceVersion": "0.3.25",
-  "hasExactChangelog": false,
+  "notesSourceVersion": "0.3.26",
+  "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.3.27",
+      "date": "2026-12-05",
+      "items": [
+        "**Miglioramento sensibilità pressioni molto leggere e feedback immediato al tocco (`ink-calibration.js`, `capabilities.js`, `desktop.js`, `android.js`, `app-settings.js`, `settings-modal.html`, `ink.js`, `tool-shared.js`, `dispatcher.js`, `stroke-renderer.js`, `pressure-preview.js`)**:",
+        "Ridotta la soglia minima di `normalizePenPressure` da `0.02` a `0.005` preservando i livelli sottili iniziali, ed evitato l'appiattimento dei tratti piuma grazie al fade progressivo dell'`effectiveFloor` (`minObs >= 0.045`, sottrazione limitata a `max(raw * 0.65, raw - effectiveFloor)`).",
+        "Riconosciute le micro-variazioni di pressione molto leggere (`pMin < 0.18 && spread >= 0.002`) come penne dinamiche in `capabilities.js` e sincronizzato il riquadro di prova pressione (`pressure-preview.js`) con tracker capacità e profilo dispositivo.",
+        "Alzato il pavimento visivo `minRenderWidthPx` a `0.5 px` su `desktopProfile` (Surface / Windows) e `androidProfile` (con giunzioni sottili sempre attive), aggiornati i default di curva pressione (`pressureLight: 18`, `pressureCurve: 42`) e aggiunto il rendering immediato del punto iniziale su `overlayCanvas` al `pointerdown` (`beginInkStroke` / `tool-shared.js`) per dare riscontro istantaneo prima dell'uscita dalla deadzone."
+      ]
+    },
+    {
+      "version": "0.3.26",
+      "date": "2026-12-05",
+      "items": [
+        "**Cursore a pallino stile OneNote per gli strumenti di scrittura (`pen-cursor.js`, `pen-cursor-helpers.js`, `pen-cursor-helpers.test.js`, `dispatcher.js`, `toolbar.js`, `page-pool.js`, `text.js`, `lazo.js`, `lasso-drag.js`, `floating-menu.js`, `style.css`)**:",
+        "Sostituito il cursore `crosshair` sui fogli con un puntino dinamico centrato sulla punta per `Penna`, `Matita`, `Stilografica` ed `Evidenziatore`, aggiornato in `requestAnimationFrame` e accompagnato da `cursor: none` esclusivamente sopra il foglio per evitare doppi cursori.",
+        "Dimensione del pallino proporzionale allo spessore impostato sullo strumento attivo (incluso l'evidenziatore più largo) e al livello di zoom corrente con soglia minima leggibile (`4,5 px`); colore pieno adattivo a tema/foglio scuro (traslucido per l'evidenziatore) con micro-bordo a contrasto.",
+        "Mantenuto invariato il comportamento per `Gomma` (cerchio tratteggiato, incluso tasto gomma della penna), `Testo`, `Lazo/Selezione`, input `touch` e controlli delle toolbar, con suite di unit test dedicati.",
+        "**Riallineamento versioni (`package.json`, `log.md`, `release-info.js`, `tauri.conf.json`, `Cargo.toml`)**:",
+        "Allineati i manifest web e Tauri desktop, i metadati di release e il changelog alla versione **`v0.3.26`** (successiva alla `v0.3.25`)."
+      ]
+    },
     {
       "version": "0.3.25",
       "date": "2026-12-05",
