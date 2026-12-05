@@ -88,5 +88,5 @@ jobs:
           releaseBody: 'Installer desktop per Windows e macOS (Universal).'
           releaseDraft: false
           prerelease: ${{ contains(steps.prep.outputs.tag, '-') }}
-          tauriScript: 'npm run tauri --'
+          tauriScript: 'npm run tauri'
           args: ${{ matrix.tauri_args }}

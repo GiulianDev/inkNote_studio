@@ -64,6 +64,7 @@ describe('Tauri IPC contract between desktop-bridge.js and src-tauri/src/lib.rs'
 
   it('configures valid Tauri v2 bundle identifier, plugins, capabilities, and generated icon files', () => {
     assert.notEqual(tauriConf.identifier, 'com.tauri.dev');
+    assert.doesNotMatch(tauriConf.identifier, /\.app$/i);
     assert.match(tauriConf.identifier, /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i);
     assert.equal(tauriConf.build.devUrl, 'http://localhost:3000');
     assert.equal(tauriConf.build.beforeBuildCommand, 'npm run build:tauri');
@@ -89,7 +90,8 @@ describe('Tauri IPC contract between desktop-bridge.js and src-tauri/src/lib.rs'
     assert.match(wf, /id:\s*prep/);
     assert.match(wf, /tagName:\s*\$\{\{\s*steps\.prep\.outputs\.tag\s*\}\}/);
     assert.match(wf, /releaseName:\s*InkNote Studio \$\{\{\s*steps\.prep\.outputs\.tag\s*\}\}/);
-    assert.match(wf, /tauriScript:\s*'npm run tauri --'/);
+    assert.match(wf, /tauriScript:\s*'npm run tauri'/);
+    assert.doesNotMatch(wf, /tauriScript:\s*'npm run tauri --'/);
     assert.doesNotMatch(wf, /releaseName:\s*'[^']*'\$\{\{|'\s*&&/);
   });
 });
