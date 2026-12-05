@@ -31,14 +31,15 @@ import {
   clampDirtyRect,
   getTextBoxAABB
 } from './stroke-geometry.js';
+import { doesBBoxOverlapHdRegion } from './hd-zoom-helpers.js';
 import { state } from '../../shared/core/state.js';
 import {
   PAGE_WIDTH, PAGE_HEIGHT, isPaperDark,
   sliderToBaseSize
 } from './canvas-helpers.js';
-import { drawPaperBackground } from './paper-background.js';
+import { drawPaperBackground, drawPaperBackgroundVector } from './paper-background.js';
 import { drawTextBoxOnCanvas } from './text-box-render.js';
-import { renderFullStroke, getStrokeSmoothness } from './stroke-renderer.js';
+import { renderFullStroke, renderStrokeDot, getStrokeSmoothness } from './stroke-renderer.js';
 
 const SCRIBBLE_TARGET_COLOR = 'rgba(239, 68, 68, 0.75)';
 
@@ -257,4 +258,139 @@ export function redrawPageCanvas(pageData, forceTargetDark = state.isDarkMode, o
   }
 
   ctx.restore();
+
+  if (!opts.skipHdSync && pageData._hdCtx && pageData._hdRegion) {
+    redrawPageRegion(
+      pageData._hdCtx,
+      pageData,
+      pageData._hdRegion,
+      pageData._hdRegion.dpr,
+      forceTargetDark,
+      { dirtyRect }
+    );
+  }
+}
+
+/**
+ * Ri-vettorializza in HD solo la porzione `region` (`{ x, y, w, h, dpr, pxW, pxH }`)
+ * di una pagina molto zoommata, senza allocare bitmap dell'intera pagina A4.
+ */
+export function redrawPageRegion(ctx, pageData, region, hdDpr, forceTargetDark = state.isDarkMode, opts = {}) {
+  if (!ctx || !pageData || !region || !(region.w > 0) || !(region.h > 0)) return;
+  const dpr = hdDpr || region.dpr || 1;
+  const inkDark = opts.inkDark != null
+    ? !!opts.inkDark
+    : isPaperDark(forceTargetDark, state.paperColor);
+
+  let clipRect = {
+    minX: region.x,
+    minY: region.y,
+    maxX: region.x + region.w,
+    maxY: region.y + region.h
+  };
+  if (opts.dirtyRect) {
+    const d = clampDirtyRect(opts.dirtyRect, PAGE_WIDTH, PAGE_HEIGHT);
+    if (!d) return;
+    clipRect = {
+      minX: Math.max(clipRect.minX, d.minX),
+      minY: Math.max(clipRect.minY, d.minY),
+      maxX: Math.min(clipRect.maxX, d.maxX),
+      maxY: Math.min(clipRect.maxY, d.maxY)
+    };
+    if (clipRect.maxX <= clipRect.minX || clipRect.maxY <= clipRect.minY) return;
+  }
+
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+  if (opts.dirtyRect) {
+    const px = Math.max(0, Math.floor((clipRect.minX - region.x) * dpr));
+    const py = Math.max(0, Math.floor((clipRect.minY - region.y) * dpr));
+    const pw = Math.min((region.pxW || Math.round(region.w * dpr)) - px, Math.ceil((clipRect.maxX - region.x) * dpr) - px);
+    const ph = Math.min((region.pxH || Math.round(region.h * dpr)) - py, Math.ceil((clipRect.maxY - region.y) * dpr) - py);
+    if (pw <= 0 || ph <= 0) {
+      ctx.restore();
+      return;
+    }
+    ctx.clearRect(px, py, pw, ph);
+    ctx.beginPath();
+    ctx.rect(px, py, pw, ph);
+    ctx.clip();
+  } else {
+    ctx.clearRect(0, 0, region.pxW || Math.round(region.w * dpr), region.pxH || Math.round(region.h * dpr));
+  }
+
+  ctx.setTransform(dpr, 0, 0, dpr, -region.x * dpr, -region.y * dpr);
+  drawPaperBackgroundVector(ctx, forceTargetDark, clipRect);
+
+  const targetSet = (state.scribbleMode && state.scribbleTargets)
+    ? new Set(state.scribbleTargets) : null;
+  const selectedSet = (state.selectedStrokes && state.selectedStrokes.length > 0)
+    ? new Set(state.selectedStrokes) : null;
+
+  const strokes = pageData.strokes || [];
+  for (let i = 0; i < strokes.length; i++) {
+    const stroke = strokes[i];
+    if (selectedSet && selectedSet.has(stroke)) continue;
+    const raw = getRawStrokeBBox(stroke);
+    if (!raw) continue;
+    const baseSize = sliderToBaseSize(stroke.size);
+    const pad = stroke.tool === 'highlighter'
+      ? Math.max(24, baseSize * 2.5 + 10)
+      : Math.max(20, baseSize * 2 + 12);
+    if (!bboxesOverlap(raw, clipRect, pad)) continue;
+    const isTarget = !!(targetSet && targetSet.has(stroke));
+    renderFullStroke(ctx, stroke, inkDark, isTarget ? SCRIBBLE_TARGET_COLOR : null);
+  }
+
+  if (Array.isArray(pageData.textBoxes) && pageData.textBoxes.length > 0) {
+    const selectedTextSet = (Array.isArray(state.selectedTextBoxes) && state.selectedTextBoxes.length > 0)
+      ? new Set(state.selectedTextBoxes) : null;
+    for (let i = 0; i < pageData.textBoxes.length; i++) {
+      const tb = pageData.textBoxes[i];
+      if (!tb) continue;
+      if (selectedTextSet && selectedTextSet.has(tb)) continue;
+      if (tb.id === state.editingTextBoxId || tb.id === state._draggingTextBoxId) continue;
+      const w = Math.max(80, tb.width || 240);
+      const hEst = Math.max(48, tb.height || (tb._layoutCache && tb._layoutCache.height) || 400);
+      const aabb = getTextBoxAABB({ ...tb, width: w, height: hEst });
+      const tbBox = aabb
+        ? { minX: aabb.minX - 8, maxX: aabb.maxX + 8, minY: aabb.minY - 8, maxY: aabb.maxY + 12 }
+        : { minX: tb.x - 8, maxX: tb.x + w + 8, minY: tb.y - 8, maxY: tb.y + hEst + 12 };
+      if (!bboxesOverlap(tbBox, clipRect, 0)) continue;
+      drawTextBoxOnCanvas(ctx, tb, inkDark);
+    }
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Disegna un singolo stroke appena confermato anche sul layer HD visibile (se interseca).
+ */
+export function renderStrokeOntoHdRegion(pageData, stroke, forceTargetDark = state.isDarkMode) {
+  if (!pageData || !pageData._hdCtx || !pageData._hdRegion || !stroke) return false;
+  const region = pageData._hdRegion;
+  const raw = getRawStrokeBBox(stroke);
+  if (!raw) return false;
+  const baseSize = sliderToBaseSize(stroke.size);
+  const pad = Math.max(24, baseSize * 3 + 12);
+  if (!doesBBoxOverlapHdRegion(raw, region, pad)) return false;
+
+  const ctx = pageData._hdCtx;
+  const dpr = region.dpr || 1;
+  const inkDark = isPaperDark(forceTargetDark, state.paperColor);
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, -region.x * dpr, -region.y * dpr);
+  if (!stroke.points || stroke.points.length <= 1) {
+    renderStrokeDot(ctx, dpr, stroke, inkDark, {
+      applyHighlighterComposite: true,
+      offsetX: region.x,
+      offsetY: region.y
+    });
+  } else {
+    renderFullStroke(ctx, stroke, inkDark);
+  }
+  ctx.restore();
+  return true;
 }

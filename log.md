@@ -1,5 +1,12 @@
 # InkNote Studio — Changelog
 
+## v0.3.29 — 2026-12-05
+- **Zoom HD ritagliato stile OneNote oltre il 150% (`hd-zoom.js`, `hd-zoom-helpers.js`, `hd-zoom-helpers.test.js`, `paper-background.js`, `render.js`, `page-pool.js`, `ink.js`, `tool-shared.js`, `canvas-overlay.js`, `gestures.js`, `pages.js`, `style.css`)**:
+  - Introdotta la ri-vettorializzazione progressiva della sola porzione visibile del foglio (+22% buffer di scorrimento) sul layer `.hd-page-canvas` per zoom `> 150%` fino al `400%` (DPR fino a `6.0x`, con tetto pixel/dimensione sicuro per Surface Go 1 e iPad), mantenendo il canvas base sottostante come fallback istantaneo durante pinch e pan rapidi e liberando la memoria HD appena si torna a zoom normale o la pagina esce dallo schermo.
+  - Aggiunti `drawPaperBackgroundVector` per mantenere nitide righe, quadretti, puntini e margini A4 anche al 350%–400% e una superficie live transitoria `.hd-live-canvas` attiva solo durante la scrittura ad alto zoom, con aggiornamento sincronizzato per gomma, testo, lazo e undo/redo.
+- **Tratto minimo più sottile per stilo di precisione (`desktop.js`, `android.js`, `ios.js`, `profiles.test.js`, `ink-ribbon.js`, `canvas-helpers.js`, `stroke-renderer.js`)**:
+  - Abbassato `minRenderWidthPx` a `0.22 px` su Windows/Desktop (`0.25 px` su Android, `0.30 px` su iOS) e il pavimento raggio in `ink-ribbon.js` a `0.10 px`, estendendo verso il basso i livelli più fini dello slider spessore (`1..3` in `sliderToBaseSize`, invariati `4..25`) mantenendo visibile il micro-punto singolo a tocco piuma.
+
 ## v0.3.28 — 2026-12-05
 - **Scomparsa del cursore a pallino al tocco sul foglio (`pen-cursor.js`, `pen-cursor-helpers.js`, `pen-cursor-helpers.test.js`, `dispatcher.js`)**:
   - Nascosto istantaneamente `#penCursor` al `pointerdown` e durante la scrittura attiva (`isDrawing` / pressione attiva / frame rAF protetto), mantenendo attivo `cursor: none` sul foglio per evitare il ritorno della croce e ripristinando il pallino solo quando il puntatore torna in hover dopo il sollevamento.

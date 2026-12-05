@@ -12,7 +12,7 @@ export const androidProfile = Object.freeze({
   pressure: Object.freeze({
     baseGain: 1.12,
     zeroPressureFallback: 0.28,
-    minRenderWidthPx: 0.36
+    minRenderWidthPx: 0.25
   }),
 
   input: Object.freeze({

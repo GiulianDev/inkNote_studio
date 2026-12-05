@@ -16,6 +16,9 @@ import { emit } from '../../shared/core/events.js';
 import { showToast } from '../../shared/ui-components/toast.js';
 import { drawDotOnly, renderFullStroke, renderStrokeDot } from '../render/stroke-renderer.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
+import { renderStrokeOntoHdRegion } from '../render/render.js';
+import { acquireHdLiveSurface } from '../render/hd-zoom.js';
+import { isPointInsideHdRegion } from '../render/hd-zoom-helpers.js';
 import { renderPendingShapeOnOverlay } from './shapes/shape-preview.js';
 import { clearPredictions } from '../render/prediction.js';
 import {
@@ -88,17 +91,35 @@ export function beginInkStroke(point, pageData = null) {
 
   if (pageData && pageData.overlayCtx) {
     const stroke = state.currentStroke;
-    const oc = pageData.overlayCanvas;
     const opacity = stroke.opacity != null ? stroke.opacity : 1.0;
-    if (oc) {
-      oc.style.opacity = opacity < 1.0 ? String(opacity) : '';
-      oc.style.mixBlendMode = stroke.tool === 'highlighter'
+    const inkDark = isPaperDark(state.isDarkMode, state.paperColor);
+    const hdLive = (pageData._hdCtx && pageData._hdRegion && isPointInsideHdRegion(point, pageData._hdRegion, -2))
+      ? acquireHdLiveSurface(pageData)
+      : null;
+
+    if (hdLive && hdLive.ctx && hdLive.canvas) {
+      stroke._useHdLive = true;
+      hdLive.canvas.style.opacity = opacity < 1.0 ? String(opacity) : '';
+      hdLive.canvas.style.mixBlendMode = stroke.tool === 'highlighter'
         ? (state.isDarkMode ? 'screen' : 'multiply')
         : '';
+      renderStrokeDot(hdLive.ctx, hdLive.region.dpr, stroke, inkDark, {
+        applyHighlighterComposite: false,
+        offsetX: hdLive.region.x,
+        offsetY: hdLive.region.y
+      });
+    } else {
+      stroke._useHdLive = false;
+      const oc = pageData.overlayCanvas;
+      if (oc) {
+        oc.style.opacity = opacity < 1.0 ? String(opacity) : '';
+        oc.style.mixBlendMode = stroke.tool === 'highlighter'
+          ? (state.isDarkMode ? 'screen' : 'multiply')
+          : '';
+      }
+      const overlayDpr = pageData.overlayDpr || pageData.dpr || 1;
+      renderStrokeDot(pageData.overlayCtx, overlayDpr, stroke, inkDark, { applyHighlighterComposite: false });
     }
-    const overlayDpr = pageData.overlayDpr || pageData.dpr || 1;
-    const inkDark = isPaperDark(state.isDarkMode, state.paperColor);
-    renderStrokeDot(pageData.overlayCtx, overlayDpr, stroke, inkDark, { applyHighlighterComposite: false });
     stroke._needsOverlayRebase = true;
   }
 }
@@ -278,5 +299,8 @@ function _renderFinalStroke(pageData, stroke, _snapped) {
       renderFullStroke(pctx, stroke, state.isDarkMode);
     }
     pctx.restore();
+  }
+  if (pageData._hdCtx && pageData._hdRegion) {
+    renderStrokeOntoHdRegion(pageData, stroke, state.isDarkMode);
   }
 }

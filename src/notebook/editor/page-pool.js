@@ -18,6 +18,13 @@ import {
 } from '../render/render-worker-client.js';
 import { redrawSelectionOverlay, hasLassoSelectionItems } from '../tools/selection/lasso-overlay.js';
 import { getDefaultCanvasCursorForTool } from '../tools/pen-cursor-helpers.js';
+import {
+  createHdZoomCanvasElement,
+  clearHdZoomRegion,
+  releaseHdLiveSurface,
+  syncHdZoomSlotGeometry,
+  updateHdZoomRegion
+} from '../render/hd-zoom.js';
 
 const POOL_SIZE = 5;
 const POOL_RADIUS = 2;
@@ -38,10 +45,13 @@ class PageSlot {
   constructor() {
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'page-canvas';
+    this.hdCanvas = createHdZoomCanvasElement('hd-page-canvas');
     this.overlayCanvas = document.createElement('canvas');
     this.overlayCanvas.className = 'overlay-canvas';
     this.ctx = this.canvas.getContext('2d');
+    this.hdCtx = this.hdCanvas.getContext('2d');
     this.overlayCtx = this.overlayCanvas.getContext('2d');
+    this.hdRegion = null;
     this.pageIndex = -1;
     this.wrapper = null;
     this.dpr = 0;
@@ -77,11 +87,14 @@ class PageRendererPool {
     cancelBackgroundPagePrewarm();
     for (const slot of this.slots) {
       this._clearSlotCanvas(slot);
+      const page = slot.pageIndex >= 0 ? state.pages[slot.pageIndex] : null;
+      clearHdZoomRegion(slot, page);
+      releaseHdLiveSurface(page);
       if (slot.wrapper) {
         try { slot.wrapper.removeChild(slot.canvas); } catch {}
+        try { slot.wrapper.removeChild(slot.hdCanvas); } catch {}
         try { slot.wrapper.removeChild(slot.overlayCanvas); } catch {}
       }
-      const page = slot.pageIndex >= 0 ? state.pages[slot.pageIndex] : null;
       if (page) {
         page.canvas = null;
         page.ctx = null;
@@ -116,29 +129,30 @@ class PageRendererPool {
   }
 
   _releaseSlot(slot) {
-    if (slot.pageIndex >= 0) {
-      const page = state.pages[slot.pageIndex];
-      if (page) {
-        page.canvas = null;
-        page.ctx = null;
-        page.overlayCanvas = null;
-        page.overlayCtx = null;
-        page.dpr = 0;
-        page.overlayDpr = 0;
-        page._pendingBgPaint = false;
-        if (page._predCanvas) {
-          try { page._predCanvas.remove(); } catch {}
-          page._predCanvas.width = 0;
-          page._predCanvas.height = 0;
-          page._predCanvas = null;
-          page._predCtx = null;
-          page._predDpr = 0;
-          page._lastPredBBox = null;
-        }
+    const page = slot.pageIndex >= 0 ? state.pages[slot.pageIndex] : null;
+    clearHdZoomRegion(slot, page);
+    releaseHdLiveSurface(page);
+    if (page) {
+      page.canvas = null;
+      page.ctx = null;
+      page.overlayCanvas = null;
+      page.overlayCtx = null;
+      page.dpr = 0;
+      page.overlayDpr = 0;
+      page._pendingBgPaint = false;
+      if (page._predCanvas) {
+        try { page._predCanvas.remove(); } catch {}
+        page._predCanvas.width = 0;
+        page._predCanvas.height = 0;
+        page._predCanvas = null;
+        page._predCtx = null;
+        page._predDpr = 0;
+        page._lastPredBBox = null;
       }
     }
     if (slot.wrapper) {
       try { slot.wrapper.removeChild(slot.canvas); } catch {}
+      try { slot.wrapper.removeChild(slot.hdCanvas); } catch {}
       try { slot.wrapper.removeChild(slot.overlayCanvas); } catch {}
     }
     this._clearSlotCanvas(slot);
@@ -155,6 +169,7 @@ class PageRendererPool {
     slot.pageIndex = pageIndex;
     slot.wrapper = page.wrapper;
     page.wrapper.appendChild(slot.canvas);
+    page.wrapper.appendChild(slot.hdCanvas);
     page.wrapper.appendChild(slot.overlayCanvas);
 
     page.canvas = slot.canvas;
@@ -271,10 +286,17 @@ function _resizeSlot(slot, page, cachedVpRect = null, opts = {}) {
   if (unchanged) {
     if (visible && page._pendingBgPaint && !(opts && opts.skipRedraw)) {
       page._pendingBgPaint = false;
+      syncHdZoomSlotGeometry(slot, page, effectiveVpRect, { visible, dpr });
       redrawPageCanvas(page);
       if (page.index === state.activePageIndex && hasLassoSelectionItems()) {
         redrawSelectionOverlay(page);
       }
+    } else if (!(opts && opts.skipRedraw)) {
+      updateHdZoomRegion(slot, page, effectiveVpRect, {
+        visible,
+        dpr,
+        force: Boolean(opts && opts.forceRedraw)
+      });
     }
     return;
   }
@@ -304,6 +326,7 @@ function _resizeSlot(slot, page, cachedVpRect = null, opts = {}) {
     page.strokes.length >= 4;
 
   if (canDeferOffscreen) {
+    clearHdZoomRegion(slot, page);
     page._pendingBgPaint = true;
     const inkDark = isPaperDark(state.isDarkMode, state.paperColor);
     schedulePagePrewarmInWorker(page, {
@@ -324,6 +347,7 @@ function _resizeSlot(slot, page, cachedVpRect = null, opts = {}) {
   }
 
   page._pendingBgPaint = false;
+  syncHdZoomSlotGeometry(slot, page, effectiveVpRect, { visible, dpr, force: true });
   redrawPageCanvas(page);
   if (page.index === state.activePageIndex && hasLassoSelectionItems()) {
     redrawSelectionOverlay(page);

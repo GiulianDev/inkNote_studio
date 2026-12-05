@@ -298,7 +298,7 @@ export const iosProfile = Object.freeze({
   pressure: Object.freeze({
     baseGain: 1.54,
     zeroPressureFallback: 0.28,
-    minRenderWidthPx: 0.45,
+    minRenderWidthPx: 0.30,
     responseGamma: 0.94
   }),
 

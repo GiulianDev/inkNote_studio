@@ -375,6 +375,12 @@ body.dark .page-wrapper {
   left: 0;
 }
 
+.hd-page-canvas {
+  position: absolute;
+  pointer-events: none;
+  z-index: 0;
+}
+
 body.ink-cursor-active .page-wrapper,
 body.ink-cursor-active .page-canvas {
   cursor: none;
@@ -387,6 +393,12 @@ body.ink-cursor-active .page-canvas {
   position: absolute;
   top: 0;
   left: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.hd-live-canvas {
+  position: absolute;
   pointer-events: none;
   z-index: 1;
 }

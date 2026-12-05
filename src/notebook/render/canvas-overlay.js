@@ -4,6 +4,8 @@
  * Helper condivisi di pulizia per il canvas overlay della pagina.
  */
 
+import { releaseHdLiveSurface } from './hd-zoom.js';
+
 export function clearOverlayBBox(pageData, bbox) {
   if (!pageData || !pageData.overlayCtx || !bbox) return;
   const dpr = pageData.overlayDpr || pageData.dpr || 1;
@@ -40,4 +42,5 @@ export function clearOverlay(pageData) {
     pageData.overlayCanvas.style.opacity = '';
     pageData.overlayCanvas.style.mixBlendMode = '';
   }
+  releaseHdLiveSurface(pageData);
 }

@@ -67,7 +67,7 @@ export function acquireClearedStrokeScratch(reqW, reqH, maxDim = 2048) {
   return { canvas: _strokeScratchCanvas, ctx: _strokeScratchCtx };
 }
 
-export function addTaperedSegmentPolygon(ctx, p0, p1, w0, w1, minWidth = 0.32) {
+export function addTaperedSegmentPolygon(ctx, p0, p1, w0, w1, minWidth = 0.22) {
   const dx = p1.x - p0.x, dy = p1.y - p0.y;
   const len = fastHypot(dx, dy);
   if (len < 0.01) return;
@@ -80,13 +80,13 @@ export function addTaperedSegmentPolygon(ctx, p0, p1, w0, w1, minWidth = 0.32) {
   ctx.closePath();
 }
 
-export function addTaperedSegmentCircle(ctx, p0, w0, minWidth = 0.32) {
+export function addTaperedSegmentCircle(ctx, p0, w0, minWidth = 0.22) {
   const hw0 = Math.max(w0, minWidth) / 2;
   ctx.moveTo(p0.x + hw0, p0.y);
   ctx.arc(p0.x, p0.y, hw0, 0, Math.PI * 2);
 }
 
-export function drawTaperedSegment(ctx, p0, p1, w0, w1, minWidth = 0.32) {
+export function drawTaperedSegment(ctx, p0, p1, w0, w1, minWidth = 0.22) {
   const dx = p1.x - p0.x, dy = p1.y - p0.y;
   const len = fastHypot(dx, dy);
   if (len < 0.01) {
@@ -106,9 +106,9 @@ export function drawTaperedSegment(ctx, p0, p1, w0, w1, minWidth = 0.32) {
   ctx.beginPath(); ctx.arc(p0.x, p0.y, hw0, 0, Math.PI * 2); ctx.fill();
 }
 
-export function buildContinuousInkRibbonGeometry(renderPts, widths, smoothness, platform, minRenderWidth = 0.45, capsOverride = null) {
+export function buildContinuousInkRibbonGeometry(renderPts, widths, smoothness, platform, minRenderWidth = 0.22, capsOverride = null) {
   const n = renderPts.length;
-  const minR = Math.max(0.2, minRenderWidth * 0.5);
+  const minR = Math.max(0.10, minRenderWidth * 0.5);
   const spine = [];
   const pushNode = (x, y, w) => {
     const r = Math.max(minR, w * 0.5);
@@ -281,7 +281,7 @@ export function buildContinuousInkRibbonGeometry(renderPts, widths, smoothness, 
   return { dot: null, outline, sharpCaps };
 }
 
-export function fillContinuousInkRibbon(targetCtx, renderPts, widths, smoothness, platform, minRenderWidth = 0.45, capsOverride = null) {
+export function fillContinuousInkRibbon(targetCtx, renderPts, widths, smoothness, platform, minRenderWidth = 0.22, capsOverride = null) {
   const geom = buildContinuousInkRibbonGeometry(renderPts, widths, smoothness, platform, minRenderWidth, capsOverride);
   if (geom.dot) {
     targetCtx.beginPath();

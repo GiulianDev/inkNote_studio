@@ -6,6 +6,8 @@
 import { drawPredictions, clearPredictions, isPredictionSupported } from '../render/prediction.js';
 import { drawIncrementalBatch, renderFullStroke, renderStrokeDot } from '../render/stroke-renderer.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
+import { releaseHdLiveSurface } from '../render/hd-zoom.js';
+import { isPointInsideHdRegion } from '../render/hd-zoom-helpers.js';
 import { getRawStrokeBBox, setNonEnumerable } from '../render/stroke-geometry.js';
 import { state, viewport } from '../../shared/core/state.js';
 import {
@@ -263,28 +265,49 @@ function _runPostBatchChecks(pageData) {
   }
 }
 
+function _allStrokePointsInRegion(pts, region) {
+  if (!pts || !region) return false;
+  for (let i = 0; i < pts.length; i++) {
+    if (!isPointInsideHdRegion(pts[i], region, 0)) return false;
+  }
+  return true;
+}
+
 function _renderBatchTarget(pageData, drawnIdx) {
   if (!state.currentStroke) return;
 
-  const oc = pageData.overlayCanvas;
   const stroke = state.currentStroke;
   const opacity = stroke.opacity != null ? stroke.opacity : 1.0;
 
-  if (oc) {
-    if (opacity < 1.0) {
-      oc.style.opacity = String(opacity);
-    } else {
-      oc.style.opacity = '';
-    }
-    if (stroke.tool === 'highlighter') {
-      oc.style.mixBlendMode = state.isDarkMode ? 'screen' : 'multiply';
-    } else {
-      oc.style.mixBlendMode = '';
-    }
+  let useHdLive = Boolean(
+    stroke._useHdLive &&
+    pageData._hdLiveCanvas &&
+    pageData._hdLiveCtx &&
+    pageData._hdRegion &&
+    pageData._hdLiveActive
+  );
+  if (useHdLive && !_allStrokePointsInRegion(stroke.points, pageData._hdRegion)) {
+    // Fallback pulito sull'overlay full-page se il tratto supera il buffer HD
+    releaseHdLiveSurface(pageData);
+    stroke._useHdLive = false;
+    stroke._prevOverlayBBox = null;
+    useHdLive = false;
+    drawnIdx = 0;
   }
 
-  const targetCtx = pageData.overlayCtx;
-  const dpr = pageData.overlayDpr || pageData.dpr;
+  const oc = useHdLive ? pageData._hdLiveCanvas : pageData.overlayCanvas;
+  const targetCtx = useHdLive ? pageData._hdLiveCtx : pageData.overlayCtx;
+  const dpr = useHdLive ? pageData._hdRegion.dpr : (pageData.overlayDpr || pageData.dpr);
+  const offsetX = useHdLive ? pageData._hdRegion.x : 0;
+  const offsetY = useHdLive ? pageData._hdRegion.y : 0;
+
+  if (oc) {
+    oc.style.opacity = opacity < 1.0 ? String(opacity) : '';
+    oc.style.mixBlendMode = stroke.tool === 'highlighter'
+      ? (state.isDarkMode ? 'screen' : 'multiply')
+      : '';
+  }
+
   const profile = getDeviceProfile(state.platform?.family);
   if (profile.rendering.redrawActiveStrokeOnOverlay &&
       (stroke.tool === 'pen' || stroke.tool === 'marker') &&
@@ -299,10 +322,10 @@ function _renderBatchTarget(pageData, drawnIdx) {
       const cMinY = prevBox ? Math.min(prevBox.minY, rawBBox.minY - pad) : (rawBBox.minY - pad);
       const cMaxX = prevBox ? Math.max(prevBox.maxX, rawBBox.maxX + pad) : (rawBBox.maxX + pad);
       const cMaxY = prevBox ? Math.max(prevBox.maxY, rawBBox.maxY + pad) : (rawBBox.maxY + pad);
-      const px0 = Math.max(0, Math.floor(cMinX * dpr));
-      const py0 = Math.max(0, Math.floor(cMinY * dpr));
-      const px1 = Math.min(oc.width, Math.ceil(cMaxX * dpr));
-      const py1 = Math.min(oc.height, Math.ceil(cMaxY * dpr));
+      const px0 = Math.max(0, Math.floor((cMinX - offsetX) * dpr));
+      const py0 = Math.max(0, Math.floor((cMinY - offsetY) * dpr));
+      const px1 = Math.min(oc.width, Math.ceil((cMaxX - offsetX) * dpr));
+      const py1 = Math.min(oc.height, Math.ceil((cMaxY - offsetY) * dpr));
       if (px1 > px0 && py1 > py0) {
         targetCtx.save();
         targetCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -317,13 +340,13 @@ function _renderBatchTarget(pageData, drawnIdx) {
       });
     }
     targetCtx.save();
-    targetCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    targetCtx.setTransform(dpr, 0, 0, dpr, -offsetX * dpr, -offsetY * dpr);
     renderFullStroke(targetCtx, stroke, isPaperDark(state.isDarkMode, state.paperColor), null, { opaqueStroke: true });
     targetCtx.restore();
     stroke._drawnIdx = stroke.points.length;
     return;
   }
-  drawIncrementalBatch(targetCtx, stroke, drawnIdx, dpr);
+  drawIncrementalBatch(targetCtx, stroke, drawnIdx, dpr, offsetX, offsetY);
   stroke._drawnIdx = stroke.points.length;
 }
 
@@ -347,16 +370,39 @@ function _flushOverlayForActiveStroke(pageData, drawnIdx) {
       stroke._needsOverlayRebase = false;
       stroke._initialDotDirty = false;
       stroke._dashOffset = null;
-      clearOverlay(pageData);
+      const keepHd = stroke._useHdLive && pageData._hdLiveActive && pageData._hdLiveCtx;
+      if (keepHd) {
+        const c = pageData._hdLiveCanvas;
+        pageData._hdLiveCtx.save();
+        pageData._hdLiveCtx.setTransform(1, 0, 0, 1, 0, 0);
+        pageData._hdLiveCtx.clearRect(0, 0, c.width, c.height);
+        pageData._hdLiveCtx.restore();
+      } else {
+        clearOverlay(pageData);
+      }
       drawnIdx = 0;
     }
     _renderBatchTarget(pageData, drawnIdx);
   } else if (stroke._initialDotDirty && pageData.overlayCtx) {
     stroke._initialDotDirty = false;
-    clearOverlay(pageData);
-    const overlayDpr = pageData.overlayDpr || pageData.dpr || 1;
     const inkDark = isPaperDark(state.isDarkMode, state.paperColor);
-    renderStrokeDot(pageData.overlayCtx, overlayDpr, stroke, inkDark, { applyHighlighterComposite: false });
+    const keepHd = stroke._useHdLive && pageData._hdLiveActive && pageData._hdLiveCtx && pageData._hdRegion;
+    if (keepHd) {
+      const c = pageData._hdLiveCanvas;
+      pageData._hdLiveCtx.save();
+      pageData._hdLiveCtx.setTransform(1, 0, 0, 1, 0, 0);
+      pageData._hdLiveCtx.clearRect(0, 0, c.width, c.height);
+      pageData._hdLiveCtx.restore();
+      renderStrokeDot(pageData._hdLiveCtx, pageData._hdRegion.dpr, stroke, inkDark, {
+        applyHighlighterComposite: false,
+        offsetX: pageData._hdRegion.x,
+        offsetY: pageData._hdRegion.y
+      });
+    } else {
+      clearOverlay(pageData);
+      const overlayDpr = pageData.overlayDpr || pageData.dpr || 1;
+      renderStrokeDot(pageData.overlayCtx, overlayDpr, stroke, inkDark, { applyHighlighterComposite: false });
+    }
     stroke._needsOverlayRebase = true;
   }
 }

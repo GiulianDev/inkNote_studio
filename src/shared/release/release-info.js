@@ -2,20 +2,41 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.3.26",
-  "builtAt": "2026-12-05T11:06:03.695Z",
+  "version": "0.3.29",
+  "builtAt": "2026-12-05T12:20:52.378Z",
   "date": "2026-12-05",
   "currentNotes": [
-    "**Cursore a pallino stile OneNote per gli strumenti di scrittura (`pen-cursor.js`, `pen-cursor-helpers.js`, `pen-cursor-helpers.test.js`, `dispatcher.js`, `toolbar.js`, `page-pool.js`, `text.js`, `lazo.js`, `lasso-drag.js`, `floating-menu.js`, `style.css`)**:",
-    "Sostituito il cursore `crosshair` sui fogli con un puntino dinamico centrato sulla punta per `Penna`, `Matita`, `Stilografica` ed `Evidenziatore`, aggiornato in `requestAnimationFrame` e accompagnato da `cursor: none` esclusivamente sopra il foglio per evitare doppi cursori.",
-    "Dimensione del pallino proporzionale allo spessore impostato sullo strumento attivo (incluso l'evidenziatore più largo) e al livello di zoom corrente con soglia minima leggibile (`4,5 px`); colore pieno adattivo a tema/foglio scuro (traslucido per l'evidenziatore) con micro-bordo a contrasto.",
-    "Mantenuto invariato il comportamento per `Gomma` (cerchio tratteggiato, incluso tasto gomma della penna), `Testo`, `Lazo/Selezione`, input `touch` e controlli delle toolbar, con suite di unit test dedicati.",
-    "**Riallineamento versioni (`package.json`, `log.md`, `release-info.js`, `tauri.conf.json`, `Cargo.toml`)**:",
-    "Allineati i manifest web e Tauri desktop, i metadati di release e il changelog alla versione **`v0.3.26`** (successiva alla `v0.3.25`)."
+    "**Zoom HD ritagliato stile OneNote oltre il 150% (`hd-zoom.js`, `hd-zoom-helpers.js`, `hd-zoom-helpers.test.js`, `paper-background.js`, `render.js`, `page-pool.js`, `ink.js`, `tool-shared.js`, `canvas-overlay.js`, `gestures.js`, `pages.js`, `style.css`)**:",
+    "Introdotta la ri-vettorializzazione progressiva della sola porzione visibile del foglio (+22% buffer di scorrimento) sul layer `.hd-page-canvas` per zoom `> 150%` fino al `400%` (DPR fino a `6.0x`, con tetto pixel/dimensione sicuro per Surface Go 1 e iPad), mantenendo il canvas base sottostante come fallback istantaneo durante pinch e pan rapidi e liberando la memoria HD appena si torna a zoom normale o la pagina esce dallo schermo.",
+    "Aggiunti `drawPaperBackgroundVector` per mantenere nitide righe, quadretti, puntini e margini A4 anche al 350%–400% e una superficie live transitoria `.hd-live-canvas` attiva solo durante la scrittura ad alto zoom, con aggiornamento sincronizzato per gomma, testo, lazo e undo/redo.",
+    "**Tratto minimo più sottile per stilo di precisione (`desktop.js`, `android.js`, `ios.js`, `profiles.test.js`, `ink-ribbon.js`, `canvas-helpers.js`, `stroke-renderer.js`)**:",
+    "Abbassato `minRenderWidthPx` a `0.22 px` su Windows/Desktop (`0.25 px` su Android, `0.30 px` su iOS) e il pavimento raggio in `ink-ribbon.js` a `0.10 px`, estendendo verso il basso i livelli più fini dello slider spessore (`1..3` in `sliderToBaseSize`, invariati `4..25`) mantenendo visibile il micro-punto singolo a tocco piuma."
   ],
-  "notesSourceVersion": "0.3.26",
+  "notesSourceVersion": "0.3.29",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.3.29",
+      "date": "2026-12-05",
+      "items": [
+        "**Zoom HD ritagliato stile OneNote oltre il 150% (`hd-zoom.js`, `hd-zoom-helpers.js`, `hd-zoom-helpers.test.js`, `paper-background.js`, `render.js`, `page-pool.js`, `ink.js`, `tool-shared.js`, `canvas-overlay.js`, `gestures.js`, `pages.js`, `style.css`)**:",
+        "Introdotta la ri-vettorializzazione progressiva della sola porzione visibile del foglio (+22% buffer di scorrimento) sul layer `.hd-page-canvas` per zoom `> 150%` fino al `400%` (DPR fino a `6.0x`, con tetto pixel/dimensione sicuro per Surface Go 1 e iPad), mantenendo il canvas base sottostante come fallback istantaneo durante pinch e pan rapidi e liberando la memoria HD appena si torna a zoom normale o la pagina esce dallo schermo.",
+        "Aggiunti `drawPaperBackgroundVector` per mantenere nitide righe, quadretti, puntini e margini A4 anche al 350%–400% e una superficie live transitoria `.hd-live-canvas` attiva solo durante la scrittura ad alto zoom, con aggiornamento sincronizzato per gomma, testo, lazo e undo/redo.",
+        "**Tratto minimo più sottile per stilo di precisione (`desktop.js`, `android.js`, `ios.js`, `profiles.test.js`, `ink-ribbon.js`, `canvas-helpers.js`, `stroke-renderer.js`)**:",
+        "Abbassato `minRenderWidthPx` a `0.22 px` su Windows/Desktop (`0.25 px` su Android, `0.30 px` su iOS) e il pavimento raggio in `ink-ribbon.js` a `0.10 px`, estendendo verso il basso i livelli più fini dello slider spessore (`1..3` in `sliderToBaseSize`, invariati `4..25`) mantenendo visibile il micro-punto singolo a tocco piuma."
+      ]
+    },
+    {
+      "version": "0.3.28",
+      "date": "2026-12-05",
+      "items": [
+        "**Scomparsa del cursore a pallino al tocco sul foglio (`pen-cursor.js`, `pen-cursor-helpers.js`, `pen-cursor-helpers.test.js`, `dispatcher.js`)**:",
+        "Nascosto istantaneamente `#penCursor` al `pointerdown` e durante la scrittura attiva (`isDrawing` / pressione attiva / frame rAF protetto), mantenendo attivo `cursor: none` sul foglio per evitare il ritorno della croce e ripristinando il pallino solo quando il puntatore torna in hover dopo il sollevamento.",
+        "**Sblocco micro-variazioni di pressione e zero salto al rilascio su Surface Go 1 (`ink-calibration.js`, `pointer-utils.js`, `desktop.js`, `android.js`, `app-settings.js`, `settings-modal.html`, `ink.js`, `ink-ribbon.js`, `stroke-renderer.js`, `stroke-geometry.js`)**:",
+        "Abbassato il pavimento di rendering (`minRenderWidthPx: 0.32 px` su desktop/Surface e `0.36 px` su Android, allineando anche `ink-ribbon.js` e il diametro di `renderStrokeDot`) e aggiornata la curva predefinita (`pressureLight: 32`, `pressureCurve: 14`, con migrazione automatica dei vecchi default non personalizzati) per eliminare la zona piatta sotto pressione `0,01–0,22` e far emergere subito le differenze di tocco leggere.",
+        "Rimosso il clamp residuo a `0,02` nello stabilizzatore e nel seed pressione (`0,005`), reso diretto (`1:1`) il tracciamento pressione quando `pressureTauMs === 0` su stili ad alta risoluzione (4096 livelli), ridotta la soglia di deduplica pressione nei punti coalesced (`0,004`) e ammorbidita la rastremazione/smoothing post-tratto al `pointerup` per evitare scatti tra anteprima live e tratto finale."
+      ]
+    },
     {
       "version": "0.3.27",
       "date": "2026-12-05",

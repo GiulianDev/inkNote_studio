@@ -64,9 +64,9 @@ export function sliderToBaseSize(rawSliderValue) {
   const v = Math.max(1, Math.min(25, rawSliderValue || 3));
   if (_baseSizeCache.raw === v) return _baseSizeCache.size;
   let mapped;
-  if (v === 1) mapped = 1;
-  else if (v === 2) mapped = 1.5;
-  else if (v === 3) mapped = 2;
+  if (v === 1) mapped = 0.52;
+  else if (v === 2) mapped = 1.0;
+  else if (v === 3) mapped = 1.65;
   else mapped = v;
   const s = 0.5 * Math.pow(mapped, 0.75);
   _baseSizeCache.raw = v;

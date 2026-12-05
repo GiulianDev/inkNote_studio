@@ -821,6 +821,9 @@ export function setupViewportGestures() {
       viewport.x = c.x;
       viewport.y = c.y;
       applyTransform();
+      if ((viewport.scale || 1) > 1.35) {
+        _scheduleWheelResolutionRefresh();
+      }
     }
   }, { passive: false });
 }

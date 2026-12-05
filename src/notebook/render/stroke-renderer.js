@@ -238,14 +238,14 @@ export function getStrokeSmoothness(stroke) {
   return (stroke && Number.isFinite(stroke.smoothing)) ? stroke.smoothing : state.smoothing;
 }
 
-export function renderStrokeDot(ctx, dpr, stroke, inkDark, { applyHighlighterComposite = true } = {}) {
+export function renderStrokeDot(ctx, dpr, stroke, inkDark, { applyHighlighterComposite = true, offsetX = 0, offsetY = 0 } = {}) {
   const pts = stroke?.points;
   if (!ctx || !pts || pts.length === 0) return;
   const pt = pts[0];
   const opacity = stroke.opacity != null ? stroke.opacity : 1.0;
 
   ctx.save();
-  ctx.setTransform(dpr || 1, 0, 0, dpr || 1, 0, 0);
+  ctx.setTransform(dpr || 1, 0, 0, dpr || 1, -(offsetX || 0) * (dpr || 1), -(offsetY || 0) * (dpr || 1));
 
   if (stroke.tool === 'highlighter') {
     if (applyHighlighterComposite) {
@@ -623,7 +623,7 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
   ctx.restore();
 }
 
-export function drawIncrementalBatch(ctx, stroke, fromIdx, dpr = 1) {
+export function drawIncrementalBatch(ctx, stroke, fromIdx, dpr = 1, offsetX = 0, offsetY = 0) {
   const pts = stroke.points;
   const n = pts.length;
   if (n < 2) return;
@@ -631,7 +631,7 @@ export function drawIncrementalBatch(ctx, stroke, fromIdx, dpr = 1) {
   if (firstSegEnd >= n) return;
 
   ctx.save();
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, -(offsetX || 0) * dpr, -(offsetY || 0) * dpr);
 
   const inkDark = isPaperDark(state.isDarkMode, state.paperColor);
   const styleInfo = getStrokeStyle(stroke, inkDark);
