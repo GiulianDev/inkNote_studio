@@ -44,7 +44,7 @@ function _applyPenCursorFrame() {
   const el = _penCursorEl;
   const pageData = _penCursorPageData;
   if (!el || !pageData || !pageData.canvas) return;
-  if (!isInkCursorTool(state.activeTool) || state._penEraserActive || state.scribbleMode) {
+  if (state.isDrawing || !isInkCursorTool(state.activeTool) || state._penEraserActive || state.scribbleMode) {
     el.classList.remove('visible');
     return;
   }
@@ -100,6 +100,13 @@ export function hidePenCursor() {
 }
 
 export function shouldShowPenCursor(e) {
+  const isPressed = Boolean(
+    e && (
+      e.type === 'pointerdown' ||
+      (typeof e.buttons === 'number' && (e.buttons & 1) !== 0) ||
+      (e.pointerType === 'pen' && Number.isFinite(e.pressure) && e.pressure > 0)
+    )
+  );
   return shouldShowPenCursorForInput({
     activeTool: state.activeTool,
     pointerType: e?.pointerType || 'mouse',
@@ -108,6 +115,8 @@ export function shouldShowPenCursor(e) {
     scribbleMode: !!state.scribbleMode,
     isPanning: !!viewport.isPanning,
     isPinching: !!viewport.isPinching,
+    isDrawing: !!state.isDrawing,
+    isPressed,
     activePointerCount: viewport.activePointers?.size || 0
   });
 }

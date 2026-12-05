@@ -67,12 +67,12 @@ export function acquireClearedStrokeScratch(reqW, reqH, maxDim = 2048) {
   return { canvas: _strokeScratchCanvas, ctx: _strokeScratchCtx };
 }
 
-export function addTaperedSegmentPolygon(ctx, p0, p1, w0, w1) {
+export function addTaperedSegmentPolygon(ctx, p0, p1, w0, w1, minWidth = 0.32) {
   const dx = p1.x - p0.x, dy = p1.y - p0.y;
   const len = fastHypot(dx, dy);
   if (len < 0.01) return;
   const nx = -dy / len, ny = dx / len;
-  const hw0 = Math.max(w0, 0.5) / 2, hw1 = Math.max(w1, 0.5) / 2;
+  const hw0 = Math.max(w0, minWidth) / 2, hw1 = Math.max(w1, minWidth) / 2;
   ctx.moveTo(p0.x + nx * hw0, p0.y + ny * hw0);
   ctx.lineTo(p1.x + nx * hw1, p1.y + ny * hw1);
   ctx.lineTo(p1.x - nx * hw1, p1.y - ny * hw1);
@@ -80,22 +80,22 @@ export function addTaperedSegmentPolygon(ctx, p0, p1, w0, w1) {
   ctx.closePath();
 }
 
-export function addTaperedSegmentCircle(ctx, p0, w0) {
-  const hw0 = Math.max(w0, 0.5) / 2;
+export function addTaperedSegmentCircle(ctx, p0, w0, minWidth = 0.32) {
+  const hw0 = Math.max(w0, minWidth) / 2;
   ctx.moveTo(p0.x + hw0, p0.y);
   ctx.arc(p0.x, p0.y, hw0, 0, Math.PI * 2);
 }
 
-export function drawTaperedSegment(ctx, p0, p1, w0, w1) {
+export function drawTaperedSegment(ctx, p0, p1, w0, w1, minWidth = 0.32) {
   const dx = p1.x - p0.x, dy = p1.y - p0.y;
   const len = fastHypot(dx, dy);
   if (len < 0.01) {
-    const w = Math.max((w0 + w1) / 2, 0.5);
+    const w = Math.max((w0 + w1) / 2, minWidth);
     ctx.beginPath(); ctx.arc(p0.x, p0.y, w / 2, 0, Math.PI * 2); ctx.fill();
     return;
   }
   const nx = -dy / len, ny = dx / len;
-  const hw0 = Math.max(w0, 0.5) / 2, hw1 = Math.max(w1, 0.5) / 2;
+  const hw0 = Math.max(w0, minWidth) / 2, hw1 = Math.max(w1, minWidth) / 2;
   ctx.beginPath();
   ctx.moveTo(p0.x + nx * hw0, p0.y + ny * hw0);
   ctx.lineTo(p1.x + nx * hw1, p1.y + ny * hw1);

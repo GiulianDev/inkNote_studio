@@ -35,12 +35,14 @@ export function shouldShowPenCursorForInput({
   scribbleMode = false,
   isPanning = false,
   isPinching = false,
+  isDrawing = false,
+  isPressed = false,
   activePointerCount = 0
 } = {}) {
   if (!isInkCursorTool(activeTool)) return false;
   if (pointerType === 'touch' || pointerType === 'eraser') return false;
   if (penEraserActive || eventIsPenEraser) return false;
-  if (scribbleMode || isPanning || isPinching) return false;
+  if (scribbleMode || isPanning || isPinching || isDrawing || isPressed) return false;
   if (activePointerCount > 1) return false;
   return true;
 }

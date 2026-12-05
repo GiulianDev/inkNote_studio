@@ -1,5 +1,12 @@
 # InkNote Studio — Changelog
 
+## v0.3.28 — 2026-12-05
+- **Scomparsa del cursore a pallino al tocco sul foglio (`pen-cursor.js`, `pen-cursor-helpers.js`, `pen-cursor-helpers.test.js`, `dispatcher.js`)**:
+  - Nascosto istantaneamente `#penCursor` al `pointerdown` e durante la scrittura attiva (`isDrawing` / pressione attiva / frame rAF protetto), mantenendo attivo `cursor: none` sul foglio per evitare il ritorno della croce e ripristinando il pallino solo quando il puntatore torna in hover dopo il sollevamento.
+- **Sblocco micro-variazioni di pressione e zero salto al rilascio su Surface Go 1 (`ink-calibration.js`, `pointer-utils.js`, `desktop.js`, `android.js`, `app-settings.js`, `settings-modal.html`, `ink.js`, `ink-ribbon.js`, `stroke-renderer.js`, `stroke-geometry.js`)**:
+  - Abbassato il pavimento di rendering (`minRenderWidthPx: 0.32 px` su desktop/Surface e `0.36 px` su Android, allineando anche `ink-ribbon.js` e il diametro di `renderStrokeDot`) e aggiornata la curva predefinita (`pressureLight: 32`, `pressureCurve: 14`, con migrazione automatica dei vecchi default non personalizzati) per eliminare la zona piatta sotto pressione `0,01–0,22` e far emergere subito le differenze di tocco leggere.
+  - Rimosso il clamp residuo a `0,02` nello stabilizzatore e nel seed pressione (`0,005`), reso diretto (`1:1`) il tracciamento pressione quando `pressureTauMs === 0` su stili ad alta risoluzione (4096 livelli), ridotta la soglia di deduplica pressione nei punti coalesced (`0,004`) e ammorbidita la rastremazione/smoothing post-tratto al `pointerup` per evitare scatti tra anteprima live e tratto finale.
+
 ## v0.3.27 — 2026-12-05
 - **Miglioramento sensibilità pressioni molto leggere e feedback immediato al tocco (`ink-calibration.js`, `capabilities.js`, `desktop.js`, `android.js`, `app-settings.js`, `settings-modal.html`, `ink.js`, `tool-shared.js`, `dispatcher.js`, `stroke-renderer.js`, `pressure-preview.js`)**:
   - Ridotta la soglia minima di `normalizePenPressure` da `0.02` a `0.005` preservando i livelli sottili iniziali, ed evitato l'appiattimento dei tratti piuma grazie al fade progressivo dell'`effectiveFloor` (`minObs >= 0.045`, sottrazione limitata a `max(raw * 0.65, raw - effectiveFloor)`).

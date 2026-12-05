@@ -45,9 +45,9 @@ export function detectInkPlatform(nav = typeof navigator !== 'undefined' ? navig
  * Deriva i parametri di rendering/normalizzazione dalle impostazioni utente.
  */
 export function derivePressureParams(settings = {}) {
-  const lightRaw = typeof settings.pressureLight === 'number' ? settings.pressureLight : 18;
+  const lightRaw = typeof settings.pressureLight === 'number' ? settings.pressureLight : 32;
   const heavyRaw = typeof settings.pressureHeavy === 'number' ? settings.pressureHeavy : 340;
-  const curveRaw = typeof settings.pressureCurve === 'number' ? settings.pressureCurve : 42;
+  const curveRaw = typeof settings.pressureCurve === 'number' ? settings.pressureCurve : 14;
   const sensRaw = typeof settings.pressureSensitivity === 'number'
     ? settings.pressureSensitivity
     : DEFAULT_PRESSURE_SENSITIVITY;
@@ -85,9 +85,9 @@ let _pressureCacheKey = '';
 export function getPressureParams() {
   const s = state.settings || {};
   const sens  = typeof s.pressureSensitivity === 'number' ? s.pressureSensitivity : DEFAULT_PRESSURE_SENSITIVITY;
-  const light = typeof s.pressureLight       === 'number' ? s.pressureLight       : 18;
+  const light = typeof s.pressureLight       === 'number' ? s.pressureLight       : 32;
   const heavy = typeof s.pressureHeavy       === 'number' ? s.pressureHeavy       : 340;
-  const curve = typeof s.pressureCurve       === 'number' ? s.pressureCurve       : 42;
+  const curve = typeof s.pressureCurve       === 'number' ? s.pressureCurve       : 14;
   const speed = typeof s.pressureSpeedWeight === 'number' ? s.pressureSpeedWeight : DEFAULT_PRESSURE_SPEED_WEIGHT;
   const key = `${sens}|${light}|${heavy}|${curve}|${speed}`;
   if (_pressureCacheKey === key && _pressureCache) return _pressureCache;
@@ -279,7 +279,7 @@ export function computeInkStrokeWidth(
     w *= (1 + tNorm * 1.45);
     w *= (1 - sNorm * Math.max(0.10, speedWeight * 0.65));
   } else if (tool === 'marker') {
-    w = baseSize * (0.93 + p * 0.18);
+    w = baseSize * (0.84 + p * 0.28);
     w *= (1 + tNorm * 0.04);
     w *= (1 - sNorm * 0.04);
   } else if (tool === 'highlighter') {
@@ -491,12 +491,14 @@ export function createStrokeStabilizer(initialPoint = null, {
     if (!rawPoint || rawPoint._pressureFallback) return;
     if (Number.isFinite(rawPoint.pressure)) {
       const effectiveTau = customPressureTauMs !== null ? customPressureTauMs : cfg.pressureTauMs;
-      const w = effectiveTau > 0
-        ? (1 - Math.exp(-Math.max(1, dtMs) / effectiveTau))
-        : cfg.pressureNewWeight;
+      const w = customPressureTauMs === 0
+        ? 1.0
+        : (effectiveTau > 0
+            ? (1 - Math.exp(-Math.max(1, dtMs) / effectiveTau))
+            : cfg.pressureNewWeight);
       lastPressure = _clamp(
         lastPressure * (1 - w) + rawPoint.pressure * w,
-        0.02,
+        0.005,
         1.0
       );
     }
@@ -505,7 +507,7 @@ export function createStrokeStabilizer(initialPoint = null, {
   return {
     seedInitialPressure(p) {
       if (Number.isFinite(p)) {
-        lastPressure = _clamp(p, 0.02, 1.0);
+        lastPressure = _clamp(p, 0.005, 1.0);
       }
     },
 

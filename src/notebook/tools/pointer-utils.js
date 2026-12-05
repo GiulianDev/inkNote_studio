@@ -25,7 +25,7 @@ export function resetLastValidPenPressure() {
 
 export function seedLastValidPenPressure(pressure) {
   if (Number.isFinite(pressure) && pressure > 0) {
-    _lastValidPenPressure = Math.max(0.02, Math.min(1.0, pressure));
+    _lastValidPenPressure = Math.max(0.005, Math.min(1.0, pressure));
   }
 }
 

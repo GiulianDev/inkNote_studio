@@ -161,7 +161,7 @@ export function moveInkStroke(pageData, e) {
         const prev = points[points.length - 1];
         const d = Math.hypot(pt.x - prev.x, pt.y - prev.y);
         const dp = Math.abs((pt.pressure || 0) - (prev.pressure || 0));
-        if (d < minDist && dp < 0.035) {
+        if (d < minDist && dp < 0.004) {
           if (!pt._pressureFallback && prev._pressureFallback) {
             points[points.length - 1] = pt;
           }
@@ -170,7 +170,7 @@ export function moveInkStroke(pageData, e) {
       } else if (lastStrokePt && !(state.currentStroke._pendingInitialPressure && !pt._pressureFallback)) {
         const d = Math.hypot(pt.x - lastStrokePt.x, pt.y - lastStrokePt.y);
         const dp = Math.abs((pt.pressure || 0) - (lastStrokePt.pressure || 0));
-        if (d < minDist && dp < 0.035) {
+        if (d < minDist && dp < 0.004) {
           continue;
         }
       }
@@ -191,7 +191,7 @@ export function moveInkStroke(pageData, e) {
     const hasVisibleBridge = state.platform?.family === 'desktop' &&
       pending.length > 0 &&
       latestStrokePt &&
-      fastHypot(pending[pending.length - 1].x - latestStrokePt.x, pending[pending.length - 1].y - latestStrokePt.y) >= 2.0;
+      fastHypot(pending[pending.length - 1].x - latestStrokePt.x, pending[pending.length - 1].y - latestStrokePt.y) >= 0.75;
     if (hasPredicted || hasVisibleBridge) {
       drawPredictions(pageData, hasPredicted ? predicted : [], getCanvasRect(pageData.canvas), pending);
     }

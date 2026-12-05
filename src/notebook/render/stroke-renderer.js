@@ -63,11 +63,11 @@ function getSpeedNorm(pt) {
 
 function getTaper(idx, n, tool, includeExit = true) {
   if (tool !== 'pen' || n < 5) return 1.0;
-  if (idx === 0) return 0.58;
-  if (idx === 1) return 0.82;
+  if (idx === 0) return 0.86;
+  if (idx === 1) return 0.94;
   if (includeExit) {
-    if (idx === n - 1) return 0.54;
-    if (idx === n - 2) return 0.82;
+    if (idx === n - 1) return 0.84;
+    if (idx === n - 2) return 0.94;
   }
   return 1.0;
 }
@@ -269,8 +269,10 @@ export function renderStrokeDot(ctx, dpr, stroke, inkDark, { applyHighlighterCom
     ctx.globalAlpha = opacity;
     const baseSize = sliderToBaseSize(stroke.size);
     const inkParams = stroke.inkParams || LEGACY_PRESSURE_PARAMS;
-    const w = computeStrokeWidth(stroke.tool, stroke.size, pt.pressure, getTiltNorm(pt), getSpeedNorm(pt), 1.0, baseSize, inkParams);
-    ctx.beginPath(); ctx.arc(pt.x, pt.y, Math.max(w / 2, 0.6), 0, Math.PI * 2); ctx.fill();
+    const minRenderWidth = getDeviceProfile(state.platform?.family).pressure.minRenderWidthPx;
+    const minDotWidth = Math.max(minRenderWidth, 0.72);
+    const w = Math.max(minDotWidth, computeStrokeWidth(stroke.tool, stroke.size, pt.pressure, getTiltNorm(pt), getSpeedNorm(pt), 1.0, baseSize, inkParams));
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, w / 2, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 }
@@ -402,7 +404,9 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
 
   if (n === 1) {
     const pt = pts[0];
-    const w = computeStrokePointWidth(stroke, pt);
+    const minRenderWidth = getDeviceProfile(opts?.platformFamily || state.platform?.family).pressure.minRenderWidthPx;
+    const minDotWidth = Math.max(minRenderWidth, 0.72);
+    const w = Math.max(minDotWidth, computeStrokePointWidth(stroke, pt));
     if (stroke.tool === 'pencil' && !overrideColor) {
       _renderPencilDot(ctx, pt, w, getEffectiveColor(stroke.color, forceTargetDark), opacity, _strokeSeed(stroke));
       return;
@@ -416,7 +420,7 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
       setupStrokeStyle(ctx, stroke, forceTargetDark);
       ctx.globalAlpha = opacity;
     }
-    ctx.beginPath(); ctx.arc(pt.x, pt.y, Math.max(w / 2, 0.6), 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, w / 2, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     return;
   }
@@ -744,10 +748,10 @@ export function drawIncrementalBatch(ctx, stroke, fromIdx, dpr = 1) {
       _ptA.y = p1.y;
       let wa = w1;
       if (steps === 1) {
-        addTaperedSegmentPolygon(ctx, _ptA, p2, wa, w2);
+        addTaperedSegmentPolygon(ctx, _ptA, p2, wa, w2, minRenderWidth);
         buf[cIdx++] = _ptA.x;
         buf[cIdx++] = _ptA.y;
-        buf[cIdx++] = Math.max(wa, 0.5) * 0.5;
+        buf[cIdx++] = Math.max(wa, minRenderWidth) * 0.5;
         prevDx = p2.x - _ptA.x;
         prevDy = p2.y - _ptA.y;
         prevLen = segLen;
@@ -761,13 +765,13 @@ export function drawIncrementalBatch(ctx, stroke, fromIdx, dpr = 1) {
         const sdx = _ptB.x - _ptA.x;
         const sdy = _ptB.y - _ptA.y;
         const sLen = fastHypot(sdx, sdy);
-        addTaperedSegmentPolygon(ctx, _ptA, _ptB, wa, wb);
+        addTaperedSegmentPolygon(ctx, _ptA, _ptB, wa, wb, minRenderWidth);
         const needJoint = s === 0 || alwaysJoinThin || (wa > jointThreshold && prevLen > 0.01 && sLen > 0.01 &&
           ((prevDx * sdx + prevDy * sdy) / (prevLen * sLen) < 0.99));
         if (needJoint) {
           buf[cIdx++] = _ptA.x;
           buf[cIdx++] = _ptA.y;
-          buf[cIdx++] = Math.max(wa, 0.5) * 0.5;
+          buf[cIdx++] = Math.max(wa, minRenderWidth) * 0.5;
         }
         prevDx = sdx;
         prevDy = sdy;
@@ -797,7 +801,7 @@ export function drawIncrementalBatch(ctx, stroke, fromIdx, dpr = 1) {
         getTiltNorm(tipP2), getSpeedNorm(tipP2), 1.0, baseSize, inkParams) *
         getPointNibFactor(pts, n - 1, stroke.tool, nibMinSpan));
       ctx.beginPath();
-      addTaperedSegmentCircle(ctx, tipP2, tipW2);
+      addTaperedSegmentCircle(ctx, tipP2, tipW2, minRenderWidth);
       ctx.fill();
     }
   } else {
@@ -819,7 +823,7 @@ export function drawIncrementalBatch(ctx, stroke, fromIdx, dpr = 1) {
       _ptA.y = p1.y;
       let wa = w1;
       if (steps === 1) {
-        drawTaperedSegment(ctx, _ptA, p2, wa, w2);
+        drawTaperedSegment(ctx, _ptA, p2, wa, w2, minRenderWidth);
         continue;
       }
       prepareSegmentCurve(_segCurve, p0, p1, p2, p3, segLen, smoothness);
@@ -827,7 +831,7 @@ export function drawIncrementalBatch(ctx, stroke, fromIdx, dpr = 1) {
         const t1 = (s + 1) / steps;
         const wb = w1 + (w2 - w1) * t1;
         evalSegmentCurveInto(_ptB, p1, p2, _segCurve, t1);
-        drawTaperedSegment(ctx, _ptA, _ptB, wa, wb);
+        drawTaperedSegment(ctx, _ptA, _ptB, wa, wb, minRenderWidth);
         _ptA.x = _ptB.x;
         _ptA.y = _ptB.y;
         wa = wb;

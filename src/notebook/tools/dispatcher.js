@@ -205,11 +205,7 @@ export function handlePointerDown(e, pageData) {
     updateEraserCursor(e, pageData);
   } else {
     hideEraserCursor();
-    if (!penEraser && shouldShowPenCursor(e)) {
-      updatePenCursor(e, pageData);
-    } else {
-      hidePenCursor();
-    }
+    hidePenCursor();
   }
 
   const isTextTool = state.activeTool === 'text' && !penEraser;
@@ -462,11 +458,7 @@ export function handlePointerUp(e, pageData) {
 
   state._penEraserActive = false;
   syncBodyInkCursorClass();
-  if (e.type !== 'pointercancel' && !shouldShowEraserCursor(e) && shouldShowPenCursor(e)) {
-    updatePenCursor(e, pageData);
-  } else {
-    hidePenCursor();
-  }
+  hidePenCursor();
   forceFlushNow(pageData);
   clearPredictions(pageData, true);
 
@@ -533,6 +525,9 @@ export function handlePointerUp(e, pageData) {
     resetSelectionDragState(); resetPointPool(); invalidateStrokeRect();
   } finally {
     setRenderWorkerDrawingPaused(false);
+    if (e.type !== 'pointercancel' && e.pointerType === 'mouse' && !state.isDrawing && !shouldShowEraserCursor(e) && shouldShowPenCursor(e)) {
+      updatePenCursor(e, pageData);
+    }
   }
 }
 

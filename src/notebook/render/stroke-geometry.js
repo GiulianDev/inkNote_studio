@@ -592,7 +592,7 @@ export function buildGaussianSmoothedPoints(pts, smoothness, platform = null) {
         } else {
           gp = 0.25 * prev.pressure + 0.50 * curr.pressure + 0.25 * next.pressure;
         }
-        const pWeight = isSmoothPressure ? Math.max(0.55, localBlend * 0.72) : (localBlend * 0.45);
+        const pWeight = isSmoothPressure ? Math.max(0.55, localBlend * 0.72) : (localBlend * 0.16);
         outPressure = curr.pressure + (gp - curr.pressure) * pWeight;
       }
 

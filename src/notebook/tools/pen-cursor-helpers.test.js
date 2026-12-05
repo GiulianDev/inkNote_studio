@@ -42,6 +42,8 @@ test('shouldShowPenCursorForInput suppresses dot on touch, eraser, scribble, and
   assert.equal(shouldShowPenCursorForInput({ activeTool: 'pen', pointerType: 'pen', scribbleMode: true }), false);
   assert.equal(shouldShowPenCursorForInput({ activeTool: 'pen', pointerType: 'mouse', isPanning: true }), false);
   assert.equal(shouldShowPenCursorForInput({ activeTool: 'pen', pointerType: 'mouse', isPinching: true }), false);
+  assert.equal(shouldShowPenCursorForInput({ activeTool: 'pen', pointerType: 'pen', isDrawing: true }), false);
+  assert.equal(shouldShowPenCursorForInput({ activeTool: 'pen', pointerType: 'pen', isPressed: true }), false);
   assert.equal(shouldShowPenCursorForInput({ activeTool: 'pen', pointerType: 'mouse', activePointerCount: 2 }), false);
   assert.equal(shouldShowPenCursorForInput({ activeTool: 'eraser', pointerType: 'mouse' }), false);
   assert.equal(shouldShowPenCursorForInput({ activeTool: 'lasso', pointerType: 'mouse' }), false);

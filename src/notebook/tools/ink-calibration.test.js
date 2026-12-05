@@ -636,10 +636,17 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     });
     assert.ok(featherAfterHeavy >= 0.013, `feather touch after minObs=0.08 must stay responsive (got ${featherAfterHeavy})`);
 
-    // 3. Updated default curve (pressureLight=18, pressureCurve=42) gives gentler light/mid ramp
+    // 3. Updated default curve (pressureLight=32, pressureCurve=14) gives OneNote-like light/mid modulation
     const defaults = derivePressureParams({});
-    assert.ok(Math.abs(defaults.lightMul - (0.06 + 0.18 * 0.84)) < 1e-6);
-    assert.ok(Math.abs(defaults.curve - (0.65 * Math.pow(4.2 / 0.65, 0.42))) < 1e-6);
+    assert.ok(Math.abs(defaults.lightMul - (0.06 + 0.32 * 0.84)) < 1e-6);
+    assert.ok(Math.abs(defaults.curve - (0.65 * Math.pow(4.2 / 0.65, 0.14))) < 1e-6);
+
+    // 4. Stabilizer preserves sub-0.02 pressures (down to 0.005) and passes micro-deltas directly when pressureTauMs=0
+    const microStab = createStrokeStabilizer({ x: 0, y: 0, pressure: 0.006, timeStamp: 0 }, { platform: 'desktop', pressureTauMs: 0 });
+    const m1 = microStab.filterPoint({ x: 8, y: 0, pressure: 0.011, _pressureFallback: false, timeStamp: 16.67 }, { stabilization: 0.40, scale: 1 });
+    const m2 = microStab.filterPoint({ x: 16, y: 0, pressure: 0.017, _pressureFallback: false, timeStamp: 33.34 }, { stabilization: 0.40, scale: 1 });
+    assert.ok(Math.abs(m1.pressure - 0.011) < 1e-6, `expected exact 0.011 pressure pass-through, got ${m1.pressure}`);
+    assert.ok(Math.abs(m2.pressure - 0.017) < 1e-6, `expected exact 0.017 pressure pass-through, got ${m2.pressure}`);
   });
 });
 
