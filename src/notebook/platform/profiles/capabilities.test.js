@@ -101,14 +101,17 @@ describe('platform capabilities: refresh tier, dynamic vs flat pressure, hover &
     assert.equal(lowSnap.hasDynamicPressure, true);
     assert.equal(lowSnap.pressureResolutionTier, 'low');
 
-    // Surface Go 1 (desktop + high-res or standard 60Hz): zero extra pressureTauMs & 1x predictionDpr & <=3 seg steps
+    // Surface Go 1 (desktop 1.5x 60Hz): zero extra pressureTauMs, native 1.5x predictionDpr & <=3 seg steps
     assert.equal(getAdaptivePressureTauMs(desktopProfile, highSnap), 0);
     assert.equal(getAdaptivePressureTauMs(desktopProfile, lowSnap), 18);
     assert.ok(getAdaptivePressureTauMs(iosProfile, highSnap) < iosProfile.stabilizer.pressureTauMs);
     assert.equal(getAdaptivePressureTauMs(androidProfile, lowSnap), 18);
 
-    assert.equal(getAdaptivePredictionDpr(desktopProfile, { deviceDpr: 1.5, refreshTier: 'standard' }), 1);
+    assert.equal(getAdaptivePredictionDpr(desktopProfile, { deviceDpr: 1.0, refreshTier: 'standard' }), 1);
+    assert.equal(getAdaptivePredictionDpr(desktopProfile, { deviceDpr: 1.5, refreshTier: 'standard' }), 1.5);
+    assert.equal(getAdaptivePredictionDpr(desktopProfile, { deviceDpr: 2.0, refreshTier: 'standard' }), 2);
     assert.equal(getAdaptivePredictionDpr(desktopProfile, { deviceDpr: 2.0, refreshTier: 'promotion' }), 2);
+    assert.equal(getAdaptivePredictionDpr(androidProfile, { deviceDpr: 1.5, refreshTier: 'standard' }), 1);
     assert.equal(getAdaptivePredictionDpr(iosProfile, { deviceDpr: 2.0, refreshTier: 'standard' }), 2);
 
     assert.equal(getAdaptiveSegmentSteps(4, desktopProfile, 38, 0.85, { refreshTier: 'standard' }), 4);
@@ -118,8 +121,14 @@ describe('platform capabilities: refresh tier, dynamic vs flat pressure, hover &
     assert.equal(classifyPressureResolution({ hasDynamicPressure: true, pressureStepMin: 0.0028, deltaCount: 8 }).tier, 'medium');
   });
 
-  it('scales iOS coalesced dedup distance down on ProMotion and high zoom while keeping desktop at 0', () => {
-    assert.equal(getAdaptiveDedupMinDistPx(desktopProfile, { scale: 2, refreshTier: 'promotion' }), 0);
+  it('scales coalesced dedup distance down on high zoom and 120Hz while preserving desktop anti-jitter dedup', () => {
+    const deskStd = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 1, refreshTier: 'standard' });
+    const deskZoom = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 2.5, refreshTier: 'standard' });
+    const deskPro = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 1, refreshTier: 'promotion' });
+    assert.ok(deskStd > 0.4 && deskStd <= 0.65);
+    assert.ok(deskZoom < deskStd);
+    assert.ok(deskPro < deskStd);
+
     const stdDedup = getAdaptiveDedupMinDistPx(iosProfile, { scale: 1, refreshTier: 'standard' });
     const proDedup = getAdaptiveDedupMinDistPx(iosProfile, { scale: 1, refreshTier: 'promotion' });
     const zoomedDedup = getAdaptiveDedupMinDistPx(iosProfile, { scale: 2.5, refreshTier: 'promotion' });

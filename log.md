@@ -1,5 +1,11 @@
 # InkNote Studio — Changelog
 
+## v0.3.23 — 2026-12-05
+- **Nitidezza tratti e riduzione latenza penna su Windows / Desktop (`desktop.js`, `capabilities.js`, `prediction.js`, `page-pool.js`, `ink.js`, `tool-shared.js`)**:
+  - Attivato il nastro continuo singolo (`useContinuousRibbon: true`) e la giunzione sui tratti sottili (`alwaysJoinThinSegments: true`, `jointMinWidthThresholdPx: 0`) nel profilo `desktopProfile` per eliminare i bordi a gradini e pixellati sulle curve sottili, aggiungendo la deduplicazione sub-pixel (`dedupCoalescedMinDistPx: 0.65`) e mantenendo disattivato il ridisegno integrale per-frame su overlay e il cap a `3` step su segmenti `<= 34px` per proteggere le prestazioni di **Surface Go 1**.
+  - Sbloccato il DPR dell'overlay fino a `2.0x` e lo zoom DPR boost a `1.5x` sui display desktop HiDPI (lasciando inalterato `1.5x` nativo su Surface Go 1 a zoom `100%`) con pulizia automatica dei canvas di predizione quando le pagine escono dal pool.
+  - Ripristinata l'inizializzazione on-demand del canvas di predizione (`ensurePredictionCanvas` in `drawPredictions`, finora mai invocata), abilitato il contesto `{ desynchronized: true }` a bassa latenza per Edge WebView2, portata la risoluzione predittiva al DPR nativo (`1.5x`–`2.0x`), innalzato `PREDICTION_ALPHA` a `0.80` e collegati i punti coalesced in attesa di `rAF` per eliminare il distacco visivo tra punta reale e tratto.
+
 ## v0.3.22 — 2026-12-05
 - **Fix build macOS Universal e identificativo bundle (`desktop-release.yml`, `tauri.conf.json`, `tauri-ipc-contract.test.js`)**:
   - Configurato `tauriScript: 'npm run tauri'` (senza `--` finale) in `tauri-apps/tauri-action@v0` per forzare `npm` al posto di `bun.lock` ed evitare il doppio `--` (`tauri build -- --target universal-apple-darwin`) che passava `--target universal-apple-darwin` direttamente a `rustc` invece che a Tauri CLI.

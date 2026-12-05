@@ -52,13 +52,17 @@ describe('platform profiles registry & Surface/iPadOS/Android separation', () =>
     assert.equal(getActiveDeviceProfile(), desktopProfile);
   });
 
-  it('preserves 100% desktop (Surface/PC) thresholds, joint cutoff, and step caps', () => {
+  it('configures crisp desktop (Windows/Surface/PC) rendering while preserving Surface Go 1 step & overlay-redraw guards', () => {
     assert.equal(desktopProfile.pressure.baseGain, 1.0);
     assert.equal(desktopProfile.pressure.minRenderWidthPx, 0.25);
-    assert.equal(desktopProfile.rendering.alwaysJoinThinSegments, false);
-    assert.equal(desktopProfile.rendering.jointMinWidthThresholdPx, 1.8);
+    assert.equal(desktopProfile.rendering.alwaysJoinThinSegments, true);
+    assert.equal(desktopProfile.rendering.jointMinWidthThresholdPx, 0);
+    assert.equal(desktopProfile.rendering.useContinuousRibbon, true);
+    assert.equal(Boolean(desktopProfile.rendering.redrawActiveStrokeOnOverlay), false);
+    assert.equal(desktopProfile.rendering.maxOverlayDpr, 2.0);
+    assert.equal(desktopProfile.rendering.maxZoomDprBoost, 1.5);
     assert.equal(desktopProfile.input.capturePointerUpEndpoint, false);
-    assert.equal(desktopProfile.input.dedupCoalescedMinDistPx, 0);
+    assert.equal(desktopProfile.input.dedupCoalescedMinDistPx, 0.65);
 
     // Desktop caps segLen <= 34 at 3 even at high smoothness; iOS/Android allow 5 above 34px
     assert.equal(computePlatformSegmentSteps(34, 0.9, 'desktop'), 3);

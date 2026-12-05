@@ -34,8 +34,9 @@ import { scheduleSave } from '../../shared/persistence/autosave.js';
 import {
   getCanvasCoords, getCanvasRect, resetLastValidPenPressure, seedLastValidPenPressure
 } from './pointer-utils.js';
+import { fastHypot } from '../../shared/core/helpers.js';
 import {
-  pushPointsToBatch, scheduleFlush,
+  pushPointsToBatch, getPendingBatchPoints, scheduleFlush,
   isPredictionSupported, drawPredictions, clearLineHoldTimer
 } from './tool-shared.js';
 
@@ -166,8 +167,17 @@ export function moveInkStroke(pageData, e) {
 
   if (isPredictionSupported(e)) {
     const predicted = e.getPredictedEvents();
-    if (predicted && predicted.length > 0) {
-      drawPredictions(pageData, predicted, getCanvasRect(pageData.canvas));
+    const pending = getPendingBatchPoints();
+    const latestStrokePt = state.currentStroke?.points?.length
+      ? state.currentStroke.points[state.currentStroke.points.length - 1]
+      : null;
+    const hasPredicted = Array.isArray(predicted) && predicted.length > 0;
+    const hasVisibleBridge = state.platform?.family === 'desktop' &&
+      pending.length > 0 &&
+      latestStrokePt &&
+      fastHypot(pending[pending.length - 1].x - latestStrokePt.x, pending[pending.length - 1].y - latestStrokePt.y) >= 2.0;
+    if (hasPredicted || hasVisibleBridge) {
+      drawPredictions(pageData, hasPredicted ? predicted : [], getCanvasRect(pageData.canvas), pending);
     }
   }
 }

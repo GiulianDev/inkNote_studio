@@ -99,6 +99,10 @@ export function pushPointsToBatch(points) {
   for (let i = 0; i < points.length; i++) _activeBuffer.push(points[i]);
 }
 
+export function getPendingBatchPoints() {
+  return _activeBuffer;
+}
+
 function _processPointerPoint(rawPoint, pageData) {
   if (state.pendingShape) return;
   if (!state.currentStroke || !state.isDrawing) return;

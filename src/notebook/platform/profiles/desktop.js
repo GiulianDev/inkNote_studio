@@ -17,7 +17,7 @@ export const desktopProfile = Object.freeze({
   input: Object.freeze({
     dropZeroPressureUnpressedMove: true,
     capturePointerUpEndpoint: false,
-    dedupCoalescedMinDistPx: 0,
+    dedupCoalescedMinDistPx: 0.65,
     shouldIgnoreUnpressedPenMove(e) {
       return Boolean(e && e.pointerType === 'pen' && e.buttons === 0 && !(e.pressure > 0));
     }
@@ -32,8 +32,12 @@ export const desktopProfile = Object.freeze({
   }),
 
   rendering: Object.freeze({
-    alwaysJoinThinSegments: false,
-    jointMinWidthThresholdPx: 1.8,
+    alwaysJoinThinSegments: true,
+    jointMinWidthThresholdPx: 0,
+    useContinuousRibbon: true,
+    scratchMaxDim: 2800,
+    maxOverlayDpr: 2.0,
+    maxZoomDprBoost: 1.5,
     adjustSegmentSteps(baseSteps, segLen, _smoothness) {
       if (baseSteps <= 1) return 1;
       return segLen <= 34 ? Math.min(baseSteps, 3) : baseSteps;

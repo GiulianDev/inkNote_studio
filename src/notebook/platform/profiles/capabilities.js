@@ -314,8 +314,8 @@ export function getAdaptivePressureTauMs(profile, caps = null) {
 
 /**
  * Adatta la risoluzione DPR del canvas di predizione:
- * mantiene `1` su pannelli standard 60Hz / bassa densità (zero overhead su Surface Go 1)
- * e attiva `2` su pannelli ad alta densità + refresh >= 120Hz (o profili retina iOS).
+ * mantiene `1` su schermi 1x / Android 60Hz, usa il DPR nativo (es. `1.5` su Surface Go 1,
+ * fino a `2` su desktop HiDPI) quando usa il dirty-bbox O(1), e attiva `2` su iOS / 120Hz.
  */
 export function getAdaptivePredictionDpr(profile, {
   deviceDpr = 1,
@@ -325,6 +325,9 @@ export function getAdaptivePredictionDpr(profile, {
   if (base >= 2) return base;
   if (refreshTier === 'promotion' && Number.isFinite(deviceDpr) && deviceDpr >= 1.5) {
     return 2;
+  }
+  if (profile?.family === 'desktop' && Number.isFinite(deviceDpr) && deviceDpr > 1) {
+    return Math.min(2, Math.max(base, Math.round(deviceDpr * 100) / 100));
   }
   return base;
 }

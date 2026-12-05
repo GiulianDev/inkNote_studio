@@ -14,7 +14,57 @@ import {
 } from '../platform/profiles/index.js';
 import { getPressureParams, computePredictionWidth } from '../tools/ink-calibration.js';
 
-const PREDICTION_ALPHA = 0.40;
+export const PREDICTION_ALPHA = 0.80;
+
+export function acquirePredictionContext(canvas) {
+  if (!canvas || typeof canvas.getContext !== 'function') return null;
+  try {
+    return canvas.getContext('2d', { desynchronized: true }) || canvas.getContext('2d');
+  } catch {
+    return canvas.getContext('2d');
+  }
+}
+
+export function computePredictionPolylinePoints(lastPoint, bridgePoints, predictedEvents, rect) {
+  if (!lastPoint || !rect || !rect.width || !rect.height) return null;
+  const scaleX = PAGE_WIDTH / rect.width;
+  const scaleY = PAGE_HEIGHT / rect.height;
+
+  let minX = lastPoint.x;
+  let maxX = lastPoint.x;
+  let minY = lastPoint.y;
+  let maxY = lastPoint.y;
+  const pts = [[lastPoint.x, lastPoint.y]];
+
+  if (Array.isArray(bridgePoints)) {
+    for (let i = 0; i < bridgePoints.length; i++) {
+      const bp = bridgePoints[i];
+      if (!bp || !Number.isFinite(bp.x) || !Number.isFinite(bp.y)) continue;
+      pts.push([bp.x, bp.y]);
+      if (bp.x < minX) minX = bp.x;
+      if (bp.x > maxX) maxX = bp.x;
+      if (bp.y < minY) minY = bp.y;
+      if (bp.y > maxY) maxY = bp.y;
+    }
+  }
+
+  if (Array.isArray(predictedEvents)) {
+    for (let i = 0; i < predictedEvents.length; i++) {
+      const ev = predictedEvents[i];
+      if (!ev || !Number.isFinite(ev.clientX) || !Number.isFinite(ev.clientY)) continue;
+      const x = (ev.clientX - rect.left) * scaleX;
+      const y = (ev.clientY - rect.top) * scaleY;
+      pts.push([x, y]);
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+
+  if (pts.length < 2) return null;
+  return { pts, minX, maxX, minY, maxY };
+}
 
 function _getPredictionDpr() {
   const profile = getDeviceProfile(state.platform?.family);
@@ -27,15 +77,19 @@ function _getPredictionDpr() {
 }
 
 export function ensurePredictionCanvas(pageData) {
+  if (!pageData || !pageData.wrapper) return null;
   const dpr = _getPredictionDpr();
   if (pageData._predCanvas) {
     if (pageData._predDpr !== dpr) {
       pageData._predCanvas.width = Math.floor(PAGE_WIDTH * dpr);
       pageData._predCanvas.height = Math.floor(PAGE_HEIGHT * dpr);
+      pageData._predCtx = acquirePredictionContext(pageData._predCanvas);
       pageData._predDpr = dpr;
       pageData._lastPredBBox = null;
+    } else if (!pageData._predCtx) {
+      pageData._predCtx = acquirePredictionContext(pageData._predCanvas);
     }
-    return;
+    return pageData._predCtx;
   }
   const c = document.createElement('canvas');
   c.className = 'prediction-canvas';
@@ -43,8 +97,9 @@ export function ensurePredictionCanvas(pageData) {
   c.height = Math.floor(PAGE_HEIGHT * dpr);
   pageData.wrapper.appendChild(c);
   pageData._predCanvas = c;
-  pageData._predCtx = c.getContext('2d');
+  pageData._predCtx = acquirePredictionContext(c);
   pageData._predDpr = dpr;
+  return pageData._predCtx;
 }
 
 /**
@@ -92,17 +147,18 @@ export function clearPredictions(pageData, forceFull = false) {
  * Disegna le predizioni.
  *
  * @param {Object} pageData
- * @param {PointerEvent[]} events  — eventi predetti da getPredictedEvents()
- * @param {DOMRect} [rect]         — rect del canvas, passato da getCanvasRect()
- *                                   per riusare la cache di tool-shared.js.
- *                                   Se omesso, fallback a getBoundingClientRect
- *                                   (retrocompat, ma 1-3ms su canvas con scale).
+ * @param {PointerEvent[]} events        — eventi predetti da getPredictedEvents()
+ * @param {DOMRect} [rect]               — rect del canvas, passato da getCanvasRect()
+ *                                         per riusare la cache di tool-shared.js.
+ *                                         Se omesso, fallback a getBoundingClientRect
+ *                                         (retrocompat, ma 1-3ms su canvas con scale).
+ * @param {Array<{x:number,y:number}>} [bridgePoints] — punti reali in attesa di rAF
  */
-export function drawPredictions(pageData, events, rect) {
+export function drawPredictions(pageData, events, rect, bridgePoints = null) {
   const stroke = state.currentStroke;
-  if (!pageData._predCtx || !stroke) return;
-  if (stroke.points.length === 0) return;
-  const ctx = pageData._predCtx;
+  if (!pageData || !stroke || stroke.points.length === 0) return;
+  const ctx = ensurePredictionCanvas(pageData);
+  if (!ctx) return;
   const dpr = pageData._predDpr || _getPredictionDpr();
 
   // Cancella solo il bbox della predizione precedente (per-page)
@@ -119,9 +175,14 @@ export function drawPredictions(pageData, events, rect) {
       ctx.clearRect(cx, cy, cr - cx, cb - cy);
       ctx.restore();
     }
+    pageData._lastPredBBox = null;
   }
 
   const last = stroke.points[stroke.points.length - 1];
+  const r = rect || pageData.canvas?.getBoundingClientRect?.();
+  const poly = computePredictionPolylinePoints(last, bridgePoints, events, r);
+  if (!poly) return;
+
   const pressureParams = getPressureParams();
   const baseSize = sliderToBaseSize(stroke.size != null ? stroke.size : state.strokeWidth);
   const caps = getPenCapabilities();
@@ -149,20 +210,7 @@ export function drawPredictions(pageData, events, rect) {
   ctx.strokeStyle = getEffectiveColor(stroke.color || state.currentColor, inkDark);
   ctx.lineWidth = strokeW;
 
-  const r = rect || pageData.canvas.getBoundingClientRect();
-  const scaleX = PAGE_WIDTH / r.width;
-  const scaleY = PAGE_HEIGHT / r.height;
-
-  let minX = last.x, maxX = last.x, minY = last.y, maxY = last.y;
-  const pts = [[last.x, last.y]];
-  for (const ev of events) {
-    const x = (ev.clientX - r.left) * scaleX;
-    const y = (ev.clientY - r.top) * scaleY;
-    pts.push([x, y]);
-    if (x < minX) minX = x; if (x > maxX) maxX = x;
-    if (y < minY) minY = y; if (y > maxY) maxY = y;
-  }
-
+  const { pts, minX, maxX, minY, maxY } = poly;
   ctx.beginPath();
   ctx.moveTo(pts[0][0], pts[0][1]);
   for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);

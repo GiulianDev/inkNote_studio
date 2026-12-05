@@ -117,6 +117,15 @@ class PageRendererPool {
         page.overlayCtx = null;
         page.dpr = 0;
         page.overlayDpr = 0;
+        if (page._predCanvas) {
+          try { page._predCanvas.remove(); } catch {}
+          page._predCanvas.width = 0;
+          page._predCanvas.height = 0;
+          page._predCanvas = null;
+          page._predCtx = null;
+          page._predDpr = 0;
+          page._lastPredBBox = null;
+        }
       }
     }
     if (slot.wrapper) {
@@ -227,7 +236,7 @@ function _resizeSlot(slot, page, cachedVpRect = null, opts = {}) {
   const maxOverlay = rendering.maxOverlayDpr != null
     ? rendering.maxOverlayDpr
     : (state.platform.isIOS ? 2 : 1.5);
-  const oDpr = state.platform?.family === 'ios'
+  const oDpr = (state.platform?.family === 'ios' || state.platform?.family === 'desktop')
     ? Math.min(dpr, maxOverlay)
     : Math.min(dpr, _getBaseOverlayDpr());
   const oW = Math.floor(PAGE_WIDTH * oDpr);
