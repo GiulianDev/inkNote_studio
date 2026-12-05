@@ -35,9 +35,9 @@ export const DEFAULT_SETTINGS = {
   dockSize: 'medium',
   undoRedoSize: 'medium',
   pressureSensitivity: 50,
-  pressureLight: 32,
+  pressureLight: 14,
   pressureHeavy: 340,
-  pressureCurve: 14,
+  pressureCurve: 34,
   pressureSpeedWeight: 20,
   scrollSensitivity: 50,
   palmRejection: true,
@@ -158,7 +158,8 @@ function _normalizeSettings(raw) {
       out.pressureHeavy === 340 &&
       out.pressureSpeedWeight === 20 &&
       ((out.pressureLight === 10 && out.pressureCurve === 60) ||
-       (out.pressureLight === 18 && out.pressureCurve === 42))) {
+       (out.pressureLight === 18 && out.pressureCurve === 42) ||
+       (out.pressureLight === 32 && out.pressureCurve === 14))) {
     out.pressureLight = DEFAULT_SETTINGS.pressureLight;
     out.pressureCurve = DEFAULT_SETTINGS.pressureCurve;
   }

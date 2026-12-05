@@ -246,7 +246,8 @@ export function installViewportResizeObserver() {
     viewport.x = c.x;
     viewport.y = c.y;
     applyTransform();
-    if ((viewport.scale || 1) > 1.35) {
+    const s = viewport.scale || 1;
+    if (s > 1.35 || s < 0.85) {
       scheduleResolutionRefresh();
     }
   });
@@ -367,10 +368,11 @@ export function refreshCanvasResolution(force = false) {
 
 export function scheduleResolutionRefresh() {
   if (_resolutionRefreshTimer) clearTimeout(_resolutionRefreshTimer);
+  const delay = (viewport.scale || 1) < 0.85 ? 140 : 200;
   _resolutionRefreshTimer = setTimeout(() => {
     _resolutionRefreshTimer = null;
     refreshCanvasResolution(true);
-  }, 200);
+  }, delay);
 }
 
 // ============================================================

@@ -289,14 +289,16 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     assert.ok(trimmed[trimmed.length - 1].x >= 130);
   });
 
-  it('differentiates marker (Penna uniform), pen (Stilografica pressure+tilt), and pencil (Matita strong tilt)', () => {
+  it('differentiates marker (Penna gentle pressure + thin feather), pen (Stilografica dynamic), and pencil (Matita strong tilt)', () => {
     const baseSize = 3;
     const params = derivePressureParams({ pressureLight: 10, pressureHeavy: 380, pressureCurve: 55, pressureSpeedWeight: 20 });
 
-    // Penna (marker): più uniforme tra pressione bassa e alta
-    const mLow  = computeInkStrokeWidth('marker', baseSize, 0.1, 0, 0, 1.0, params);
-    const mHigh = computeInkStrokeWidth('marker', baseSize, 0.9, 0, 0, 1.0, params);
-    const mRatio = mHigh / mLow;
+    // Penna (marker): sottile a sfioro, stabile a scrittura normale e contenuta anche a pressione alta
+    const mFeather = computeInkStrokeWidth('marker', baseSize, 0.02, 0, 0, 1.0, params);
+    const mMid     = computeInkStrokeWidth('marker', baseSize, 0.45, 0, 0, 1.0, params);
+    const mHigh    = computeInkStrokeWidth('marker', baseSize, 0.9, 0, 0, 1.0, params);
+    const mFeatherContrast = mMid / mFeather;
+    const mUpperSpread = mHigh / mMid;
 
     // Stilografica (pen): forte variazione sia per pressione che per inclinazione
     const fLow  = computeInkStrokeWidth('pen', baseSize, 0.1, 0, 0, 1.0, params);
@@ -309,8 +311,10 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     const pNoTilt = computeInkStrokeWidth('pencil', baseSize, 0.5, 0, 0, 1.0, params);
     const pTilt   = computeInkStrokeWidth('pencil', baseSize, 0.5, 0.85, 0, 1.0, params);
 
-    assert.ok(mRatio < 1.45, `marker/Penna should stay uniform, got ratio ${mRatio}`);
-    assert.ok(fRatio > mRatio * 3.0, `pen/Stilografica should be much more pressure-sensitive than Penna (${fRatio} vs ${mRatio})`);
+    assert.ok(mFeatherContrast >= 3.0, `marker/Penna feather touch must be much thinner than normal writing, got ratio ${mFeatherContrast}`);
+    assert.ok(mUpperSpread > 1.15 && mUpperSpread < 1.50, `marker/Penna should swell gently above normal writing without calligraphy blowup, got ${mUpperSpread}`);
+    assert.ok(mHigh < baseSize * 1.32, `marker/Penna max thickness must stay bounded, got ${mHigh}`);
+    assert.ok(fRatio > (mHigh / mFeather) * 2.0 || fRatio > 10, `pen/Stilografica should remain dramatically more pressure-sensitive than Penna (${fRatio})`);
     assert.ok(fTilt / fNoTilt >= 1.30, 'pen/Stilografica must respond clearly to tilt');
     assert.ok(pTilt / pNoTilt >= 2.1, 'pencil/Matita must widen strongly on tilt');
     assert.ok(pTilt / pNoTilt > fTilt / fNoTilt, 'pencil/Matita tilt ratio must exceed Stilografica');
@@ -636,10 +640,16 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     });
     assert.ok(featherAfterHeavy >= 0.013, `feather touch after minObs=0.08 must stay responsive (got ${featherAfterHeavy})`);
 
-    // 3. Updated default curve (pressureLight=32, pressureCurve=14) gives OneNote-like light/mid modulation
+    // 3. Updated default curve (pressureLight=14, pressureCurve=34) gives fine feather contrast for Penna & Stilografica
     const defaults = derivePressureParams({});
-    assert.ok(Math.abs(defaults.lightMul - (0.06 + 0.32 * 0.84)) < 1e-6);
-    assert.ok(Math.abs(defaults.curve - (0.65 * Math.pow(4.2 / 0.65, 0.14))) < 1e-6);
+    assert.ok(Math.abs(defaults.lightMul - (0.06 + 0.14 * 0.84)) < 1e-6);
+    assert.ok(Math.abs(defaults.curve - (0.65 * Math.pow(4.2 / 0.65, 0.34))) < 1e-6);
+    const featherPen = computeInkStrokeWidth('pen', 3, 0.02, 0, 0, 1.0, defaults);
+    const normalPen = computeInkStrokeWidth('pen', 3, 0.45, 0, 0, 1.0, defaults);
+    const featherMarker = computeInkStrokeWidth('marker', 3, 0.02, 0, 0, 1.0, defaults);
+    const normalMarker = computeInkStrokeWidth('marker', 3, 0.45, 0, 0, 1.0, defaults);
+    assert.ok(normalPen > featherPen * 5.0, `Stilografica normal writing must clearly exceed feather touch (${normalPen} vs ${featherPen})`);
+    assert.ok(normalMarker > featherMarker * 3.5, `Penna normal writing must clearly exceed feather touch (${normalMarker} vs ${featherMarker})`);
 
     // 4. Stabilizer preserves sub-0.02 pressures (down to 0.005) and passes micro-deltas directly when pressureTauMs=0
     const microStab = createStrokeStabilizer({ x: 0, y: 0, pressure: 0.006, timeStamp: 0 }, { platform: 'desktop', pressureTauMs: 0 });

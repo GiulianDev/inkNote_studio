@@ -1,6 +1,12 @@
 # InkNote Studio — Changelog
 
 ## v0.3.31 — 2026-12-05
+- **Fix pagine nere in zoom-out spinto e pool dinamico multi-pagina (`page-pool.js`, `page-pool-helpers.js`, `page-pool-helpers.test.js`, `transform.js`, `gestures.js`, `pages.js`, `src/style.css`)**:
+  - Rimossi `will-change: transform` permanente su `#canvasContainer` (ora applicato solo in movimento sopra il 70% di zoom) e `border-radius` diretti sui singoli `<canvas>` (`.page-canvas`, `.overlay-canvas`, `.prediction-canvas`) per prevenire il blackout del compositore GPU su Chromium/Edge (es. Surface Go 1 Intel HD) durante zoom-out spinti fino al `25%`.
+  - Aggiunto ridimensionamento adattivo del DPR bitmap e dell'overlay sotto `scale < 0.85` (`computePoolTargetDpr`, `computePoolOverlayDpr`) e pool dinamico fino a `12` slot leggeri (`computeNeededPoolPages`) così tutte le pagine visibili in zoom-out restano disegnate e nitide, liberando automaticamente i buffer extra al ritorno verso il `100%`.
+- **Sensibilità pressione lieve per «Penna» e contrasto sfioramento su Surface/Stilo (`ink-calibration.js`, `app-settings.js`, `settings-modal.html`, `ink-calibration.test.js`)**:
+  - Aggiunta una curva di pressione delicata per lo strumento `Penna` (`marker`) che parte molto sottile allo sfioro del vetro, converge vicino allo spessore nominale (`~0,95x–1,0x`) alla pressione di scrittura normale e cresce leggermente fino a `~1,22x` sotto spinta decisa senza effetto calligrafico.
+  - Aggiornati i default e la migrazione automatica di `Tratto leggero` (`14`) e `Curva pressione` (`34`) con pavimento interno a `0,18 px` per ampliare nettamente lo stacco visivo tra sfioramento leggero e scrittura normale anche con `Stilografica`.
 - **Riallineamento `package-lock.json` per `npm ci` in CI (`package-lock.json`, `scripts/sync-release.mjs`, `release-info.test.js`)**:
   - Rigenerato `package-lock.json` sincronizzato con tutte le dipendenze correnti di `package.json` (inclusi `@tauri-apps/cli`, `@tauri-apps/plugin-dialog`, `@tauri-apps/plugin-opener`, `pdf-lib`, `eslint`, `@firebase/eslint-plugin-security-rules` e `vite-plugin-pwa`) per risolvere il fallimento `EUSAGE` di `npm ci` su GitHub Actions.
   - Esteso `scripts/sync-release.mjs` affinché i bump di versione aggiornino automaticamente anche la versione root in `package-lock.json`, con relativo unit test in `release-info.test.js`.

@@ -114,6 +114,16 @@ export function applyTransform(animate = false) {
   const container = document.getElementById('canvasContainer');
   if (!container) return;
   clearTimeout(container._transTimer);
+  clearTimeout(container._willChangeTimer);
+  const scale = viewport.scale || 1;
+  if (scale >= 0.7) {
+    container.classList.add('is-transforming');
+    container._willChangeTimer = setTimeout(() => {
+      container.classList.remove('is-transforming');
+    }, animate ? 380 : 180);
+  } else {
+    container.classList.remove('is-transforming');
+  }
   if (animate) {
     container.classList.add('with-transition');
     container._transTimer = setTimeout(() => {

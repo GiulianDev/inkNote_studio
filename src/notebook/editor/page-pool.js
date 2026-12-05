@@ -19,6 +19,12 @@ import {
 import { redrawSelectionOverlay, hasLassoSelectionItems } from '../tools/selection/lasso-overlay.js';
 import { getDefaultCanvasCursorForTool } from '../tools/pen-cursor-helpers.js';
 import {
+  ZOOM_OUT_MAX_POOL_SLOTS,
+  computePoolTargetDpr,
+  computePoolOverlayDpr,
+  computeNeededPoolPages
+} from './page-pool-helpers.js';
+import {
   createHdZoomCanvasElement,
   clearHdZoomRegion,
   releaseHdLiveSurface,
@@ -74,6 +80,19 @@ class PageRendererPool {
     }
   }
 
+  _disposeSlotBuffers(slot) {
+    if (!slot) return;
+    clearHdZoomRegion(slot, null);
+    if (slot.canvas) {
+      slot.canvas.width = 0;
+      slot.canvas.height = 0;
+    }
+    if (slot.overlayCanvas) {
+      slot.overlayCanvas.width = 0;
+      slot.overlayCanvas.height = 0;
+    }
+  }
+
   reset() {
     cancelBackgroundPagePrewarm();
     for (const slot of this.slots) {
@@ -99,6 +118,9 @@ class PageRendererPool {
       slot.wrapper = null;
       slot.dpr = 0;
       slot.overlayDpr = 0;
+    }
+    while (this.slots.length > POOL_SIZE) {
+      this._disposeSlotBuffers(this.slots.pop());
     }
   }
 
@@ -179,27 +201,56 @@ class PageRendererPool {
 
   updateAround(activeIndex, force = false) {
     if (state.pages.length === 0) return;
-    const lo = Math.max(0, activeIndex - POOL_RADIUS);
-    const hi = Math.min(state.pages.length - 1, activeIndex + POOL_RADIUS);
+    const vpRect = _getViewportRect();
+    const visibleIndices = _collectVisiblePageIndices(vpRect);
+    const { neededIndices, targetSlotCount } = computeNeededPoolPages({
+      totalPages: state.pages.length,
+      activeIndex,
+      visibleIndices,
+      poolRadius: POOL_RADIUS,
+      minSlots: POOL_SIZE,
+      maxSlots: ZOOM_OUT_MAX_POOL_SLOTS
+    });
+    const neededSet = new Set(neededIndices);
 
     for (const slot of this.slots) {
-      if (slot.pageIndex >= 0 && (slot.pageIndex < lo || slot.pageIndex > hi)) {
+      if (slot.pageIndex >= 0 && !neededSet.has(slot.pageIndex)) {
         this._releaseSlot(slot);
       }
     }
 
-    const vpRect = _getViewportRect();
-    for (let i = lo; i <= hi; i++) {
+    while (this.slots.length < targetSlotCount) {
+      this.slots.push(new PageSlot());
+    }
+
+    for (const i of neededIndices) {
       const existing = this._slotFor(i);
+      const page = state.pages[i];
       if (existing) {
-        const page = state.pages[i];
-        if (force || (page?._pendingBgPaint && isPageVisible(page, vpRect))) {
+        const targetDpr = getTargetDpr(page, vpRect);
+        const dprChanged = Math.abs((existing.dpr || 0) - targetDpr) > 0.04;
+        if (force || dprChanged || (page?._pendingBgPaint && isPageVisible(page, vpRect))) {
           _resizeSlot(existing, page, vpRect);
+        } else {
+          updateHdZoomRegion(existing, page, vpRect, {
+            visible: isPageVisible(page, vpRect),
+            dpr: existing.dpr
+          });
         }
         continue;
       }
       const slot = this._evictTarget();
       if (slot) this._assignSlot(slot, i, { vpRect });
+    }
+
+    if (this.slots.length > targetSlotCount) {
+      for (let idx = this.slots.length - 1; idx >= 0 && this.slots.length > targetSlotCount; idx--) {
+        const slot = this.slots[idx];
+        if (slot.pageIndex < 0) {
+          this._disposeSlotBuffers(slot);
+          this.slots.splice(idx, 1);
+        }
+      }
     }
   }
 
@@ -231,20 +282,34 @@ function isPageVisible(page, cachedVpRect = null) {
            pRect.bottom < vpRect.top || pRect.top > vpRect.bottom);
 }
 
+function _collectVisiblePageIndices(vpRect) {
+  if (!vpRect || state.pages.length === 0) return [];
+  const visible = [];
+  for (let i = 0; i < state.pages.length; i++) {
+    const p = state.pages[i];
+    if (p && p.wrapper && isPageVisible(p, vpRect)) {
+      visible.push(i);
+    }
+  }
+  return visible;
+}
+
 function getTargetDpr(page, cachedVpRect = null) {
   const deviceDpr = state.platform.dpr || window.devicePixelRatio || 1;
   const rendering = getDeviceProfile(state.platform?.family).rendering;
-  const maxBoost = rendering.maxZoomDprBoost != null ? rendering.maxZoomDprBoost : DEFAULT_MAX_ZOOM_DPR_BOOST;
-  const maxRender = rendering.maxRenderDpr != null ? rendering.maxRenderDpr : DEFAULT_MAX_RENDER_DPR;
-  const scale = viewport?.scale || 1;
-  const zoom = Math.max(1, scale);
-  const extra = Math.min(zoom, maxBoost);
-  let highDpr = Math.min(deviceDpr * extra, maxRender);
-  if (state.platform?.family === 'ios') {
-    const safeMaxDpr = Math.sqrt(IOS_MAX_CANVAS_PIXELS / (PAGE_WIDTH * PAGE_HEIGHT));
-    highDpr = Math.min(highDpr, safeMaxDpr);
-  }
-  return isPageVisible(page, cachedVpRect) ? highDpr : deviceDpr;
+  const maxZoomDprBoost = rendering.maxZoomDprBoost != null ? rendering.maxZoomDprBoost : DEFAULT_MAX_ZOOM_DPR_BOOST;
+  const maxRenderDpr = rendering.maxRenderDpr != null ? rendering.maxRenderDpr : DEFAULT_MAX_RENDER_DPR;
+  return computePoolTargetDpr({
+    deviceDpr,
+    scale: viewport?.scale || 1,
+    visible: isPageVisible(page, cachedVpRect),
+    maxZoomDprBoost,
+    maxRenderDpr,
+    isIOS: state.platform?.family === 'ios',
+    pageWidth: PAGE_WIDTH,
+    pageHeight: PAGE_HEIGHT,
+    maxCanvasPixels: IOS_MAX_CANVAS_PIXELS
+  });
 }
 
 function _resizeSlot(slot, page, cachedVpRect = null, opts = {}) {
@@ -254,10 +319,14 @@ function _resizeSlot(slot, page, cachedVpRect = null, opts = {}) {
   const newW = Math.floor(PAGE_WIDTH * dpr);
   const newH = Math.floor(PAGE_HEIGHT * dpr);
   const rendering = getDeviceProfile(state.platform?.family).rendering;
-  const maxOverlay = rendering.maxOverlayDpr != null
+  const maxOverlayDpr = rendering.maxOverlayDpr != null
     ? rendering.maxOverlayDpr
     : (state.platform.isIOS ? 2 : 1.5);
-  const oDpr = Math.min(dpr, maxOverlay);
+  const oDpr = computePoolOverlayDpr({
+    pageDpr: dpr,
+    maxOverlayDpr,
+    scale: viewport?.scale || 1
+  });
   const oW = Math.floor(PAGE_WIDTH * oDpr);
   const oH = Math.floor(PAGE_HEIGHT * oDpr);
 

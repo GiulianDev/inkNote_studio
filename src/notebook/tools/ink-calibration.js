@@ -45,9 +45,9 @@ export function detectInkPlatform(nav = typeof navigator !== 'undefined' ? navig
  * Deriva i parametri di rendering/normalizzazione dalle impostazioni utente.
  */
 export function derivePressureParams(settings = {}) {
-  const lightRaw = typeof settings.pressureLight === 'number' ? settings.pressureLight : 32;
+  const lightRaw = typeof settings.pressureLight === 'number' ? settings.pressureLight : 14;
   const heavyRaw = typeof settings.pressureHeavy === 'number' ? settings.pressureHeavy : 340;
-  const curveRaw = typeof settings.pressureCurve === 'number' ? settings.pressureCurve : 14;
+  const curveRaw = typeof settings.pressureCurve === 'number' ? settings.pressureCurve : 34;
   const sensRaw = typeof settings.pressureSensitivity === 'number'
     ? settings.pressureSensitivity
     : DEFAULT_PRESSURE_SENSITIVITY;
@@ -85,9 +85,9 @@ let _pressureCacheKey = '';
 export function getPressureParams() {
   const s = state.settings || {};
   const sens  = typeof s.pressureSensitivity === 'number' ? s.pressureSensitivity : DEFAULT_PRESSURE_SENSITIVITY;
-  const light = typeof s.pressureLight       === 'number' ? s.pressureLight       : 32;
+  const light = typeof s.pressureLight       === 'number' ? s.pressureLight       : 14;
   const heavy = typeof s.pressureHeavy       === 'number' ? s.pressureHeavy       : 340;
-  const curve = typeof s.pressureCurve       === 'number' ? s.pressureCurve       : 14;
+  const curve = typeof s.pressureCurve       === 'number' ? s.pressureCurve       : 34;
   const speed = typeof s.pressureSpeedWeight === 'number' ? s.pressureSpeedWeight : DEFAULT_PRESSURE_SPEED_WEIGHT;
   const key = `${sens}|${light}|${heavy}|${curve}|${speed}`;
   if (_pressureCacheKey === key && _pressureCache) return _pressureCache;
@@ -235,9 +235,9 @@ export function computeTiltNorm(pt) {
 
 /**
  * Calcola lo spessore finale di un punto dello stroke dato tool, pressione, tilt e velocità.
- *   - `'marker'` (Penna): spessore uniforme e pulito (~1.0x baseSize)
- *   - `'pen'` (Stilografica): spessore normale allineato alla Penna a pressione media (~0.95x),
- *     ma con ampia escursione dinamica su pressione leggera/forte, inclinazione e velocità
+ *   - `'marker'` (Penna): molto sottile a sfioramento, stabile (~0.95-1.0x) a scrittura normale e
+ *     lieve sensibilità progressiva fino a ~1.22x a pressione decisa
+ *   - `'pen'` (Stilografica): ampia escursione dinamica su pressione leggera/forte, inclinazione e velocità
  *   - `'pencil'` (Matita): effetto grafite/pastello molto sensibile all'inclinazione
  */
 export function computeInkStrokeWidth(
@@ -279,9 +279,20 @@ export function computeInkStrokeWidth(
     w *= (1 + tNorm * 1.45);
     w *= (1 - sNorm * Math.max(0.10, speedWeight * 0.65));
   } else if (tool === 'marker') {
-    w = baseSize * (0.84 + p * 0.28);
+    const lightMul = Number.isFinite(params.lightMul) ? params.lightMul : LEGACY_PRESSURE_PARAMS.lightMul;
+    const heavyMul = Number.isFinite(params.heavyMul) ? params.heavyMul : LEGACY_PRESSURE_PARAMS.heavyMul;
+    const curve = Number.isFinite(params.curve) ? params.curve : LEGACY_PRESSURE_PARAMS.curve;
+    const speedWeight = Number.isFinite(params.speedWeight) ? params.speedWeight : LEGACY_PRESSURE_PARAMS.speedWeight;
+
+    const markerLight = _clamp(lightMul * 1.05, 0.14, 0.50);
+    const markerHeavy = _clamp(1.08 + (heavyMul - 1.0) * 0.06, 1.12, 1.32);
+    const markerCurve = _clamp(0.75 + curve * 0.25, 0.82, 1.45);
+    const mNorm = Math.pow(p, markerCurve);
+    const knee = (3.6 * mNorm) / (1 + 2.6 * mNorm);
+    w = baseSize * (markerLight + knee * (markerHeavy - markerLight));
     w *= (1 + tNorm * 0.04);
-    w *= (1 - sNorm * 0.04);
+    const markerSpeedW = speedWeight > 0 ? Math.min(0.10, speedWeight * 0.36 + 0.03) : 0;
+    w *= (1 - sNorm * markerSpeedW);
   } else if (tool === 'highlighter') {
     const base = baseSize * 4.0;
     const pressureMul = 0.85 + p * 0.30;
@@ -289,7 +300,7 @@ export function computeInkStrokeWidth(
     w = base * pressureMul * speedMul;
   }
 
-  return Math.max(0.25, w * (taper != null ? taper : 1.0));
+  return Math.max(0.18, w * (taper != null ? taper : 1.0));
 }
 
 /**
