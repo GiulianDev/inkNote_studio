@@ -66,6 +66,10 @@ describe('release-info & build sync script', () => {
     try {
       fs.mkdirSync(path.join(tmpDir, 'src', 'shared', 'release'), { recursive: true });
       fs.writeFileSync(path.join(tmpDir, 'package.json'), JSON.stringify({ name: 'test', version: '0.1.0' }, null, 2));
+      fs.writeFileSync(
+        path.join(tmpDir, 'package-lock.json'),
+        JSON.stringify({ name: 'test', version: '0.1.0', lockfileVersion: 3, packages: { '': { name: 'test', version: '0.1.0' } } }, null, 2)
+      );
       fs.writeFileSync(path.join(tmpDir, 'log.md'), '## v0.1.1 — 2026-11-26\n- Build incrementale attiva\n');
 
       const res = syncReleaseFiles({ rootDir: tmpDir, bump: true, builtAt: '2026-11-26T12:00:00.000Z' });
@@ -75,6 +79,10 @@ describe('release-info & build sync script', () => {
 
       const updatedPkg = JSON.parse(fs.readFileSync(path.join(tmpDir, 'package.json'), 'utf8'));
       assert.equal(updatedPkg.version, '0.1.1');
+
+      const updatedLock = JSON.parse(fs.readFileSync(path.join(tmpDir, 'package-lock.json'), 'utf8'));
+      assert.equal(updatedLock.version, '0.1.1');
+      assert.equal(updatedLock.packages[''].version, '0.1.1');
 
       const generated = fs.readFileSync(path.join(tmpDir, 'src', 'shared', 'release', 'release-info.js'), 'utf8');
       assert.ok(generated.includes('Build incrementale attiva'));

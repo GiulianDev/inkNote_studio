@@ -1,5 +1,10 @@
 # InkNote Studio — Changelog
 
+## v0.3.31 — 2026-12-05
+- **Riallineamento `package-lock.json` per `npm ci` in CI (`package-lock.json`, `scripts/sync-release.mjs`, `release-info.test.js`)**:
+  - Rigenerato `package-lock.json` sincronizzato con tutte le dipendenze correnti di `package.json` (inclusi `@tauri-apps/cli`, `@tauri-apps/plugin-dialog`, `@tauri-apps/plugin-opener`, `pdf-lib`, `eslint`, `@firebase/eslint-plugin-security-rules` e `vite-plugin-pwa`) per risolvere il fallimento `EUSAGE` di `npm ci` su GitHub Actions.
+  - Esteso `scripts/sync-release.mjs` affinché i bump di versione aggiornino automaticamente anche la versione root in `package-lock.json`, con relativo unit test in `release-info.test.js`.
+
 ## v0.3.30 — 2026-12-05
 - **Fix trasversali di input, predizione e rastremazione penna (`dispatcher.js`, `pointer-cancel-helpers.js`, `ink.js`, `prediction.js`, `stroke-renderer.js`)**:
   - Gestito in modo sicuro l'evento `pointercancel` tramite `handlePointerCancel`: scarta senza salvare i tratti accidentali (`touch`, `lasso`, forme pendenti, `scribble` o micro-tocchi penna brevi interrotti da palm rejection, Scribble o gesture di sistema su iPadOS/Android) preservando invece la coerenza di `pushHistory()` per cancellazioni, testo o tratti penna lunghi già consolidati.

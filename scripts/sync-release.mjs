@@ -97,6 +97,27 @@ export function syncReleaseFiles({
   if (bump && nextVersion !== prevVersion) {
     pkg.version = nextVersion;
     fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
+
+    const lockPath = path.join(rootDir, 'package-lock.json');
+    if (fs.existsSync(lockPath)) {
+      try {
+        const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+        let lockChanged = false;
+        if (lock.version !== nextVersion) {
+          lock.version = nextVersion;
+          lockChanged = true;
+        }
+        if (lock.packages && lock.packages[''] && lock.packages[''].version !== nextVersion) {
+          lock.packages[''].version = nextVersion;
+          lockChanged = true;
+        }
+        if (lockChanged) {
+          fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`, 'utf8');
+        }
+      } catch {
+        // Non bloccare il build se package-lock.json non è JSON valido
+      }
+    }
   }
 
   const markdown = fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8') : '';
