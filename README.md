@@ -28,6 +28,9 @@ npm run dev
 # build di produzione (in dist/)
 npm run build
 
+# bump version number
+npm run version:bump
+
 # build di produzione su singolo file html (in dist/)
 npm run build:singlefile
 
