@@ -48,6 +48,7 @@ import {
   commitActiveTextBox, canStartTextDragOnTouch, updateCursorForText
 } from './text.js';
 import { pagePool } from '../editor/page-pool.js';
+import { setRenderWorkerDrawingPaused } from '../render/render-worker-client.js';
 
 const LASSO_LONG_PRESS_PASTE_MS = 480;
 const LASSO_LONG_PRESS_MOVE_PX = 8;
@@ -111,6 +112,10 @@ export function attachPointerListeners(pageData) {
   target.addEventListener('pointerdown', (e) => {
     if (!pageData.canvas) pagePool.forceAssign(pageData.index);
     if (!pageData.canvas) return; // pool esaurito, impossibile
+    if (pageData._pendingBgPaint) {
+      pageData._pendingBgPaint = false;
+      redrawPageCanvas(pageData);
+    }
     handlePointerDown(e, pageData);
   });
 
@@ -300,6 +305,7 @@ export function handlePointerDown(e, pageData) {
 
   clearSelection();
   clearOverlay(pageData);
+  setRenderWorkerDrawingPaused(true);
   state.isDrawing = true;
 
   if (effectiveTool === 'eraser') {
@@ -436,54 +442,58 @@ export function handlePointerUp(e, pageData) {
     _lastGestureWasEraser = false;
   }
 
-  if (state.pendingShape) {
-    endInkStroke(pageData);
+  try {
+    if (state.pendingShape) {
+      endInkStroke(pageData);
+      try { pageData.wrapper.releasePointerCapture(e.pointerId); } catch {}
+      state.isDrawing = false; state.currentPointerId = null; state.currentPageForPointer = null;
+      resetSelectionDragState(); resetPointPool(); invalidateStrokeRect();
+      return;
+    }
+
     try { pageData.wrapper.releasePointerCapture(e.pointerId); } catch {}
+
+    if (state.scribbleMode) {
+      endInkStroke(pageData);
+      state.isDrawing = false; state.currentPointerId = null; state.currentPageForPointer = null;
+      resetSelectionDragState(); resetPointPool(); invalidateStrokeRect();
+      return;
+    }
+
+    if (state.isResizingSelection) {
+      const wasMoved = state.selectionMoved;
+      endResizeSelection(pageData, wasMoved);
+      state.isDrawing = false; state.currentPointerId = null; state.currentPageForPointer = null;
+      resetPointPool(); invalidateStrokeRect();
+      return;
+    }
+
+    if (state.isDraggingSelection) {
+      const wasMoved = state.selectionMoved;
+      endSelectionDrag(pageData, wasMoved);
+      state.isDrawing = false; state.currentPointerId = null; state.currentPageForPointer = null;
+      resetPointPool(); invalidateStrokeRect();
+      return;
+    }
+
+    if (!state.isDrawing) {
+      resetSelectionDragState(); resetPointPool(); invalidateStrokeRect();
+      return;
+    }
     state.isDrawing = false; state.currentPointerId = null; state.currentPageForPointer = null;
-    resetSelectionDragState(); resetPointPool(); invalidateStrokeRect();
-    return;
-  }
 
-  try { pageData.wrapper.releasePointerCapture(e.pointerId); } catch {}
+    if (state.activeTool === 'lasso') {
+      flushLassoFrame(pageData);
+      endLasso(pageData);
+      resetSelectionDragState(); resetPointPool(); invalidateStrokeRect();
+      return;
+    }
 
-  if (state.scribbleMode) {
     endInkStroke(pageData);
-    state.isDrawing = false; state.currentPointerId = null; state.currentPageForPointer = null;
     resetSelectionDragState(); resetPointPool(); invalidateStrokeRect();
-    return;
+  } finally {
+    setRenderWorkerDrawingPaused(false);
   }
-
-  if (state.isResizingSelection) {
-    const wasMoved = state.selectionMoved;
-    endResizeSelection(pageData, wasMoved);
-    state.isDrawing = false; state.currentPointerId = null; state.currentPageForPointer = null;
-    resetPointPool(); invalidateStrokeRect();
-    return;
-  }
-
-  if (state.isDraggingSelection) {
-    const wasMoved = state.selectionMoved;
-    endSelectionDrag(pageData, wasMoved);
-    state.isDrawing = false; state.currentPointerId = null; state.currentPageForPointer = null;
-    resetPointPool(); invalidateStrokeRect();
-    return;
-  }
-
-  if (!state.isDrawing) {
-    resetSelectionDragState(); resetPointPool(); invalidateStrokeRect();
-    return;
-  }
-  state.isDrawing = false; state.currentPointerId = null; state.currentPageForPointer = null;
-
-  if (state.activeTool === 'lasso') {
-    flushLassoFrame(pageData);
-    endLasso(pageData);
-    resetSelectionDragState(); resetPointPool(); invalidateStrokeRect();
-    return;
-  }
-
-  endInkStroke(pageData);
-  resetSelectionDragState(); resetPointPool(); invalidateStrokeRect();
 }
 
 export function abortCurrentDrawing() {
@@ -555,4 +565,5 @@ export function abortCurrentDrawing() {
   resetSelectionDragState();
   resetPointPool();
   invalidateStrokeRect();
+  setRenderWorkerDrawingPaused(false);
 }

@@ -95,7 +95,8 @@ export function computeStrokePdfVector(stroke, {
   sx = 1,
   sy = 1,
   platformFamily = 'desktop',
-  defaultSmoothing = 0.5
+  defaultSmoothing = 0.5,
+  caps = null
 } = {}) {
   if (!canExportStrokeAsVector(stroke)) return null;
   const pts = stroke.points;
@@ -163,7 +164,7 @@ export function computeStrokePdfVector(stroke, {
     platformFamily,
     defaultSmoothing
   );
-  const geom = buildContinuousInkRibbonGeometry(renderPts, widths, smoothness, platformFamily, minRenderWidth);
+  const geom = buildContinuousInkRibbonGeometry(renderPts, widths, smoothness, platformFamily, minRenderWidth, caps);
   if (geom.dot) {
     return {
       kind: 'fill',

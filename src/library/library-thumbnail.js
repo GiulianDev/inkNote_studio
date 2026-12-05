@@ -2,38 +2,30 @@
  * @module library/library-thumbnail
  *
  * Rendering progressivo e cached delle miniature reali della Pagina 1
- * per le card della libreria (griglia e vista lista).
+ * per le card della libreria (griglia e vista lista), con rasterizzazione
+ * off-thread via `render.worker.js` (`OffscreenCanvas` -> `ImageBitmap`)
+ * e fallback trasparente su main thread.
  */
 
-import { unpackStroke } from '../shared/persistence/serialization.js';
-import {
-  PAGE_WIDTH,
-  PAGE_HEIGHT,
-  getEffectiveColor,
-  isPaperDark,
-  sliderToBaseSize
-} from '../notebook/render/canvas-helpers.js';
-import {
-  buildPaperPatternPrimitives,
-  resolvePaperColors
-} from '../notebook/render/paper-pattern-spec.js';
-import {
-  computeStrokeWidth,
-  _buildLineDash
-} from '../notebook/render/stroke-renderer.js';
-import { drawTextBoxOnCanvas } from '../notebook/render/text-box-render.js';
+import { resolvePaperColors } from '../notebook/render/paper-pattern-spec.js';
+import { releaseCanvasSurface } from '../notebook/render/canvas-factory.js';
+import { renderLibraryThumbnailsOffThread } from '../notebook/render/render-worker-client.js';
 import {
   resolveNotebookThumbnailAppearance,
   buildNotebookThumbnailCacheKey
 } from './library-helpers.js';
+import {
+  LIBRARY_THUMB_W,
+  LIBRARY_THUMB_H,
+  prepareThumbnailPagePayload
+} from './library-thumbnail-core.js';
 
-export const LIBRARY_THUMB_W = 240;
-export const LIBRARY_THUMB_H = Math.round((240 * PAGE_HEIGHT) / PAGE_WIDTH); // 339
+export { LIBRARY_THUMB_W, LIBRARY_THUMB_H };
 
 const MAX_CACHE_ENTRIES = 120;
 const BATCH_SIZE = 4;
 
-/** @type {Map<string, HTMLCanvasElement>} */
+/** @type {Map<string, ImageBitmap|HTMLCanvasElement|OffscreenCanvas>} */
 const _cache = new Map();
 
 let _queue = [];
@@ -44,11 +36,16 @@ function _trimCacheIfNeeded() {
   while (_cache.size > MAX_CACHE_ENTRIES) {
     const oldestKey = _cache.keys().next().value;
     if (oldestKey === undefined) break;
+    const evicted = _cache.get(oldestKey);
     _cache.delete(oldestKey);
+    releaseCanvasSurface(evicted);
   }
 }
 
 export function clearNotebookThumbnailCache() {
+  for (const val of _cache.values()) {
+    releaseCanvasSurface(val);
+  }
   _cache.clear();
 }
 
@@ -57,7 +54,9 @@ export function invalidateNotebookThumbnailCache(notebookId) {
   const prefix = `${notebookId}|`;
   for (const key of Array.from(_cache.keys())) {
     if (key.startsWith(prefix)) {
+      const val = _cache.get(key);
       _cache.delete(key);
+      releaseCanvasSurface(val);
     }
   }
 }
@@ -71,164 +70,19 @@ export function cancelPendingLibraryThumbnails() {
   _queue = [];
 }
 
-function _paintPageOntoCanvas(targetCanvas, { nb, pageData, isDarkMode }) {
-  const ctx = targetCanvas.getContext('2d');
-  if (!ctx) return;
-
-  const w = targetCanvas.width || LIBRARY_THUMB_W;
-  const h = targetCanvas.height || LIBRARY_THUMB_H;
-  const appearance = resolveNotebookThumbnailAppearance(nb, isDarkMode);
-  const inkDark = isPaperDark(appearance.isDarkMode, appearance.paperColor);
-
-  const scaleX = w / PAGE_WIDTH;
-  const scaleY = h / PAGE_HEIGHT;
-  const scale = Math.min(scaleX, scaleY);
-
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-
-  ctx.save();
-  ctx.scale(scaleX, scaleY);
-
-  // 1. Sfondo carta, pattern e margini
-  const { bgFill, lineColor, dotColor, marginColor } = resolvePaperColors({
-    isDark: appearance.isDarkMode,
-    paperColor: appearance.paperColor,
-    patternColor: appearance.patternColor
-  });
-
-  ctx.fillStyle = bgFill;
-  ctx.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
-
-  const spec = buildPaperPatternPrimitives(appearance.pattern, PAGE_WIDTH, PAGE_HEIGHT, {
-    includePattern: true,
-    showMargins: appearance.showMargins
-  });
-
-  if (spec.lines.length > 0) {
-    ctx.strokeStyle = lineColor;
-    ctx.lineWidth = Math.max(spec.lineWidth || 1, 0.7 / scale);
-    ctx.beginPath();
-    for (let i = 0; i < spec.lines.length; i++) {
-      const ln = spec.lines[i];
-      ctx.moveTo(ln.x1, ln.y1);
-      ctx.lineTo(ln.x2, ln.y2);
-    }
-    ctx.stroke();
-  }
-
-  if (spec.dots.length > 0) {
-    ctx.fillStyle = dotColor;
-    const r = Math.max(spec.dotRadius || 1.2, 0.55 / scale);
-    ctx.beginPath();
-    for (let i = 0; i < spec.dots.length; i++) {
-      const dt = spec.dots[i];
-      ctx.moveTo(dt.x + r, dt.y);
-      ctx.arc(dt.x, dt.y, r, 0, Math.PI * 2);
-    }
-    ctx.fill();
-  }
-
-  if (spec.marginLines.length > 0) {
-    ctx.strokeStyle = marginColor;
-    ctx.lineWidth = Math.max(spec.marginLineWidth || 0.9, 0.65 / scale);
-    ctx.beginPath();
-    for (let i = 0; i < spec.marginLines.length; i++) {
-      const ln = spec.marginLines[i];
-      ctx.moveTo(ln.x1, ln.y1);
-      ctx.lineTo(ln.x2, ln.y2);
-    }
-    ctx.stroke();
-  }
-
-  // 2. Tratti (strokes) della pagina 1
-  const rawStrokes = Array.isArray(pageData?.strokes) ? pageData.strokes : [];
-  if (rawStrokes.length > 0) {
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    for (let i = 0; i < rawStrokes.length; i++) {
-      const raw = rawStrokes[i];
-      const stroke = (raw && raw.packed && !raw.points) ? unpackStroke(raw) : raw;
-      const pts = stroke?.points;
-      if (!pts || pts.length === 0) continue;
-
-      const tool = stroke.tool || 'pen';
-      const baseOpacity = stroke.opacity != null ? stroke.opacity : 1.0;
-      const baseSize = sliderToBaseSize(stroke.size);
-
-      let color;
-      let alpha = baseOpacity;
-      let gco = 'source-over';
-      let lineWidth;
-
-      if (tool === 'highlighter') {
-        color = stroke.color || '#FFEB3B';
-        gco = inkDark ? 'screen' : 'multiply';
-        lineWidth = Math.max(1.4 / scale, baseSize * 4.0);
-      } else {
-        color = getEffectiveColor(stroke.color || '#000000', inkDark);
-        if (tool === 'pencil') alpha *= 0.55;
-        const realW = computeStrokeWidth(tool, stroke.size, 0.5, 0, 0, 1.0, baseSize);
-        lineWidth = Math.max(0.75 / scale, realW);
-      }
-
-      ctx.save();
-      ctx.globalCompositeOperation = gco;
-      ctx.globalAlpha = alpha;
-      ctx.strokeStyle = color;
-      ctx.fillStyle = color;
-      ctx.lineWidth = lineWidth;
-
-      if (tool !== 'highlighter') {
-        const lineDash = _buildLineDash(stroke.style, Math.max(baseSize, lineWidth * 0.8));
-        if (lineDash) {
-          ctx.setLineDash(lineDash);
-          ctx.lineDashOffset = 0;
-        }
-      }
-
-      if (pts.length === 1) {
-        ctx.setLineDash([]);
-        ctx.beginPath();
-        ctx.arc(pts[0].x, pts[0].y, lineWidth / 2, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        for (let j = 1; j < pts.length; j++) {
-          ctx.lineTo(pts[j].x, pts[j].y);
-        }
-        ctx.stroke();
-      }
-
-      ctx.restore();
-    }
-  }
-
-  // 3. Caselle di testo della pagina 1
-  const textBoxes = Array.isArray(pageData?.textBoxes) ? pageData.textBoxes : [];
-  if (textBoxes.length > 0) {
-    for (let i = 0; i < textBoxes.length; i++) {
-      if (textBoxes[i]) drawTextBoxOnCanvas(ctx, textBoxes[i], inkDark);
-    }
-  }
-
-  ctx.restore();
-}
-
-function _blitCanvas(sourceCanvas, targetCanvas) {
-  if (!sourceCanvas || !targetCanvas) return;
+function _blitCanvas(sourceSurface, targetCanvas) {
+  if (!sourceSurface || !targetCanvas) return;
+  if (typeof sourceSurface.width === 'number' && sourceSurface.width === 0) return;
   const ctx = targetCanvas.getContext('2d');
   if (!ctx) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
-  ctx.drawImage(sourceCanvas, 0, 0, targetCanvas.width, targetCanvas.height);
+  ctx.drawImage(sourceSurface, 0, 0, targetCanvas.width, targetCanvas.height);
 }
 
 /**
  * Disegna in cache + su tutti i canvas target visibili in libreria le miniature
- * della pagina 1, sfruttando cache in memoria e batch rAF progressivo.
+ * della pagina 1, sfruttando cache in memoria e batch off-thread in Worker.
  */
 export function scheduleNotebookFirstPageThumbnails({
   items = [],
@@ -245,7 +99,6 @@ export function scheduleNotebookFirstPageThumbnails({
     const key = buildNotebookThumbnailCacheKey(item.nb, isDarkMode);
     const cached = _cache.get(key);
     if (cached) {
-      // Sposta in coda per LRU semplice
       _cache.delete(key);
       _cache.set(key, cached);
       _blitCanvas(cached, item.canvas);
@@ -257,45 +110,85 @@ export function scheduleNotebookFirstPageThumbnails({
   if (missing.length === 0) return;
 
   const myToken = ++_renderToken;
-  const immediate = missing.slice(0, BATCH_SIZE);
-  _queue = missing.slice(BATCH_SIZE);
+  _queue = missing;
 
-  const renderEntry = (entry) => {
-    let source = _cache.get(entry.key);
-    if (!source) {
-      source = document.createElement('canvas');
-      source.width = LIBRARY_THUMB_W;
-      source.height = LIBRARY_THUMB_H;
-      _paintPageOntoCanvas(source, {
-        nb: entry.nb,
-        pageData: firstPagesMap.get(entry.nb.id) || null,
-        isDarkMode
-      });
-      _cache.set(entry.key, source);
-      _trimCacheIfNeeded();
-    }
-    _blitCanvas(source, entry.canvas);
-  };
+  const processBatch = async () => {
+    if (myToken !== _renderToken || _queue.length === 0) return;
 
-  for (const entry of immediate) {
-    renderEntry(entry);
-  }
-
-  if (_queue.length === 0) return;
-
-  const pump = () => {
-    _rafId = null;
-    if (myToken !== _renderToken) return;
     const batch = _queue.splice(0, BATCH_SIZE);
-    for (const entry of batch) {
-      renderEntry(entry);
+    const toRenderByKey = new Map();
+    const targetsByKey = new Map();
+
+    for (let i = 0; i < batch.length; i++) {
+      const entry = batch[i];
+      const existing = _cache.get(entry.key);
+      if (existing) {
+        _blitCanvas(existing, entry.canvas);
+        continue;
+      }
+      if (!targetsByKey.has(entry.key)) {
+        targetsByKey.set(entry.key, []);
+      }
+      targetsByKey.get(entry.key).push(entry.canvas);
+
+      if (!toRenderByKey.has(entry.key)) {
+        const pageData = firstPagesMap.get(entry.nb.id) || null;
+        toRenderByKey.set(entry.key, {
+          key: entry.key,
+          nb: {
+            id: entry.nb.id,
+            pattern: entry.nb.pattern,
+            toolbarSettings: entry.nb.toolbarSettings || null
+          },
+          pageData: prepareThumbnailPagePayload(pageData),
+          isDarkMode: !!isDarkMode,
+          width: LIBRARY_THUMB_W,
+          height: LIBRARY_THUMB_H
+        });
+      }
     }
-    if (_queue.length > 0) {
-      _rafId = requestAnimationFrame(pump);
+
+    const workerItems = Array.from(toRenderByKey.values());
+    if (workerItems.length > 0) {
+      const rendered = await renderLibraryThumbnailsOffThread(workerItems);
+      if (myToken !== _renderToken) {
+        for (let i = 0; i < rendered.length; i++) {
+          releaseCanvasSurface(rendered[i]?.bitmap);
+        }
+        return;
+      }
+
+      for (let i = 0; i < rendered.length; i++) {
+        const res = rendered[i];
+        if (!res || !res.key || !res.bitmap) continue;
+
+        let cachedSurface = _cache.get(res.key);
+        if (cachedSurface) {
+          releaseCanvasSurface(res.bitmap);
+        } else {
+          _cache.set(res.key, res.bitmap);
+          _trimCacheIfNeeded();
+          cachedSurface = res.bitmap;
+        }
+
+        const targets = targetsByKey.get(res.key) || [];
+        for (let t = 0; t < targets.length; t++) {
+          const targetCanvas = targets[t];
+          if (targetCanvas && targetCanvas.isConnected !== false) {
+            _blitCanvas(cachedSurface, targetCanvas);
+          }
+        }
+      }
     }
+
+    if (myToken !== _renderToken || _queue.length === 0) return;
+    _rafId = requestAnimationFrame(() => {
+      _rafId = null;
+      processBatch();
+    });
   };
 
-  _rafId = requestAnimationFrame(pump);
+  processBatch();
 }
 
 /**

@@ -105,6 +105,8 @@ import {
 } from './library/library-auth.js';
 import { isUserMenuOpen } from './shared/ui-components/user-menu.js';
 import { terminateWorker } from './shared/persistence/serialization-cloud.js';
+import { terminateRenderWorker } from './notebook/render/render-worker-client.js';
+import { terminatePdfExportWorker } from './notebook/editor/pdf-export-client.js';
 import { handleRedirectResult, waitForInitialAuth } from './shared/auth/firebase.js';
 import { on } from './shared/core/events.js';
 import { showToast, showStatusBadge } from './shared/ui-components/toast.js';
@@ -427,10 +429,14 @@ window.addEventListener('pagehide', (e) => {
   flushActiveEditorBeforeLeave({ deselect: !e.persisted });
   if (!e.persisted) {
     terminateWorker();
+    terminateRenderWorker();
+    terminatePdfExportWorker();
   }
 });
 
 window.addEventListener('beforeunload', () => {
   flushActiveEditorBeforeLeave({ deselect: true });
   terminateWorker();
+  terminateRenderWorker();
+  terminatePdfExportWorker();
 });

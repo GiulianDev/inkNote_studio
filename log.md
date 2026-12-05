@@ -1,5 +1,11 @@
 # InkNote Studio — Changelog
 
+## v0.3.24 — 2026-12-05
+- **Offloading multi-thread con Web Worker + `OffscreenCanvas` (`render.worker.js`, `render-worker-client.js`, `pdf-export.worker.js`, `canvas-factory.js`)**:
+  - Spostata su Web Worker dedicato (`render.worker.js`) la rasterizzazione in background delle cache `ImageBitmap` per i tratti complessi delle pagine adiacenti nel pool e dopo lo zoom (`stroke-cache.js`, `stroke-bitmap-core.js`, `page-pool.js`), con sospensione immediata durante la scrittura attiva (`dispatcher.js`) per proteggere la reattività su **Surface Go 1** e rilascio automatico `ImageBitmap.close()`.
+  - Spostato su Web Worker con `OffscreenCanvas` il rendering progressivo delle miniature reali di Pagina 1 in Libreria (`library-thumbnail.js`, `library-thumbnail-core.js`), con cancellazione rapida su cambi filtro/cartella e fallback trasparente su main thread.
+  - Spostato l'intero export **PDF A4** (`export-pdf.js`, `pdf-export-core.js`, `pdf-export-client.js`) in `pdf-export.worker.js` mantenendo intatti barra di avanzamento, path vettoriali nativi `pdf-lib` e rasterizzazione HD tramite `OffscreenCanvas.convertToBlob`.
+
 ## v0.3.23 — 2026-12-05
 - **Nitidezza tratti e riduzione latenza penna su Windows / Desktop (`desktop.js`, `capabilities.js`, `prediction.js`, `page-pool.js`, `ink.js`, `tool-shared.js`)**:
   - Attivato il nastro continuo singolo (`useContinuousRibbon: true`) e la giunzione sui tratti sottili (`alwaysJoinThinSegments: true`, `jointMinWidthThresholdPx: 0`) nel profilo `desktopProfile` per eliminare i bordi a gradini e pixellati sulle curve sottili, aggiungendo la deduplicazione sub-pixel (`dedupCoalescedMinDistPx: 0.65`) e mantenendo disattivato il ridisegno integrale per-frame su overlay e il cap a `3` step su segmenti `<= 34px` per proteggere le prestazioni di **Surface Go 1**.

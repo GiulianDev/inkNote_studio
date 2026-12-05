@@ -412,19 +412,32 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
     return;
   }
 
+  const platformFamily = opts?.platformFamily || state.platform?.family;
+  const defaultSmoothing = opts?.defaultSmoothing != null ? opts.defaultSmoothing : state.smoothing;
+  const renderCaps = opts?.caps || getPenCapabilities();
+
   const {
     profile,
     minRenderWidth,
     smoothness,
     renderPts,
     widths
-  } = computeFullStrokePointsAndWidths(stroke);
+  } = computeFullStrokePointsAndWidths(stroke, platformFamily, defaultSmoothing);
   const alwaysJoinThin = Boolean(profile.rendering.alwaysJoinThinSegments);
   const jointThreshold = profile.rendering.jointMinWidthThresholdPx;
   const useContinuousRibbon = Boolean(profile.rendering.useContinuousRibbon);
 
   if (stroke.tool === 'pencil' && !overrideColor) {
-    _renderPencilGraphiteStroke(ctx, stroke, renderPts, widths, smoothness, getEffectiveColor(stroke.color, forceTargetDark), opacity);
+    _renderPencilGraphiteStroke(
+      ctx,
+      stroke,
+      renderPts,
+      widths,
+      smoothness,
+      getEffectiveColor(stroke.color, forceTargetDark),
+      opacity,
+      { platformFamily, caps: renderCaps }
+    );
     return;
   }
 
@@ -444,14 +457,13 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
   if (unified) {
     const _fillUnifiedPath = (targetCtx) => {
       if (useContinuousRibbon) {
-        fillContinuousInkRibbon(targetCtx, renderPts, widths, smoothness, state.platform?.family, minRenderWidth);
+        fillContinuousInkRibbon(targetCtx, renderPts, widths, smoothness, platformFamily, minRenderWidth, renderCaps);
         return;
       }
       let cIdx = 0;
       let buf = getInkCircleBuffer();
       let prevDx = 0, prevDy = 0, prevLen = 0;
 
-      const caps = getPenCapabilities();
       targetCtx.beginPath();
       for (let i = 1; i < n; i++) {
         const p0 = renderPts[i >= 2 ? i - 2 : 0];
@@ -460,7 +472,7 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
         const p3 = renderPts[i + 1 < n ? i + 1 : n - 1];
         const w1 = widths[i - 1], w2 = widths[i];
         const segLen = fastHypot(p2.x - p1.x, p2.y - p1.y);
-        const steps = computePlatformSegmentSteps(segLen, smoothness, state.platform.family, caps);
+        const steps = computePlatformSegmentSteps(segLen, smoothness, platformFamily, renderCaps);
         if (cIdx + steps * 3 + 3 > buf.length) {
           buf = getInkCircleBuffer(cIdx + steps * 3 + 3);
         }
@@ -566,7 +578,6 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
     return;
   }
 
-  const renderCaps = getPenCapabilities();
   for (let i = 1; i < n; i++) {
     const p0 = renderPts[i >= 2 ? i - 2 : 0];
     const p1 = renderPts[i - 1];
@@ -574,7 +585,7 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
     const p3 = renderPts[i + 1 < n ? i + 1 : n - 1];
     const w1 = widths[i - 1], w2 = widths[i];
     const segLen = fastHypot(p2.x - p1.x, p2.y - p1.y);
-    const steps = computePlatformSegmentSteps(segLen, smoothness, state.platform.family, renderCaps);
+    const steps = computePlatformSegmentSteps(segLen, smoothness, platformFamily, renderCaps);
     _ptA.x = p1.x;
     _ptA.y = p1.y;
     let wa = w1;

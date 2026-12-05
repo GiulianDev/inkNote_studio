@@ -226,7 +226,7 @@ export function redrawPageCanvas(pageData, forceTargetDark = state.isDarkMode, o
     }
     const isTarget = !!(targetSet && targetSet.has(stroke));
     if (isExport) {
-      renderFullStroke(ctx, stroke, inkDark, null);
+      renderFullStroke(ctx, stroke, inkDark, null, opts.renderOpts || null);
     } else {
       drawStrokeWithCache(ctx, stroke, dpr, inkDark, isTarget, dpr);
     }

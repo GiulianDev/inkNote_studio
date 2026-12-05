@@ -15,6 +15,7 @@ import { parseHexRgb } from './canvas-helpers.js';
 import { fastHypot } from '../../shared/core/helpers.js';
 import { computeTiltNorm } from '../tools/ink-calibration.js';
 import { getPenCapabilities } from '../platform/profiles/index.js';
+import { createCanvasSurface } from './canvas-factory.js';
 
 const _pencilPtB = { x: 0, y: 0 };
 const _pencilSegCurve = { linear: false, m1x: 0, m1y: 0, m2x: 0, m2y: 0 };
@@ -29,12 +30,10 @@ export function computeStrokeSeed(stroke) {
 function _getGraphiteTileCanvas(hexColor) {
   const key = (hexColor || '#000000').toLowerCase();
   if (_graphiteTileCache.has(key)) return _graphiteTileCache.get(key);
-  if (typeof document === 'undefined') return null;
 
   const size = 96;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  const canvas = createCanvasSurface(size, size);
+  if (!canvas) return null;
   const gctx = canvas.getContext('2d');
   if (!gctx) return null;
 
@@ -238,10 +237,10 @@ export function renderPencilDot(ctx, pt, w, resolvedColor, opacity, seed) {
   ctx.restore();
 }
 
-function _buildPencilSpine(pts, widths, fromIdx, toIdx, smoothness) {
+function _buildPencilSpine(pts, widths, fromIdx, toIdx, smoothness, opts = null) {
   const spine = [];
-  const caps = getPenCapabilities();
-  const plat = state.platform.family;
+  const caps = opts?.caps || getPenCapabilities();
+  const plat = opts?.platformFamily || state.platform?.family;
   for (let i = Math.max(1, fromIdx); i <= toIdx; i++) {
     const p0 = pts[i >= 2 ? i - 2 : 0];
     const p1 = pts[i - 1];
@@ -289,8 +288,8 @@ export function renderPencilIncrementalSegment(ctx, stroke, pts, batchWidths, fi
   _drawPencilFlakesFromSpine(ctx, spine, resolvedColor, 1.0, computeStrokeSeed(stroke), firstSegEnd * 4);
 }
 
-export function renderPencilGraphiteStroke(ctx, stroke, pts, widths, smoothness, resolvedColor, opacity) {
-  const spine = _buildPencilSpine(pts, widths, 1, pts.length - 1, smoothness);
+export function renderPencilGraphiteStroke(ctx, stroke, pts, widths, smoothness, resolvedColor, opacity, opts = null) {
+  const spine = _buildPencilSpine(pts, widths, 1, pts.length - 1, smoothness, opts);
   if (spine.length === 0) return;
 
   ctx.save();

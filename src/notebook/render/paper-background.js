@@ -9,6 +9,7 @@
 import { state } from '../../shared/core/state.js';
 import { PAGE_WIDTH, PAGE_HEIGHT } from './canvas-helpers.js';
 import { buildPaperPatternPrimitives, resolvePaperColors } from './paper-pattern-spec.js';
+import { createCanvasSurface } from './canvas-factory.js';
 
 const BACKGROUND_DPR = 2;
 
@@ -19,10 +20,13 @@ export function getBackgroundCanvas(patternName, isDark, paperColor, patternColo
   const key = `${patternName}|${isDark ? 'dark' : 'light'}|${paperColor || 'auto'}|${patternColor || 'auto'}|${marginsFlag ? 'm1' : 'm0'}`;
   if (_bgCache.key === key) return _bgCache.canvas;
 
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.floor(PAGE_WIDTH * BACKGROUND_DPR);
-  canvas.height = Math.floor(PAGE_HEIGHT * BACKGROUND_DPR);
+  const canvas = createCanvasSurface(
+    Math.floor(PAGE_WIDTH * BACKGROUND_DPR),
+    Math.floor(PAGE_HEIGHT * BACKGROUND_DPR)
+  );
+  if (!canvas) return null;
   const bctx = canvas.getContext('2d');
+  if (!bctx) return null;
   bctx.scale(BACKGROUND_DPR, BACKGROUND_DPR);
 
   const { bgFill, lineColor, dotColor, marginColor } = resolvePaperColors({

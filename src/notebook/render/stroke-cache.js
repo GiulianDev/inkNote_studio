@@ -1,19 +1,25 @@
 // ============================================================
 // CACHE BITMAP PER STROKE (pen, pencil, marker, highlighter)
-// Supporta tratti solidi e tratteggiati >= 10 punti.
+// Supporta tratti solidi e tratteggiati >= 10 punti su `<canvas>` o `ImageBitmap`.
 // Eviction LRU O(1) basata su Set con cap su entry e pixel totali.
 // ============================================================
 
-import { renderFullStroke } from './stroke-renderer.js';
 import { state } from '../../shared/core/state.js';
-import { sliderToBaseSize } from './canvas-helpers.js';
-import { getStrokeBBoxRect, setNonEnumerable } from './stroke-geometry.js';
+import { setNonEnumerable } from './stroke-geometry.js';
+import { getPenCapabilities } from '../platform/profiles/index.js';
+import {
+  createCanvasSurface,
+  releaseCanvasSurface
+} from './canvas-factory.js';
+import {
+  MAX_CACHE_ENTRIES,
+  MAX_CACHE_PIXELS,
+  isStrokeCacheable,
+  computeStrokeBitmapSpec,
+  renderStrokeOntoSurface
+} from './stroke-bitmap-core.js';
 
-const MAX_CACHE_ENTRIES = 900;
-const MAX_CACHE_PIXELS = 36_000_000;
-const MAX_SINGLE_STROKE_PIXELS = 4_000_000;
-const MIN_CACHE_POINTS = 10;
-const CACHEABLE_TOOLS = new Set(['pen', 'pencil', 'marker', 'highlighter']);
+export { isStrokeCacheable, computeStrokeBitmapSpec };
 
 const _lruSet = new Set();
 let _totalPixels = 0;
@@ -25,33 +31,27 @@ function _releaseCanvasBacking(entry) {
     entry.pixels = 0;
   }
   if (entry.canvas) {
-    entry.canvas.width = 0;
-    entry.canvas.height = 0;
+    releaseCanvasSurface(entry.canvas);
     entry.canvas = null;
   }
 }
 
-export function isStrokeCacheable(stroke) {
-  return Boolean(
-    stroke &&
-    CACHEABLE_TOOLS.has(stroke.tool) &&
-    Array.isArray(stroke.points) &&
-    stroke.points.length >= MIN_CACHE_POINTS
-  );
-}
-
-function _buildKey(stroke, dpr, isDark, smoothKey) {
-  const dprKey = Math.round(dpr * 100);
-  if (stroke.tool === 'highlighter') {
-    return `hl|${dprKey}`;
+function _evictWhileNeeded(incomingPixels) {
+  while (_lruSet.size > 0 && (_lruSet.size >= MAX_CACHE_ENTRIES || _totalPixels + incomingPixels > MAX_CACHE_PIXELS)) {
+    const evicted = _lruSet.values().next().value;
+    _lruSet.delete(evicted);
+    const oldEntry = evicted._cacheCanvas;
+    if (oldEntry) _releaseCanvasBacking(oldEntry);
+    setNonEnumerable(evicted, '_cacheCanvas', null);
+    setNonEnumerable(evicted, '_cacheKey', null);
   }
-  return `${stroke.tool}|${dprKey}|${isDark ? 'd' : 'l'}|${smoothKey}`;
 }
 
 export function getStrokeBitmap(stroke, dpr, isDark, smoothness = state.smoothing) {
   if (!isStrokeCacheable(stroke)) return null;
   const entry = stroke._cacheCanvas;
   if (!entry || !entry.canvas) return null;
+  if (entry.canvas.width === 0 || entry.canvas.height === 0) return null;
 
   const n = stroke.points.length;
   if (entry.len !== n) return null;
@@ -72,70 +72,56 @@ export function getStrokeBitmap(stroke, dpr, isDark, smoothness = state.smoothin
   return entry;
 }
 
-export function buildStrokeBitmap(stroke, dpr, isDark, smoothness = state.smoothing) {
-  if (!isStrokeCacheable(stroke)) return null;
-
-  const pad = Math.max(28, Math.ceil(sliderToBaseSize(stroke.size) * 4 + 12));
-  const bbox = getStrokeBBoxRect(stroke, pad);
-  if (!bbox || bbox.w <= 0 || bbox.h <= 0) return null;
-
-  const pxW = Math.max(1, Math.ceil(bbox.w * dpr));
-  const pxH = Math.max(1, Math.ceil(bbox.h * dpr));
-  const pixels = pxW * pxH;
-  if (pixels > MAX_SINGLE_STROKE_PIXELS) return null;
+export function installStrokeBitmapEntry(stroke, surface, spec) {
+  if (!stroke || !surface || !spec || !isStrokeCacheable(stroke) || stroke.points.length !== spec.len) {
+    releaseCanvasSurface(surface);
+    return null;
+  }
 
   if (stroke._cacheCanvas) {
     invalidateStrokeBitmap(stroke);
   }
 
-  // Evict oldest entries finché rientriamo nei limiti
-  while (_lruSet.size > 0 && (_lruSet.size >= MAX_CACHE_ENTRIES || _totalPixels + pixels > MAX_CACHE_PIXELS)) {
-    const evicted = _lruSet.values().next().value;
-    _lruSet.delete(evicted);
-    const oldEntry = evicted._cacheCanvas;
-    if (oldEntry) _releaseCanvasBacking(oldEntry);
-    setNonEnumerable(evicted, '_cacheCanvas', null);
-    setNonEnumerable(evicted, '_cacheKey', null);
-  }
+  _evictWhileNeeded(spec.pixels);
 
-  const canvas = document.createElement('canvas');
-  canvas.width = pxW;
-  canvas.height = pxH;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  ctx.scale(pxW / bbox.w, pxH / bbox.h);
-  ctx.translate(-bbox.x, -bbox.y);
-
-  const isOpaqueUnified = (stroke.tool === 'pen' || stroke.tool === 'marker') && (!stroke.style || stroke.style === 'solid');
-  if (stroke.tool === 'highlighter') {
-    renderFullStroke(ctx, stroke, isDark, null, { opaqueHighlighter: true });
-  } else if (isOpaqueUnified) {
-    renderFullStroke(ctx, stroke, isDark, null, { opaqueStroke: true });
-  } else {
-    renderFullStroke(ctx, stroke, isDark);
-  }
-
-  const smoothKey = Math.round((smoothness != null ? smoothness : state.smoothing) * 100);
-  const key = _buildKey(stroke, dpr, isDark, smoothKey);
   const entry = {
-    canvas,
-    bbox,
-    key,
-    dpr,
-    isDark: !!isDark,
-    smoothKey,
-    len: stroke.points.length,
-    pixels,
-    opaqueAlpha: isOpaqueUnified
+    canvas: surface,
+    bbox: spec.bbox,
+    key: spec.key,
+    dpr: spec.dpr,
+    isDark: !!spec.isDark,
+    smoothKey: spec.smoothKey,
+    len: spec.len,
+    pixels: spec.pixels,
+    opaqueAlpha: !!spec.opaqueAlpha
   };
 
   setNonEnumerable(stroke, '_cacheCanvas', entry);
-  setNonEnumerable(stroke, '_cacheKey', key);
+  setNonEnumerable(stroke, '_cacheKey', spec.key);
   _lruSet.add(stroke);
-  _totalPixels += pixels;
-
+  _totalPixels += spec.pixels;
   return entry;
+}
+
+export function buildStrokeBitmap(stroke, dpr, isDark, smoothness = state.smoothing, renderContext = null) {
+  const effectiveSmooth = smoothness != null ? smoothness : state.smoothing;
+  const spec = computeStrokeBitmapSpec(stroke, dpr, isDark, effectiveSmooth);
+  if (!spec) return null;
+
+  const canvas = createCanvasSurface(spec.pxW, spec.pxH);
+  if (!canvas) return null;
+
+  const ok = renderStrokeOntoSurface(canvas, stroke, spec, renderContext || {
+    platformFamily: state.platform?.family || 'desktop',
+    defaultSmoothing: state.smoothing,
+    caps: getPenCapabilities()
+  });
+  if (!ok) {
+    releaseCanvasSurface(canvas);
+    return null;
+  }
+
+  return installStrokeBitmapEntry(stroke, canvas, spec);
 }
 
 export function invalidateStrokeBitmap(stroke) {
@@ -160,4 +146,11 @@ export function clearStrokeCache() {
   }
   _lruSet.clear();
   _totalPixels = 0;
+}
+
+export function getStrokeCacheStats() {
+  return {
+    entries: _lruSet.size,
+    totalPixels: _totalPixels
+  };
 }

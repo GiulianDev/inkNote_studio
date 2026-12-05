@@ -8,9 +8,14 @@
  */
 
 import { state, viewport } from '../../shared/core/state.js';
-import { PAGE_WIDTH, PAGE_HEIGHT } from '../render/canvas-helpers.js';
+import { PAGE_WIDTH, PAGE_HEIGHT, isPaperDark } from '../render/canvas-helpers.js';
 import { getDeviceProfile } from '../platform/profiles/index.js';
 import { redrawPageCanvas } from '../render/render.js';
+import { isWorkerOffscreenSupported } from '../render/canvas-factory.js';
+import {
+  schedulePagePrewarmInWorker,
+  cancelBackgroundPagePrewarm
+} from '../render/render-worker-client.js';
 import { redrawSelectionOverlay, hasLassoSelectionItems } from '../tools/selection/lasso-overlay.js';
 
 const POOL_SIZE = 5;
@@ -68,6 +73,7 @@ class PageRendererPool {
   }
 
   reset() {
+    cancelBackgroundPagePrewarm();
     for (const slot of this.slots) {
       this._clearSlotCanvas(slot);
       if (slot.wrapper) {
@@ -82,6 +88,7 @@ class PageRendererPool {
         page.overlayCtx = null;
         page.dpr = 0;
         page.overlayDpr = 0;
+        page._pendingBgPaint = false;
       }
       slot.pageIndex = -1;
       slot.wrapper = null;
@@ -117,6 +124,7 @@ class PageRendererPool {
         page.overlayCtx = null;
         page.dpr = 0;
         page.overlayDpr = 0;
+        page._pendingBgPaint = false;
         if (page._predCanvas) {
           try { page._predCanvas.remove(); } catch {}
           page._predCanvas.width = 0;
@@ -174,8 +182,9 @@ class PageRendererPool {
     for (let i = lo; i <= hi; i++) {
       const existing = this._slotFor(i);
       if (existing) {
-        if (force) {
-          _resizeSlot(existing, state.pages[i], vpRect);
+        const page = state.pages[i];
+        if (force || (page?._pendingBgPaint && isPageVisible(page, vpRect))) {
+          _resizeSlot(existing, page, vpRect);
         }
         continue;
       }
@@ -229,7 +238,9 @@ function getTargetDpr(page, cachedVpRect = null) {
 }
 
 function _resizeSlot(slot, page, cachedVpRect = null, opts = {}) {
-  const dpr = getTargetDpr(page, cachedVpRect || opts.vpRect || null);
+  const effectiveVpRect = cachedVpRect || opts.vpRect || null;
+  const visible = isPageVisible(page, effectiveVpRect);
+  const dpr = getTargetDpr(page, effectiveVpRect);
   const newW = Math.floor(PAGE_WIDTH * dpr);
   const newH = Math.floor(PAGE_HEIGHT * dpr);
   const rendering = getDeviceProfile(state.platform?.family).rendering;
@@ -242,15 +253,25 @@ function _resizeSlot(slot, page, cachedVpRect = null, opts = {}) {
   const oW = Math.floor(PAGE_WIDTH * oDpr);
   const oH = Math.floor(PAGE_HEIGHT * oDpr);
 
-  if (!opts.forceRedraw &&
-      slot.dpr === dpr &&
-      slot.overlayDpr === oDpr &&
-      slot.canvas.width === newW &&
-      slot.canvas.height === newH &&
-      slot.overlayCanvas.width === oW &&
-      slot.overlayCanvas.height === oH &&
-      page.ctx === slot.ctx &&
-      page.overlayCtx === slot.overlayCtx) {
+  const unchanged =
+    !opts.forceRedraw &&
+    slot.dpr === dpr &&
+    slot.overlayDpr === oDpr &&
+    slot.canvas.width === newW &&
+    slot.canvas.height === newH &&
+    slot.overlayCanvas.width === oW &&
+    slot.overlayCanvas.height === oH &&
+    page.ctx === slot.ctx &&
+    page.overlayCtx === slot.overlayCtx;
+
+  if (unchanged) {
+    if (visible && page._pendingBgPaint && !(opts && opts.skipRedraw)) {
+      page._pendingBgPaint = false;
+      redrawPageCanvas(page);
+      if (page.index === state.activePageIndex && hasLassoSelectionItems()) {
+        redrawSelectionOverlay(page);
+      }
+    }
     return;
   }
 
@@ -271,6 +292,34 @@ function _resizeSlot(slot, page, cachedVpRect = null, opts = {}) {
   page.ctx = slot.ctx;
   page.overlayCtx = slot.overlayCtx;
   if (opts && opts.skipRedraw) return;
+
+  const canDeferOffscreen =
+    !visible &&
+    isWorkerOffscreenSupported() &&
+    Array.isArray(page.strokes) &&
+    page.strokes.length >= 4;
+
+  if (canDeferOffscreen) {
+    page._pendingBgPaint = true;
+    const inkDark = isPaperDark(state.isDarkMode, state.paperColor);
+    schedulePagePrewarmInWorker(page, {
+      dpr,
+      inkDark,
+      onComplete: (donePage) => {
+        if (!donePage || donePage.canvas !== slot.canvas || donePage.dpr !== dpr || !donePage._pendingBgPaint) {
+          return;
+        }
+        donePage._pendingBgPaint = false;
+        redrawPageCanvas(donePage);
+        if (donePage.index === state.activePageIndex && hasLassoSelectionItems()) {
+          redrawSelectionOverlay(donePage);
+        }
+      }
+    });
+    return;
+  }
+
+  page._pendingBgPaint = false;
   redrawPageCanvas(page);
   if (page.index === state.activePageIndex && hasLassoSelectionItems()) {
     redrawSelectionOverlay(page);
