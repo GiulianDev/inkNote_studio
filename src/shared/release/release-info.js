@@ -2,8 +2,8 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.4.0",
-  "builtAt": "2026-12-05T16:22:32.950Z",
+  "version": "0.4.1",
+  "builtAt": "2026-12-05T16:34:52.923Z",
   "date": "2026-12-05",
   "currentNotes": [
     "**Fix scomparsa forme riconosciute ad alto zoom (`src/notebook/tools/shapes/shapes.js`)**:",
@@ -17,7 +17,7 @@ export const RELEASE_INFO = Object.freeze({
     "Aggiornato `.github/workflows/desktop-release.yml` affinché l'avvio manuale senza tag esplicito ricavi automaticamente il tag di release da `package.json` (`v<versione>`), con nuovi test di coerenza in `release-info.test.js` e `tauri-ipc-contract.test.js`."
   ],
   "notesSourceVersion": "0.4.0",
-  "hasExactChangelog": true,
+  "hasExactChangelog": false,
   "releases": [
     {
       "version": "0.4.0",
