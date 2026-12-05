@@ -3,7 +3,7 @@
 
 export const RELEASE_INFO = Object.freeze({
   "version": "0.4.0",
-  "builtAt": "2026-12-05T15:58:06.325Z",
+  "builtAt": "2026-12-05T16:01:28.351Z",
   "date": "2026-12-05",
   "currentNotes": [
     "**Gestione unificata della versione tra build Web e Desktop (`package.json`, `scripts/sync-release.mjs`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package-lock.json`, `.github/workflows/desktop-release.yml`)**:",
