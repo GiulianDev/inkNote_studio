@@ -1,5 +1,13 @@
 # InkNote Studio — Changelog
 
+## v0.3.26 — 2026-12-05
+- **Cursore a pallino stile OneNote per gli strumenti di scrittura (`pen-cursor.js`, `pen-cursor-helpers.js`, `pen-cursor-helpers.test.js`, `dispatcher.js`, `toolbar.js`, `page-pool.js`, `text.js`, `lazo.js`, `lasso-drag.js`, `floating-menu.js`, `style.css`)**:
+  - Sostituito il cursore `crosshair` sui fogli con un puntino dinamico centrato sulla punta per `Penna`, `Matita`, `Stilografica` ed `Evidenziatore`, aggiornato in `requestAnimationFrame` e accompagnato da `cursor: none` esclusivamente sopra il foglio per evitare doppi cursori.
+  - Dimensione del pallino proporzionale allo spessore impostato sullo strumento attivo (incluso l'evidenziatore più largo) e al livello di zoom corrente con soglia minima leggibile (`4,5 px`); colore pieno adattivo a tema/foglio scuro (traslucido per l'evidenziatore) con micro-bordo a contrasto.
+  - Mantenuto invariato il comportamento per `Gomma` (cerchio tratteggiato, incluso tasto gomma della penna), `Testo`, `Lazo/Selezione`, input `touch` e controlli delle toolbar, con suite di unit test dedicati.
+- **Riallineamento versioni (`package.json`, `log.md`, `release-info.js`, `tauri.conf.json`, `Cargo.toml`)**:
+  - Allineati i manifest web e Tauri desktop, i metadati di release e il changelog alla versione **`v0.3.26`** (successiva alla `v0.3.25`).
+
 ## v0.3.25 — 2026-12-05
 - **Separazione controlli Stabilizzazione live e Arrotondamento post-tratto (`ink-calibration.js`, `tool-shared.js`, `toolbar-settings.js`, `toolbar.html`, `toolbar.js`, `editor.js`, `ui-bindings.js`, `state.js`, `sync-helpers.js`)**:
   - Sostituito lo slider unico *Levigatura* nel popover strumento con due controlli indipendenti e salvati per singolo strumento: **Stabilizzazione live** (`#stabilizationSlider`, default `30`) dedicato esclusivamente al filtro spaziale gaussiano leggero anti-tremolio (rimossa la modalità elastica `'strong'` per mantenere sempre zero lag dietro la punta) e **Arrotondamento post-tratto** (`#smoothingSlider`, default `50`) dedicato alla morbidezza delle curve al rilascio della penna (`buildGaussianSmoothedPoints`).
