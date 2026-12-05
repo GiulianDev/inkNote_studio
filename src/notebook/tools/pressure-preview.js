@@ -15,6 +15,7 @@ import { getEffectiveColor } from '../render/canvas-helpers.js';
 import { onSettingsChanged } from '../../shared/core/app-settings.js';
 import { computeStrokeWidth } from '../render/stroke-renderer.js';
 import { renderPencilPreviewStroke } from '../render/pencil-grain.js';
+import { getDeviceProfile, getPenCapabilities, recordPenCapabilityEvent } from '../platform/profiles/index.js';
 import {
   getPressureParams,
   normalizePenPressure,
@@ -79,13 +80,18 @@ function _onPressureTestDown(e) {
   const tool = (state.activeTool === 'pen' || state.activeTool === 'pencil' || state.activeTool === 'marker')
     ? state.activeTool
     : 'pen';
+  recordPenCapabilityEvent(e);
+  const caps = getPenCapabilities();
   const params = getPressureParams();
   const rawPressure = e.pressure || 0;
   const normP = normalizePenPressure(rawPressure, {
     platform: state.platform.family,
     sensitivity: params.sensitivity,
     isDrawing: false,
-    lastValidPressure: 0
+    lastValidPressure: 0,
+    hasDynamicPressure: caps.hasDynamicPressure,
+    observedPressureMin: caps.pressureMin,
+    observedPressureMax: caps.pressureMax
   });
   const x = e.clientX - rect.left;
   const y = e.clientY - rect.top;
@@ -123,6 +129,8 @@ function _onPressureTestMove(e) {
   const events = (coalesced && coalesced.length > 0) ? coalesced : [e];
   let added = false;
 
+  recordPenCapabilityEvent(e);
+  const caps = getPenCapabilities();
   for (let i = 0; i < events.length; i++) {
     const ev = events[i];
     const rawPressure = ev.pressure || 0;
@@ -131,7 +139,10 @@ function _onPressureTestMove(e) {
       platform: state.platform.family,
       sensitivity: params.sensitivity,
       isDrawing: true,
-      lastValidPressure: cur._lastRawValidPressure
+      lastValidPressure: cur._lastRawValidPressure,
+      hasDynamicPressure: caps.hasDynamicPressure,
+      observedPressureMin: caps.pressureMin,
+      observedPressureMax: caps.pressureMax
     });
     if (!isFallback) {
       cur._lastRawValidPressure = normP;
@@ -221,6 +232,8 @@ export function redrawPressureTest() {
   ctx.fillRect(0, 0, cssW, cssH);
 
   const params = getPressureParams();
+  const caps = getPenCapabilities();
+  const minRenderWidth = getDeviceProfile(state.platform.family).pressure.minRenderWidthPx;
   const all = _pressureTestState.current
     ? [..._pressureTestState.strokes, _pressureTestState.current]
     : _pressureTestState.strokes;
@@ -236,7 +249,10 @@ export function redrawPressureTest() {
             platform: state.platform.family,
             sensitivity: params.sensitivity,
             isDrawing: idx > 0,
-            lastValidPressure: lastValid
+            lastValidPressure: lastValid,
+            hasDynamicPressure: caps.hasDynamicPressure,
+            observedPressureMin: caps.pressureMin,
+            observedPressureMax: caps.pressureMax
           })
         : pt.pressure;
       if (pt.rawPressure > 0) lastValid = pNorm;
@@ -246,7 +262,7 @@ export function redrawPressureTest() {
       const nextPt = pts[idx < pts.length - 1 ? idx + 1 : pts.length - 1];
       const nibMul = computeDirectionalNibFactor(nextPt.x - prevPt.x, nextPt.y - prevPt.y, stroke.tool);
       const wRaw = computeStrokeWidth(stroke.tool, stroke.size, pNorm, tiltNorm, speedNorm, 1.0, null, params);
-      return Math.max(0.25, wRaw * nibMul);
+      return Math.max(minRenderWidth, wRaw * nibMul);
     });
 
     const inkColor = getEffectiveColor('#000000', isDark);

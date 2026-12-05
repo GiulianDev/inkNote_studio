@@ -65,6 +65,21 @@ describe('platform capabilities: refresh tier, dynamic vs flat pressure, hover &
     assert.equal(usbcSnap.hasDynamicPressure, false);
     assert.equal(usbcSnap.pressureResolutionTier, 'none');
     assert.equal(usbcSnap.estimatedPressureLevels, 1);
+
+    // Ultra-light analog pen feather touch (e.g. Surface Go 1 at 0.004..0.012) must remain dynamic
+    const featherTracker = createPenCapabilityTracker();
+    for (let i = 0; i < 16; i++) {
+      featherTracker.recordPointerEvent({
+        type: 'pointermove',
+        pointerType: 'pen',
+        pointerId: 3,
+        buttons: 1,
+        pressure: 0.004 + (i % 6) * 0.0015,
+        timeStamp: 300 + i * 16.67
+      });
+    }
+    const featherSnap = featherTracker.getSnapshot();
+    assert.equal(featherSnap.hasDynamicPressure, true);
   });
 
   it('distinguishes high-res 4096-level pens vs coarse 256-level pens and adapts tau / DPR without hurting Surface Go 1', () => {

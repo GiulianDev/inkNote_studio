@@ -238,21 +238,23 @@ export function getStrokeSmoothness(stroke) {
   return (stroke && Number.isFinite(stroke.smoothing)) ? stroke.smoothing : state.smoothing;
 }
 
-export function drawDotOnly(pageData, stroke) {
-  const pts = stroke.points;
-  if (pts.length === 0) return;
+export function renderStrokeDot(ctx, dpr, stroke, inkDark, { applyHighlighterComposite = true } = {}) {
+  const pts = stroke?.points;
+  if (!ctx || !pts || pts.length === 0) return;
   const pt = pts[0];
-  const ctx = pageData.ctx;
-  const dpr = pageData.dpr || 1;
   const opacity = stroke.opacity != null ? stroke.opacity : 1.0;
-  const inkDark = isPaperDark(state.isDarkMode, state.paperColor);
 
   ctx.save();
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.setTransform(dpr || 1, 0, 0, dpr || 1, 0, 0);
 
   if (stroke.tool === 'highlighter') {
-    ctx.globalCompositeOperation = inkDark ? 'screen' : 'multiply';
-    ctx.globalAlpha = opacity;
+    if (applyHighlighterComposite) {
+      ctx.globalCompositeOperation = inkDark ? 'screen' : 'multiply';
+      ctx.globalAlpha = opacity;
+    } else {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1.0;
+    }
     ctx.fillStyle = stroke.color;
     const baseSize = sliderToBaseSize(stroke.size);
     const w = baseSize * 4.0;
@@ -271,6 +273,13 @@ export function drawDotOnly(pageData, stroke) {
     ctx.beginPath(); ctx.arc(pt.x, pt.y, Math.max(w / 2, 0.6), 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
+}
+
+export function drawDotOnly(pageData, stroke) {
+  if (!pageData || !pageData.ctx) return;
+  const dpr = pageData.dpr || 1;
+  const inkDark = isPaperDark(state.isDarkMode, state.paperColor);
+  renderStrokeDot(pageData.ctx, dpr, stroke, inkDark, { applyHighlighterComposite: true });
 }
 
 export function computeStrokePointWidth(stroke, pt) {

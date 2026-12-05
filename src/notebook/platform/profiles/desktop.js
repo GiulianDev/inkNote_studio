@@ -11,7 +11,7 @@ export const desktopProfile = Object.freeze({
   pressure: Object.freeze({
     baseGain: 1.0,
     zeroPressureFallback: 0.28,
-    minRenderWidthPx: 0.25
+    minRenderWidthPx: 0.5
   }),
 
   input: Object.freeze({

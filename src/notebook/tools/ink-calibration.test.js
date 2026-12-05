@@ -619,6 +619,28 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     });
     assert.ok(predW > predBaseW);
   });
+
+  it('preserves sub-0.02 feather pressure granularity, bounds floor subtraction, and updates default curve', () => {
+    // 1. Sub-0.02 pressures retain distinct monotonic levels down to 0.005
+    const p006 = normalizePenPressure(0.006, { platform: 'desktop', hasDynamicPressure: true, observedPressureMin: 0.005, observedPressureMax: 0.95 });
+    const p012 = normalizePenPressure(0.012, { platform: 'desktop', hasDynamicPressure: true, observedPressureMin: 0.005, observedPressureMax: 0.95 });
+    const p020 = normalizePenPressure(0.020, { platform: 'desktop', hasDynamicPressure: true, observedPressureMin: 0.005, observedPressureMax: 0.95 });
+    assert.ok(p006 >= 0.005 && p006 < p012 && p012 < p020, `expected monotonic sub-0.02 levels (${p006} < ${p012} < ${p020})`);
+
+    // 2. A feather touch after a heavier earlier min (e.g. observedPressureMin=0.08) must not be crushed to near zero
+    const featherAfterHeavy = normalizePenPressure(0.02, {
+      platform: 'desktop',
+      hasDynamicPressure: true,
+      observedPressureMin: 0.08,
+      observedPressureMax: 0.95
+    });
+    assert.ok(featherAfterHeavy >= 0.013, `feather touch after minObs=0.08 must stay responsive (got ${featherAfterHeavy})`);
+
+    // 3. Updated default curve (pressureLight=18, pressureCurve=42) gives gentler light/mid ramp
+    const defaults = derivePressureParams({});
+    assert.ok(Math.abs(defaults.lightMul - (0.06 + 0.18 * 0.84)) < 1e-6);
+    assert.ok(Math.abs(defaults.curve - (0.65 * Math.pow(4.2 / 0.65, 0.42))) < 1e-6);
+  });
 });
 
 

@@ -340,7 +340,7 @@ export function handlePointerDown(e, pageData) {
     return beginEraserStroke(point, pageData);
   }
 
-  return beginInkStroke(point);
+  return beginInkStroke(point, pageData);
 }
 
 export function handlePointerMove(e, pageData) {

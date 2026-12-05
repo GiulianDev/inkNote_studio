@@ -4,7 +4,7 @@
 // ============================================================
 
 import { drawPredictions, clearPredictions, isPredictionSupported } from '../render/prediction.js';
-import { drawIncrementalBatch, renderFullStroke } from '../render/stroke-renderer.js';
+import { drawIncrementalBatch, renderFullStroke, renderStrokeDot } from '../render/stroke-renderer.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
 import { getRawStrokeBBox, setNonEnumerable } from '../render/stroke-geometry.js';
 import { state, viewport } from '../../shared/core/state.js';
@@ -139,6 +139,8 @@ function _processPointerPoint(rawPoint, pageData) {
     seedLastValidPenPressure(rawPoint.pressure);
     if ((stroke._drawnIdx || 0) > 0) {
       stroke._needsOverlayRebase = true;
+    } else if (stroke.points.length === 1 && pageData && pageData.overlayCtx) {
+      stroke._initialDotDirty = true;
     }
   }
 
@@ -337,6 +339,28 @@ export function scheduleFlush(pageData) {
 
 let _lastRafFrameTs = 0;
 
+function _flushOverlayForActiveStroke(pageData, drawnIdx) {
+  const stroke = state.currentStroke;
+  if (!stroke || !state.isDrawing || state.pendingShape || state.scribbleMode) return;
+  if (stroke.points.length >= 2) {
+    if (stroke._needsOverlayRebase) {
+      stroke._needsOverlayRebase = false;
+      stroke._initialDotDirty = false;
+      stroke._dashOffset = null;
+      clearOverlay(pageData);
+      drawnIdx = 0;
+    }
+    _renderBatchTarget(pageData, drawnIdx);
+  } else if (stroke._initialDotDirty && pageData.overlayCtx) {
+    stroke._initialDotDirty = false;
+    clearOverlay(pageData);
+    const overlayDpr = pageData.overlayDpr || pageData.dpr || 1;
+    const inkDark = isPaperDark(state.isDarkMode, state.paperColor);
+    renderStrokeDot(pageData.overlayCtx, overlayDpr, stroke, inkDark, { applyHighlighterComposite: false });
+    stroke._needsOverlayRebase = true;
+  }
+}
+
 function _doFlush(rafTs = 0) {
   _flushState.rafId = null;
   if (Number.isFinite(rafTs) && rafTs > 0) {
@@ -354,7 +378,7 @@ function _doFlush(rafTs = 0) {
     if (state.pendingShape) return;
     clearPredictions(pageData);
 
-    let drawnIdx = state.currentStroke._drawnIdx || 0;
+    const drawnIdx = state.currentStroke._drawnIdx || 0;
 
     for (const rawPoint of batch) {
       if (state.pendingShape) break;
@@ -362,16 +386,7 @@ function _doFlush(rafTs = 0) {
       _processPointerPoint(rawPoint, pageData);
     }
 
-    if (state.currentStroke && state.isDrawing &&
-        !state.pendingShape && !state.scribbleMode) {
-      if (state.currentStroke._needsOverlayRebase) {
-        state.currentStroke._needsOverlayRebase = false;
-        state.currentStroke._dashOffset = null;
-        clearOverlay(pageData);
-        drawnIdx = 0;
-      }
-      _renderBatchTarget(pageData, drawnIdx);
-    }
+    _flushOverlayForActiveStroke(pageData, drawnIdx);
 
     _runPostBatchChecks(pageData);
   } finally {
@@ -397,7 +412,7 @@ export function forceFlushNow(pageData) {
     if (!state.currentStroke || !state.isDrawing) return;
     if (state.pendingShape) return;
 
-    let drawnIdx = state.currentStroke._drawnIdx || 0;
+    const drawnIdx = state.currentStroke._drawnIdx || 0;
 
     for (const rawPoint of batch) {
       if (state.pendingShape) break;
@@ -405,16 +420,7 @@ export function forceFlushNow(pageData) {
       _processPointerPoint(rawPoint, pageData);
     }
 
-    if (state.currentStroke && state.isDrawing &&
-        !state.pendingShape && !state.scribbleMode) {
-      if (state.currentStroke._needsOverlayRebase) {
-        state.currentStroke._needsOverlayRebase = false;
-        state.currentStroke._dashOffset = null;
-        clearOverlay(pageData);
-        drawnIdx = 0;
-      }
-      _renderBatchTarget(pageData, drawnIdx);
-    }
+    _flushOverlayForActiveStroke(pageData, drawnIdx);
 
     if (!state.currentStroke || !state.isDrawing) return;
     checkForScribble(pageData);

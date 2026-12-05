@@ -12,7 +12,7 @@ export const androidProfile = Object.freeze({
   pressure: Object.freeze({
     baseGain: 1.12,
     zeroPressureFallback: 0.28,
-    minRenderWidthPx: 0.25
+    minRenderWidthPx: 0.5
   }),
 
   input: Object.freeze({
@@ -33,8 +33,8 @@ export const androidProfile = Object.freeze({
   }),
 
   rendering: Object.freeze({
-    alwaysJoinThinSegments: false,
-    jointMinWidthThresholdPx: 1.8,
+    alwaysJoinThinSegments: true,
+    jointMinWidthThresholdPx: 0,
     adjustSegmentSteps(baseSteps, segLen, smoothness) {
       if (baseSteps <= 1) return 1;
       const s = smoothness == null ? 0.5 : smoothness;

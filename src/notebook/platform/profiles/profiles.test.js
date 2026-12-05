@@ -54,7 +54,7 @@ describe('platform profiles registry & Surface/iPadOS/Android separation', () =>
 
   it('configures crisp desktop (Windows/Surface/PC) rendering while preserving Surface Go 1 step & overlay-redraw guards', () => {
     assert.equal(desktopProfile.pressure.baseGain, 1.0);
-    assert.equal(desktopProfile.pressure.minRenderWidthPx, 0.25);
+    assert.equal(desktopProfile.pressure.minRenderWidthPx, 0.5);
     assert.equal(desktopProfile.rendering.alwaysJoinThinSegments, true);
     assert.equal(desktopProfile.rendering.jointMinWidthThresholdPx, 0);
     assert.equal(desktopProfile.rendering.useContinuousRibbon, true);
@@ -91,6 +91,9 @@ describe('platform profiles registry & Surface/iPadOS/Android separation', () =>
 
     assert.equal(desktopProfile.input.shouldIgnoreUnpressedPenMove(zeroMoveSamePen, activeState), true);
     assert.equal(androidProfile.input.shouldIgnoreUnpressedPenMove(zeroMoveSamePen, activeState), true);
+    assert.equal(androidProfile.pressure.minRenderWidthPx, 0.5);
+    assert.equal(androidProfile.rendering.alwaysJoinThinSegments, true);
+    assert.equal(androidProfile.rendering.jointMinWidthThresholdPx, 0);
 
     assert.equal(iosProfile.input.shouldIgnoreUnpressedPenMove(zeroMoveSamePen, activeState), false);
     assert.equal(iosProfile.input.shouldIgnoreUnpressedPenMove(zeroMoveSamePen, activeRealState), true);

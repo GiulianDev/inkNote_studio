@@ -1,5 +1,11 @@
 # InkNote Studio — Changelog
 
+## v0.3.27 — 2026-12-05
+- **Miglioramento sensibilità pressioni molto leggere e feedback immediato al tocco (`ink-calibration.js`, `capabilities.js`, `desktop.js`, `android.js`, `app-settings.js`, `settings-modal.html`, `ink.js`, `tool-shared.js`, `dispatcher.js`, `stroke-renderer.js`, `pressure-preview.js`)**:
+  - Ridotta la soglia minima di `normalizePenPressure` da `0.02` a `0.005` preservando i livelli sottili iniziali, ed evitato l'appiattimento dei tratti piuma grazie al fade progressivo dell'`effectiveFloor` (`minObs >= 0.045`, sottrazione limitata a `max(raw * 0.65, raw - effectiveFloor)`).
+  - Riconosciute le micro-variazioni di pressione molto leggere (`pMin < 0.18 && spread >= 0.002`) come penne dinamiche in `capabilities.js` e sincronizzato il riquadro di prova pressione (`pressure-preview.js`) con tracker capacità e profilo dispositivo.
+  - Alzato il pavimento visivo `minRenderWidthPx` a `0.5 px` su `desktopProfile` (Surface / Windows) e `androidProfile` (con giunzioni sottili sempre attive), aggiornati i default di curva pressione (`pressureLight: 18`, `pressureCurve: 42`) e aggiunto il rendering immediato del punto iniziale su `overlayCanvas` al `pointerdown` (`beginInkStroke` / `tool-shared.js`) per dare riscontro istantaneo prima dell'uscita dalla deadzone.
+
 ## v0.3.26 — 2026-12-05
 - **Cursore a pallino stile OneNote per gli strumenti di scrittura (`pen-cursor.js`, `pen-cursor-helpers.js`, `pen-cursor-helpers.test.js`, `dispatcher.js`, `toolbar.js`, `page-pool.js`, `text.js`, `lazo.js`, `lasso-drag.js`, `floating-menu.js`, `style.css`)**:
   - Sostituito il cursore `crosshair` sui fogli con un puntino dinamico centrato sulla punta per `Penna`, `Matita`, `Stilografica` ed `Evidenziatore`, aggiornato in `requestAnimationFrame` e accompagnato da `cursor: none` esclusivamente sopra il foglio per evitare doppi cursori.

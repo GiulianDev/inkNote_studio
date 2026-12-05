@@ -197,12 +197,13 @@ export function createPenCapabilityTracker({ maxSamples = 64 } = {}) {
       ? (pMax - pMin)
       : 0;
 
-    // Se abbiamo raccolto >= 14 campioni attivi e lo spread è quasi nullo (< 0.012),
+    // Se abbiamo raccolto >= 14 campioni attivi con valore sostanzialmente costante (>= 0.20 e spread < 0.0025),
     // lo stilo (es. Apple Pencil USB-C / stilo capacitivo attivo) non ha dinamica di pressione.
+    // Pressioni leggere reali (< 0.18) con micro-variazioni (>= 0.002) restano invece dinamiche.
     let hasDynamicPressure = null;
-    if (pressureSamples.length >= 4 && spread >= 0.015) {
+    if (pressureSamples.length >= 4 && (spread >= 0.015 || (pMin < 0.18 && spread >= 0.002))) {
       hasDynamicPressure = true;
-    } else if (pressureSamples.length >= 14 && spread < 0.012) {
+    } else if (pressureSamples.length >= 14 && spread < 0.0025 && pMin >= 0.20) {
       hasDynamicPressure = false;
     }
 

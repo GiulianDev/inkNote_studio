@@ -45,9 +45,9 @@ export function detectInkPlatform(nav = typeof navigator !== 'undefined' ? navig
  * Deriva i parametri di rendering/normalizzazione dalle impostazioni utente.
  */
 export function derivePressureParams(settings = {}) {
-  const lightRaw = typeof settings.pressureLight === 'number' ? settings.pressureLight : 10;
+  const lightRaw = typeof settings.pressureLight === 'number' ? settings.pressureLight : 18;
   const heavyRaw = typeof settings.pressureHeavy === 'number' ? settings.pressureHeavy : 340;
-  const curveRaw = typeof settings.pressureCurve === 'number' ? settings.pressureCurve : 60;
+  const curveRaw = typeof settings.pressureCurve === 'number' ? settings.pressureCurve : 42;
   const sensRaw = typeof settings.pressureSensitivity === 'number'
     ? settings.pressureSensitivity
     : DEFAULT_PRESSURE_SENSITIVITY;
@@ -85,9 +85,9 @@ let _pressureCacheKey = '';
 export function getPressureParams() {
   const s = state.settings || {};
   const sens  = typeof s.pressureSensitivity === 'number' ? s.pressureSensitivity : DEFAULT_PRESSURE_SENSITIVITY;
-  const light = typeof s.pressureLight       === 'number' ? s.pressureLight       : 10;
+  const light = typeof s.pressureLight       === 'number' ? s.pressureLight       : 18;
   const heavy = typeof s.pressureHeavy       === 'number' ? s.pressureHeavy       : 340;
-  const curve = typeof s.pressureCurve       === 'number' ? s.pressureCurve       : 60;
+  const curve = typeof s.pressureCurve       === 'number' ? s.pressureCurve       : 42;
   const speed = typeof s.pressureSpeedWeight === 'number' ? s.pressureSpeedWeight : DEFAULT_PRESSURE_SPEED_WEIGHT;
   const key = `${sens}|${light}|${heavy}|${curve}|${speed}`;
   if (_pressureCacheKey === key && _pressureCache) return _pressureCache;
@@ -146,11 +146,18 @@ export function normalizePenPressure(rawPressure, {
     const minObs = Number.isFinite(observedPressureMin) ? observedPressureMin : null;
     const maxObs = Number.isFinite(observedPressureMax) ? observedPressureMax : null;
     const validSpan = maxObs === null || minObs === null || (maxObs - minObs) >= 0.22;
-    const effectiveFloor = (minObs !== null && minObs >= 0.035 && minObs <= 0.24 && validSpan)
-      ? (minObs * 0.75)
-      : 0;
+    let effectiveFloor = 0;
+    if (minObs !== null && minObs >= 0.045 && minObs <= 0.24 && validSpan) {
+      const rawFloor = minObs * 0.75;
+      if (raw >= minObs) {
+        effectiveFloor = rawFloor;
+      } else if (raw > minObs * 0.5) {
+        const t = (raw - minObs * 0.5) / (minObs * 0.5);
+        effectiveFloor = rawFloor * t;
+      }
+    }
     if (effectiveFloor > 0) {
-      effectiveRaw = Math.max(raw * 0.35, raw - effectiveFloor);
+      effectiveRaw = Math.max(raw * 0.65, raw - effectiveFloor);
     }
 
     const effectiveMax = maxObs !== null ? Math.max(0.25, maxObs - effectiveFloor) : 1.0;
@@ -181,11 +188,11 @@ export function normalizePenPressure(rawPressure, {
     if (Number.isFinite(gamma) && gamma > 0 && gamma !== 1) {
       shaped = Math.pow(_clamp01(shaped), gamma);
     }
-    return _clamp(shaped, 0.02, 1.0);
+    return _clamp(shaped, 0.005, 1.0);
   }
 
   if (isDrawing && lastValidPressure > 0) {
-    return _clamp(lastValidPressure, 0.02, 1.0);
+    return _clamp(lastValidPressure, 0.005, 1.0);
   }
   return profile.pressure.zeroPressureFallback;
 }

@@ -11,10 +11,10 @@ import {
   getAdaptiveDedupMinDistPx,
   getAdaptivePressureTauMs
 } from '../platform/profiles/index.js';
-import { SHAPE_CAPABLE_TOOLS } from '../render/canvas-helpers.js';
+import { SHAPE_CAPABLE_TOOLS, isPaperDark } from '../render/canvas-helpers.js';
 import { emit } from '../../shared/core/events.js';
 import { showToast } from '../../shared/ui-components/toast.js';
-import { drawDotOnly, renderFullStroke } from '../render/stroke-renderer.js';
+import { drawDotOnly, renderFullStroke, renderStrokeDot } from '../render/stroke-renderer.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
 import { renderPendingShapeOnOverlay } from './shapes/shape-preview.js';
 import { clearPredictions } from '../render/prediction.js';
@@ -40,7 +40,7 @@ import {
   isPredictionSupported, drawPredictions, clearLineHoldTimer
 } from './tool-shared.js';
 
-export function beginInkStroke(point) {
+export function beginInkStroke(point, pageData = null) {
   clearLineHoldTimer();
   resetLastValidPenPressure();
   const hasSyntheticInitial = point.pointerType === 'pen' && !!point._pressureFallback;
@@ -85,6 +85,22 @@ export function beginInkStroke(point) {
       tiltX: point.tiltX, tiltY: point.tiltY, speed: 0, pointerType: point.pointerType
     }]
   };
+
+  if (pageData && pageData.overlayCtx) {
+    const stroke = state.currentStroke;
+    const oc = pageData.overlayCanvas;
+    const opacity = stroke.opacity != null ? stroke.opacity : 1.0;
+    if (oc) {
+      oc.style.opacity = opacity < 1.0 ? String(opacity) : '';
+      oc.style.mixBlendMode = stroke.tool === 'highlighter'
+        ? (state.isDarkMode ? 'screen' : 'multiply')
+        : '';
+    }
+    const overlayDpr = pageData.overlayDpr || pageData.dpr || 1;
+    const inkDark = isPaperDark(state.isDarkMode, state.paperColor);
+    renderStrokeDot(pageData.overlayCtx, overlayDpr, stroke, inkDark, { applyHighlighterComposite: false });
+    stroke._needsOverlayRebase = true;
+  }
 }
 
 export function moveInkStroke(pageData, e) {
