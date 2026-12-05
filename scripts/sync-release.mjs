@@ -80,6 +80,29 @@ export const RELEASE_INFO = Object.freeze(${serialized});
 `;
 }
 
+export function updateCargoTomlVersion(tomlText, nextVersion) {
+  if (typeof tomlText !== 'string' || !tomlText.trim()) return tomlText;
+  const lineEnding = tomlText.includes('\r\n') ? '\r\n' : '\n';
+  const lines = tomlText.split(/\r?\n/);
+  let inPackageSection = false;
+  let updated = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (/^\[.+\]$/.test(trimmed)) {
+      inPackageSection = trimmed === '[package]';
+      continue;
+    }
+    if (inPackageSection && /^version\s*=\s*"[^"]*"/.test(trimmed)) {
+      lines[i] = lines[i].replace(/^(\s*version\s*=\s*)"[^"]*"/, `$1"${nextVersion}"`);
+      updated = true;
+      break;
+    }
+  }
+
+  return updated ? lines.join(lineEnding) : tomlText;
+}
+
 export function syncReleaseFiles({
   rootDir = ROOT_DIR,
   bump = false,
@@ -97,26 +120,52 @@ export function syncReleaseFiles({
   if (bump && nextVersion !== prevVersion) {
     pkg.version = nextVersion;
     fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
+  }
 
-    const lockPath = path.join(rootDir, 'package-lock.json');
-    if (fs.existsSync(lockPath)) {
-      try {
-        const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
-        let lockChanged = false;
-        if (lock.version !== nextVersion) {
-          lock.version = nextVersion;
-          lockChanged = true;
-        }
-        if (lock.packages && lock.packages[''] && lock.packages[''].version !== nextVersion) {
-          lock.packages[''].version = nextVersion;
-          lockChanged = true;
-        }
-        if (lockChanged) {
-          fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`, 'utf8');
-        }
-      } catch {
-        // Non bloccare il build se package-lock.json non è JSON valido
+  const lockPath = path.join(rootDir, 'package-lock.json');
+  if (fs.existsSync(lockPath)) {
+    try {
+      const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+      let lockChanged = false;
+      if (lock.version !== nextVersion) {
+        lock.version = nextVersion;
+        lockChanged = true;
       }
+      if (lock.packages && lock.packages[''] && lock.packages[''].version !== nextVersion) {
+        lock.packages[''].version = nextVersion;
+        lockChanged = true;
+      }
+      if (lockChanged) {
+        fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`, 'utf8');
+      }
+    } catch {
+      // Non bloccare il build se package-lock.json non è JSON valido
+    }
+  }
+
+  const tauriConfPath = path.join(rootDir, 'src-tauri', 'tauri.conf.json');
+  if (fs.existsSync(tauriConfPath)) {
+    try {
+      const tauriConf = JSON.parse(fs.readFileSync(tauriConfPath, 'utf8'));
+      if (tauriConf.version !== nextVersion) {
+        tauriConf.version = nextVersion;
+        fs.writeFileSync(tauriConfPath, `${JSON.stringify(tauriConf, null, 2)}\n`, 'utf8');
+      }
+    } catch {
+      // Non bloccare il build se tauri.conf.json non è JSON valido
+    }
+  }
+
+  const cargoTomlPath = path.join(rootDir, 'src-tauri', 'Cargo.toml');
+  if (fs.existsSync(cargoTomlPath)) {
+    try {
+      const cargoRaw = fs.readFileSync(cargoTomlPath, 'utf8');
+      const cargoUpdated = updateCargoTomlVersion(cargoRaw, nextVersion);
+      if (cargoUpdated !== cargoRaw) {
+        fs.writeFileSync(cargoTomlPath, cargoUpdated, 'utf8');
+      }
+    } catch {
+      // Non bloccare il build se Cargo.toml non è leggibile
     }
   }
 

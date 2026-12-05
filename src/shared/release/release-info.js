@@ -2,22 +2,43 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.3.30",
-  "builtAt": "2026-12-05T14:41:31.143Z",
+  "version": "0.4.0",
+  "builtAt": "2026-12-05T15:58:06.325Z",
   "date": "2026-12-05",
   "currentNotes": [
-    "**Fix trasversali di input, predizione e rastremazione penna (`dispatcher.js`, `pointer-cancel-helpers.js`, `ink.js`, `prediction.js`, `stroke-renderer.js`)**:",
-    "Gestito in modo sicuro l'evento `pointercancel` tramite `handlePointerCancel`: scarta senza salvare i tratti accidentali (`touch`, `lasso`, forme pendenti, `scribble` o micro-tocchi penna brevi interrotti da palm rejection, Scribble o gesture di sistema su iPadOS/Android) preservando invece la coerenza di `pushHistory()` per cancellazioni, testo o tratti penna lunghi già consolidati.",
-    "Sbloccato il bridge predittivo in attesa di `requestAnimationFrame` anche su iOS e Android (rimosso il vincolo esclusivo desktop in `ink.js`) e aggiunta la predizione cinematica leggera a 1 frame di fallback quando `getPredictedEvents()` non è disponibile o restituisce array vuoto, disegnando la coda predittiva con raccordi quadratici e rastremazione progressiva della punta.",
-    "Sostituita la rastremazione statica di uscita in `stroke-renderer.js` (`computeDynamicExitTaper`) con un tapering dinamico guidato da velocità di sollevamento e calo pressione finale (stacco rapido -> punta affilata, sosta in pressione -> punta piena).",
-    "Soppressa l'apertura accidentale del menu contestuale `#pasteContextMenu` su eventi `contextmenu` generati da tasto laterale stilo (S Pen / Surface), penna attiva o finestra di cooldown subito dopo scrittura/cancellazione.",
-    "**Parità profilo Android per tablet e stilo attivi (`android.js`, `stroke-cleaners.js`, `ios.js`, `geometric-shapes.js`, `page-pool.js`, `profiles.test.js`)**:",
-    "Attivati su `androidProfile` il rendering a nastro continuo (`useContinuousRibbon: true`, `smoothPressurePass: true`, `nibTangentMinSpanPx: 5`), la deduplica sub-pixel per stili 240/360 Hz (`dedupCoalescedMinDistPx: 0.85`), la stabilizzazione di atterraggio (`landingStabilizePx: 2.0`), la cattura filtrata di `pointerup` e i pulitori conservativi di estremità (`cleanAndroidReleasePoints`, `cleanAndroidLinePoints`, `cleanAndroidShapePoints`).",
-    "Sbloccati i cap HiDPI per tablet Android (`maxOverlayDpr: 2.5`, `maxZoomDprBoost: 1.65`, `maxRenderDpr: 3.6`, `scratchMaxDim: 3200`) aggiornando `page-pool.js` per usare uniformemente `maxOverlayDpr` del profilo, e attivato il riconoscimento forme orientate `ios-istraw-rdp` in `geometric-shapes.js` anche su Android."
+    "**Gestione unificata della versione tra build Web e Desktop (`package.json`, `scripts/sync-release.mjs`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package-lock.json`, `.github/workflows/desktop-release.yml`)**:",
+    "Reso `package.json` l'unico punto di verità per la versione dell'intera app e rimosso `--bump` automatico da `npm run build` (mantenendo i comandi espliciti `npm run version:sync` e `npm run version:bump`), così le build locali per Firebase non avanzano la versione ad ogni compilazione.",
+    "Esteso `scripts/sync-release.mjs` per propagare automaticamente la versione corrente in `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `src/shared/release/release-info.js`, allineando tutti i manifest alla nuova base pulita **`v0.4.0`**.",
+    "Aggiornato `.github/workflows/desktop-release.yml` affinché l'avvio manuale senza tag esplicito ricavi automaticamente il tag di release da `package.json` (`v<versione>`), con nuovi test di coerenza in `release-info.test.js` e `tauri-ipc-contract.test.js`."
   ],
-  "notesSourceVersion": "0.3.30",
+  "notesSourceVersion": "0.4.0",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.4.0",
+      "date": "2026-12-05",
+      "items": [
+        "**Gestione unificata della versione tra build Web e Desktop (`package.json`, `scripts/sync-release.mjs`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package-lock.json`, `.github/workflows/desktop-release.yml`)**:",
+        "Reso `package.json` l'unico punto di verità per la versione dell'intera app e rimosso `--bump` automatico da `npm run build` (mantenendo i comandi espliciti `npm run version:sync` e `npm run version:bump`), così le build locali per Firebase non avanzano la versione ad ogni compilazione.",
+        "Esteso `scripts/sync-release.mjs` per propagare automaticamente la versione corrente in `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `src/shared/release/release-info.js`, allineando tutti i manifest alla nuova base pulita **`v0.4.0`**.",
+        "Aggiornato `.github/workflows/desktop-release.yml` affinché l'avvio manuale senza tag esplicito ricavi automaticamente il tag di release da `package.json` (`v<versione>`), con nuovi test di coerenza in `release-info.test.js` e `tauri-ipc-contract.test.js`."
+      ]
+    },
+    {
+      "version": "0.3.31",
+      "date": "2026-12-05",
+      "items": [
+        "**Fix pagine nere in zoom-out spinto e pool dinamico multi-pagina (`page-pool.js`, `page-pool-helpers.js`, `page-pool-helpers.test.js`, `transform.js`, `gestures.js`, `pages.js`, `src/style.css`)**:",
+        "Rimossi `will-change: transform` permanente su `#canvasContainer` (ora applicato solo in movimento sopra il 70% di zoom) e `border-radius` diretti sui singoli `<canvas>` (`.page-canvas`, `.overlay-canvas`, `.prediction-canvas`) per prevenire il blackout del compositore GPU su Chromium/Edge (es. Surface Go 1 Intel HD) durante zoom-out spinti fino al `25%`.",
+        "Aggiunto ridimensionamento adattivo del DPR bitmap e dell'overlay sotto `scale < 0.85` (`computePoolTargetDpr`, `computePoolOverlayDpr`) e pool dinamico fino a `12` slot leggeri (`computeNeededPoolPages`) così tutte le pagine visibili in zoom-out restano disegnate e nitide, liberando automaticamente i buffer extra al ritorno verso il `100%`.",
+        "**Sensibilità pressione lieve per «Penna» e contrasto sfioramento su Surface/Stilo (`ink-calibration.js`, `app-settings.js`, `settings-modal.html`, `ink-calibration.test.js`)**:",
+        "Aggiunta una curva di pressione delicata per lo strumento `Penna` (`marker`) che parte molto sottile allo sfioro del vetro, converge vicino allo spessore nominale (`~0,95x–1,0x`) alla pressione di scrittura normale e cresce leggermente fino a `~1,22x` sotto spinta decisa senza effetto calligrafico.",
+        "Aggiornati i default e la migrazione automatica di `Tratto leggero` (`14`) e `Curva pressione` (`34`) con pavimento interno a `0,18 px` per ampliare nettamente lo stacco visivo tra sfioramento leggero e scrittura normale anche con `Stilografica`.",
+        "**Riallineamento `package-lock.json` per `npm ci` in CI (`package-lock.json`, `scripts/sync-release.mjs`, `release-info.test.js`)**:",
+        "Rigenerato `package-lock.json` sincronizzato con tutte le dipendenze correnti di `package.json` (inclusi `@tauri-apps/cli`, `@tauri-apps/plugin-dialog`, `@tauri-apps/plugin-opener`, `pdf-lib`, `eslint`, `@firebase/eslint-plugin-security-rules` e `vite-plugin-pwa`) per risolvere il fallimento `EUSAGE` di `npm ci` su GitHub Actions.",
+        "Esteso `scripts/sync-release.mjs` affinché i bump di versione aggiornino automaticamente anche la versione root in `package-lock.json`, con relativo unit test in `release-info.test.js`."
+      ]
+    },
     {
       "version": "0.3.30",
       "date": "2026-12-05",

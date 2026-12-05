@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag release desktop (es. v0.3.25-desktop)'
-        required: true
-        default: 'v0.3.25-desktop'
+        description: 'Tag release desktop (opzionale: se vuoto usa v<versione di package.json>)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -65,6 +65,10 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             TAG="${{ github.event.inputs.tag }}"
+            if [ -z "$TAG" ]; then
+              PKG_VER="$(node -p "require('./package.json').version")"
+              TAG="v${PKG_VER}"
+            fi
           else
             TAG="${GITHUB_REF#refs/tags/}"
           fi

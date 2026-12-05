@@ -1,5 +1,11 @@
 # InkNote Studio — Changelog
 
+## v0.4.0 — 2026-12-05
+- **Gestione unificata della versione tra build Web e Desktop (`package.json`, `scripts/sync-release.mjs`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package-lock.json`, `.github/workflows/desktop-release.yml`)**:
+  - Reso `package.json` l'unico punto di verità per la versione dell'intera app e rimosso `--bump` automatico da `npm run build` (mantenendo i comandi espliciti `npm run version:sync` e `npm run version:bump`), così le build locali per Firebase non avanzano la versione ad ogni compilazione.
+  - Esteso `scripts/sync-release.mjs` per propagare automaticamente la versione corrente in `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `src/shared/release/release-info.js`, allineando tutti i manifest alla nuova base pulita **`v0.4.0`**.
+  - Aggiornato `.github/workflows/desktop-release.yml` affinché l'avvio manuale senza tag esplicito ricavi automaticamente il tag di release da `package.json` (`v<versione>`), con nuovi test di coerenza in `release-info.test.js` e `tauri-ipc-contract.test.js`.
+
 ## v0.3.31 — 2026-12-05
 - **Fix pagine nere in zoom-out spinto e pool dinamico multi-pagina (`page-pool.js`, `page-pool-helpers.js`, `page-pool-helpers.test.js`, `transform.js`, `gestures.js`, `pages.js`, `src/style.css`)**:
   - Rimossi `will-change: transform` permanente su `#canvasContainer` (ora applicato solo in movimento sopra il 70% di zoom) e `border-radius` diretti sui singoli `<canvas>` (`.page-canvas`, `.overlay-canvas`, `.prediction-canvas`) per prevenire il blackout del compositore GPU su Chromium/Edge (es. Surface Go 1 Intel HD) durante zoom-out spinti fino al `25%`.

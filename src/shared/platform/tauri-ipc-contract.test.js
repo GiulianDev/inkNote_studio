@@ -84,14 +84,24 @@ describe('Tauri IPC contract between desktop-bridge.js and src-tauri/src/lib.rs'
     }
   });
 
-  it('keeps .github/workflows/desktop-release.yml free of nested single-quote YAML syntax bugs', () => {
+  it('keeps .github/workflows/desktop-release.yml free of nested single-quote YAML syntax bugs and aligned with package.json', () => {
     const wfPath = path.join(ROOT_DIR, '.github/workflows/desktop-release.yml');
     const wf = fs.readFileSync(wfPath, 'utf8');
     assert.match(wf, /id:\s*prep/);
+    assert.match(wf, /required:\s*false/);
+    assert.match(wf, /default:\s*''/);
+    assert.match(wf, /require\(['"]\.\/package\.json['"]\)\.version/);
     assert.match(wf, /tagName:\s*\$\{\{\s*steps\.prep\.outputs\.tag\s*\}\}/);
     assert.match(wf, /releaseName:\s*InkNote Studio \$\{\{\s*steps\.prep\.outputs\.tag\s*\}\}/);
     assert.match(wf, /tauriScript:\s*'npm run tauri'/);
     assert.doesNotMatch(wf, /tauriScript:\s*'npm run tauri --'/);
     assert.doesNotMatch(wf, /releaseName:\s*'[^']*'\$\{\{|'\s*&&/);
+
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
+    const lock = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package-lock.json'), 'utf8'));
+    assert.equal(tauriConf.version, pkg.version);
+    assert.equal(lock.version, pkg.version);
+    assert.equal(lock.packages[''].version, pkg.version);
+    assert.match(cargoToml, new RegExp(`^version = "${pkg.version.replace(/\./g, '\\.')}"$`, 'm'));
   });
 });

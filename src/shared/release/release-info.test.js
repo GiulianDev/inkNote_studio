@@ -8,6 +8,7 @@ import {
   bumpPatchVersion,
   parseChangelogMarkdown,
   buildReleaseData,
+  updateCargoTomlVersion,
   syncReleaseFiles
 } from '../../../scripts/sync-release.mjs';
 import { RELEASE_INFO } from './release-info.js';
@@ -92,9 +93,59 @@ describe('release-info & build sync script', () => {
     }
   });
 
-  it('exposes frozen static RELEASE_INFO object', () => {
+  it('updates [package] version in Cargo.toml without modifying dependency versions', () => {
+    const sample = `[package]\nname = "inknote-studio"\nversion = "0.3.31"\n\n[dependencies]\nserde = { version = "1", features = ["derive"] }\n`;
+    const updated = updateCargoTomlVersion(sample, '0.4.0');
+    assert.match(updated, /\[package\]\nname = "inknote-studio"\nversion = "0.4\.0"/);
+    assert.match(updated, /serde = \{ version = "1"/);
+  });
+
+  it('propagates package.json version without bumping when bump=false across lock, Tauri, Cargo, and release-info.js', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'inknote-sync-'));
+    try {
+      fs.mkdirSync(path.join(tmpDir, 'src', 'shared', 'release'), { recursive: true });
+      fs.mkdirSync(path.join(tmpDir, 'src-tauri'), { recursive: true });
+      fs.writeFileSync(path.join(tmpDir, 'package.json'), JSON.stringify({ name: 'test', version: '0.4.0' }, null, 2));
+      fs.writeFileSync(
+        path.join(tmpDir, 'package-lock.json'),
+        JSON.stringify({ name: 'test', version: '0.3.30', lockfileVersion: 3, packages: { '': { name: 'test', version: '0.3.30' } } }, null, 2)
+      );
+      fs.writeFileSync(
+        path.join(tmpDir, 'src-tauri', 'tauri.conf.json'),
+        JSON.stringify({ productName: 'InkNote Studio', version: '0.3.30' }, null, 2)
+      );
+      fs.writeFileSync(
+        path.join(tmpDir, 'src-tauri', 'Cargo.toml'),
+        '[package]\nname = "inknote-studio"\nversion = "0.3.30"\n\n[dependencies]\ntauri = { version = "2", features = [] }\n'
+      );
+      fs.writeFileSync(path.join(tmpDir, 'log.md'), '## v0.4.0 — 2026-12-05\n- Base unificata\n');
+
+      const res = syncReleaseFiles({ rootDir: tmpDir, bump: false, builtAt: '2026-12-05T15:00:00.000Z' });
+      assert.equal(res.version, '0.4.0');
+      assert.equal(res.hasExactChangelog, true);
+
+      const updatedLock = JSON.parse(fs.readFileSync(path.join(tmpDir, 'package-lock.json'), 'utf8'));
+      assert.equal(updatedLock.version, '0.4.0');
+      assert.equal(updatedLock.packages[''].version, '0.4.0');
+
+      const updatedTauri = JSON.parse(fs.readFileSync(path.join(tmpDir, 'src-tauri', 'tauri.conf.json'), 'utf8'));
+      assert.equal(updatedTauri.version, '0.4.0');
+
+      const updatedCargo = fs.readFileSync(path.join(tmpDir, 'src-tauri', 'Cargo.toml'), 'utf8');
+      assert.match(updatedCargo, /^version = "0\.4\.0"$/m);
+      assert.match(updatedCargo, /tauri = \{ version = "2"/);
+
+      const generated = fs.readFileSync(path.join(tmpDir, 'src', 'shared', 'release', 'release-info.js'), 'utf8');
+      assert.ok(generated.includes('"version": "0.4.0"'));
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('exposes frozen static RELEASE_INFO object aligned with package.json', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8'));
     assert.equal(Object.isFrozen(RELEASE_INFO), true);
-    assert.ok(typeof RELEASE_INFO.version === 'string' && RELEASE_INFO.version.length > 0);
+    assert.equal(RELEASE_INFO.version, pkg.version);
     assert.ok(Array.isArray(RELEASE_INFO.releases));
   });
 });
