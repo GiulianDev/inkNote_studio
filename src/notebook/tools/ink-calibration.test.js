@@ -129,7 +129,23 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     }
 
     const wobble = (arr) => arr.reduce((acc, v) => acc + Math.abs(v - 200), 0) / arr.length;
-    assert.ok(wobble(ysSmooth) < wobble(ysRaw) * 0.6, 'high smoothing must substantially dampen zigzag wobble');
+    assert.ok(
+      wobble(ysSmooth) < wobble(ysRaw) * 0.72,
+      `light gaussian live stabilization must dampen zigzag wobble without elastic lag (got ${wobble(ysSmooth)} vs ${wobble(ysRaw)})`
+    );
+
+    // Micro-tremolio realistico (±1.5px): il filtro leggero lo abbatte sensibilmente senza superare 1.7px di lag
+    const microTrace = [];
+    for (let i = 0; i <= 30; i++) {
+      microTrace.push({ x: 50 + i * 10, y: 200 + (i % 2 === 0 ? 1.5 : -1.5), pressure: 0.5, timeStamp: 2000 + i * 12 });
+    }
+    const stabMicro = createStrokeStabilizer(microTrace[0]);
+    const ysMicro = [microTrace[0].y];
+    for (let i = 1; i < microTrace.length; i++) {
+      const r = stabMicro.filterPoint(microTrace[i], { stabilization: 0.85, scale: 1.0 });
+      if (r.accepted) ysMicro.push(r.y);
+    }
+    assert.ok(wobble(ysMicro) < 1.5 * 0.62, `realistic +-1.5px micro-tremor must drop >38% (got ${wobble(ysMicro)})`);
   });
 
   it('keeps near-zero spatial lag at low smoothing (0 -> 1 -> 15) on 60Hz Surface Go 1 strokes', () => {
@@ -164,24 +180,30 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     assert.ok(lag1 <= lag15 && lag15 <= lag50 && lag50 <= lag90, 'lag/damping progression must be monotonic across tiers');
   });
 
-  it('transitions continuously across tier boundaries without sudden parameter cliffs', () => {
+  it('stays in light low-lag gaussian mode across 1..100 without elastic strong lag and supports stabilization param', () => {
     const tBypass = getStabilizerParams(0, 1.0);
     const tLow1 = getStabilizerParams(0.01, 1.0);
     const tLow30 = getStabilizerParams(0.30, 1.0);
-    const tMidA = getStabilizerParams(0.65, 1.0);
-    const tMidB = getStabilizerParams(0.6501, 1.0);
+    const tMid65 = getStabilizerParams(0.65, 1.0);
+    const tMax100 = getStabilizerParams(1.0, 1.0);
 
     assert.equal(tBypass.mode, 'bypass');
     assert.equal(tLow1.mode, 'gaussian');
     assert.equal(tLow30.mode, 'gaussian');
-    assert.equal(tMidA.mode, 'gaussian');
-    assert.equal(tMidB.mode, 'strong');
+    assert.equal(tMid65.mode, 'gaussian');
+    assert.equal(tMax100.mode, 'gaussian');
 
     assert.ok(tLow1.deadzone < 0.05, 'slider=1 deadzone must start near zero instead of jumping');
-    assert.ok(Math.abs(tMidA.minCutoff - tMidB.minCutoff) < 0.1, 'gaussian->strong minCutoff must be continuous');
-    assert.ok(Math.abs(tMidA.beta - tMidB.beta) < 0.01, 'gaussian->strong beta must be continuous');
-    assert.ok(Math.abs(tMidA.liveBlend - tMidB.liveBlend) < 0.01, 'gaussian->strong liveBlend must be continuous');
-    assert.ok(Math.abs(tMidA.deadzone - tMidB.deadzone) < 0.02);
+    assert.ok(tLow1.liveBlend < tLow30.liveBlend && tLow30.liveBlend < tMid65.liveBlend && tMid65.liveBlend < tMax100.liveBlend);
+    assert.ok(tLow1.maxLiveShift < tLow30.maxLiveShift && tLow30.maxLiveShift < tMid65.maxLiveShift && tMid65.maxLiveShift < tMax100.maxLiveShift);
+    assert.ok(tMax100.maxLiveShift <= 1.75, `live max shift must remain tightly bounded at 100% (got ${tMax100.maxLiveShift}px)`);
+
+    const stab = createStrokeStabilizer({ x: 100, y: 100, pressure: 0.5, timeStamp: 1000 }, { platform: 'desktop' });
+    const p1 = stab.filterPoint({ x: 112, y: 100, pressure: 0.5, timeStamp: 1016 }, { stabilization: 0.85, smoothing: 0, scale: 1 });
+    const p2 = stab.filterPoint({ x: 124, y: 108, pressure: 0.5, timeStamp: 1032 }, { stabilization: 0.85, smoothing: 0, scale: 1 });
+    assert.equal(p1.accepted, true);
+    assert.equal(p2.accepted, true);
+    assert.ok(Math.hypot(124 - p2.x, 108 - p2.y) <= 1.75);
   });
 
   it('provides Surface Go 1 step budgeting and loop-free clamped Hermite rounding', () => {

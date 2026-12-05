@@ -15,7 +15,8 @@ import { showToast } from '../../shared/ui-components/toast.js';
 import { bindSingleLineEnterSubmit } from '../../shared/ui-components/enter-submit.js';
 import { signInWithGoogle } from '../../shared/auth/firebase.js';
 import {
-  setMainMenu, setTool, selectColor, updateStrokeWidth, updateOpacity, updateSmoothing,
+  setMainMenu, setTool, selectColor, updateStrokeWidth, updateOpacity,
+  updateStabilization, updateSmoothing,
   updateEraserMode, toggleCompactMode, initCompactFullscreenSync,
   applySnapTogglesToUI, applyEraserLevelToUI,
   closeToolbarMenu, closeAllEditorMenus, repositionEditorPopovers
@@ -125,6 +126,9 @@ export function bindEditorUI() {
 
   document.getElementById('toolOpacitySlider')
     ?.addEventListener('input', (e) => updateOpacity(e.target.value));
+
+  document.getElementById('stabilizationSlider')
+    ?.addEventListener('input', (e) => updateStabilization(e.target.value));
 
   document.getElementById('smoothingSlider')
     ?.addEventListener('input', (e) => updateSmoothing(e.target.value));

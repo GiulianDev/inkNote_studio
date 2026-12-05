@@ -2,17 +2,55 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.3.21",
-  "builtAt": "2026-12-04T22:08:19.826Z",
-  "date": "2026-12-04",
+  "version": "0.3.25",
+  "builtAt": "2026-12-05T10:10:51.491Z",
+  "date": "2026-12-05",
   "currentNotes": [
-    "**Allineamento `package-lock.json` e Node 24 in CI (`package-lock.json`, `.github/workflows/desktop-release.yml`)**:",
-    "Rigenerato `package-lock.json` per includere le dipendenze Tauri e `vite-plugin-pwa` richieste da `npm ci` su GitHub Actions.",
-    "Aggiornato `node-version` a `'24'` nel workflow desktop per allinearlo ai requisiti `@firebase/*` (`>=24.12.0`)."
+    "**Separazione controlli Stabilizzazione live e Arrotondamento post-tratto (`ink-calibration.js`, `tool-shared.js`, `toolbar-settings.js`, `toolbar.html`, `toolbar.js`, `editor.js`, `ui-bindings.js`, `state.js`, `sync-helpers.js`)**:",
+    "Sostituito lo slider unico *Levigatura* nel popover strumento con due controlli indipendenti e salvati per singolo strumento: **Stabilizzazione live** (`#stabilizationSlider`, default `30`) dedicato esclusivamente al filtro spaziale gaussiano leggero anti-tremolio (rimossa la modalità elastica `'strong'` per mantenere sempre zero lag dietro la punta) e **Arrotondamento post-tratto** (`#smoothingSlider`, default `50`) dedicato alla morbidezza delle curve al rilascio della penna (`buildGaussianSmoothedPoints`).",
+    "Aggiunta migrazione automatica retrocompatibile per quaderni esistenti (`toolbar-settings.js`), persistenza in Cloud Sync (`sync-helpers.js`) e nuovi unit test (`ink-calibration.test.js`, `toolbar-settings.test.js`, `sync-helpers.test.js`)."
   ],
-  "notesSourceVersion": "0.3.21",
+  "notesSourceVersion": "0.3.25",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.3.25",
+      "date": "2026-12-05",
+      "items": [
+        "**Separazione controlli Stabilizzazione live e Arrotondamento post-tratto (`ink-calibration.js`, `tool-shared.js`, `toolbar-settings.js`, `toolbar.html`, `toolbar.js`, `editor.js`, `ui-bindings.js`, `state.js`, `sync-helpers.js`)**:",
+        "Sostituito lo slider unico *Levigatura* nel popover strumento con due controlli indipendenti e salvati per singolo strumento: **Stabilizzazione live** (`#stabilizationSlider`, default `30`) dedicato esclusivamente al filtro spaziale gaussiano leggero anti-tremolio (rimossa la modalità elastica `'strong'` per mantenere sempre zero lag dietro la punta) e **Arrotondamento post-tratto** (`#smoothingSlider`, default `50`) dedicato alla morbidezza delle curve al rilascio della penna (`buildGaussianSmoothedPoints`).",
+        "Aggiunta migrazione automatica retrocompatibile per quaderni esistenti (`toolbar-settings.js`), persistenza in Cloud Sync (`sync-helpers.js`) e nuovi unit test (`ink-calibration.test.js`, `toolbar-settings.test.js`, `sync-helpers.test.js`)."
+      ]
+    },
+    {
+      "version": "0.3.24",
+      "date": "2026-12-05",
+      "items": [
+        "**Offloading multi-thread con Web Worker + `OffscreenCanvas` (`render.worker.js`, `render-worker-client.js`, `pdf-export.worker.js`, `canvas-factory.js`)**:",
+        "Spostata su Web Worker dedicato (`render.worker.js`) la rasterizzazione in background delle cache `ImageBitmap` per i tratti complessi delle pagine adiacenti nel pool e dopo lo zoom (`stroke-cache.js`, `stroke-bitmap-core.js`, `page-pool.js`), con sospensione immediata durante la scrittura attiva (`dispatcher.js`) per proteggere la reattività su **Surface Go 1** e rilascio automatico `ImageBitmap.close()`.",
+        "Spostato su Web Worker con `OffscreenCanvas` il rendering progressivo delle miniature reali di Pagina 1 in Libreria (`library-thumbnail.js`, `library-thumbnail-core.js`), con cancellazione rapida su cambi filtro/cartella e fallback trasparente su main thread.",
+        "Spostato l'intero export **PDF A4** (`export-pdf.js`, `pdf-export-core.js`, `pdf-export-client.js`) in `pdf-export.worker.js` mantenendo intatti barra di avanzamento, path vettoriali nativi `pdf-lib` e rasterizzazione HD tramite `OffscreenCanvas.convertToBlob`."
+      ]
+    },
+    {
+      "version": "0.3.23",
+      "date": "2026-12-05",
+      "items": [
+        "**Nitidezza tratti e riduzione latenza penna su Windows / Desktop (`desktop.js`, `capabilities.js`, `prediction.js`, `page-pool.js`, `ink.js`, `tool-shared.js`)**:",
+        "Attivato il nastro continuo singolo (`useContinuousRibbon: true`) e la giunzione sui tratti sottili (`alwaysJoinThinSegments: true`, `jointMinWidthThresholdPx: 0`) nel profilo `desktopProfile` per eliminare i bordi a gradini e pixellati sulle curve sottili, aggiungendo la deduplicazione sub-pixel (`dedupCoalescedMinDistPx: 0.65`) e mantenendo disattivato il ridisegno integrale per-frame su overlay e il cap a `3` step su segmenti `<= 34px` per proteggere le prestazioni di **Surface Go 1**.",
+        "Sbloccato il DPR dell'overlay fino a `2.0x` e lo zoom DPR boost a `1.5x` sui display desktop HiDPI (lasciando inalterato `1.5x` nativo su Surface Go 1 a zoom `100%`) con pulizia automatica dei canvas di predizione quando le pagine escono dal pool.",
+        "Ripristinata l'inizializzazione on-demand del canvas di predizione (`ensurePredictionCanvas` in `drawPredictions`, finora mai invocata), abilitato il contesto `{ desynchronized: true }` a bassa latenza per Edge WebView2, portata la risoluzione predittiva al DPR nativo (`1.5x`–`2.0x`), innalzato `PREDICTION_ALPHA` a `0.80` e collegati i punti coalesced in attesa di `rAF` per eliminare il distacco visivo tra punta reale e tratto."
+      ]
+    },
+    {
+      "version": "0.3.22",
+      "date": "2026-12-05",
+      "items": [
+        "**Fix build macOS Universal e identificativo bundle (`desktop-release.yml`, `tauri.conf.json`, `tauri-ipc-contract.test.js`)**:",
+        "Configurato `tauriScript: 'npm run tauri'` (senza `--` finale) in `tauri-apps/tauri-action@v0` per forzare `npm` al posto di `bun.lock` ed evitare il doppio `--` (`tauri build -- --target universal-apple-darwin`) che passava `--target universal-apple-darwin` direttamente a `rustc` invece che a Tauri CLI.",
+        "Aggiornato `identifier` in `src-tauri/tauri.conf.json` da `com.inknotestudio.app` a `com.inknotestudio.desktop` per evitare il conflitto con l'estensione `.app` su macOS."
+      ]
+    },
     {
       "version": "0.3.21",
       "date": "2026-12-04",

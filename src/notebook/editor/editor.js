@@ -525,6 +525,14 @@ export function closeNotebookIfOpen(id) {
 function applyToolbarControlsToUI() {
   const s = getToolbarSettings();
   const conf = getActiveToolConfig();
+  const activeStabilization = (conf && typeof conf.stabilization === 'number')
+    ? conf.stabilization
+    : s.stabilization;
+  const stabSlider = document.getElementById('stabilizationSlider');
+  const stabLabel  = document.getElementById('stabilizationValue');
+  if (stabSlider) stabSlider.value = activeStabilization;
+  if (stabLabel)  stabLabel.innerText = activeStabilization;
+
   const activeSmoothing = (conf && typeof conf.smoothing === 'number')
     ? conf.smoothing
     : s.smoothing;

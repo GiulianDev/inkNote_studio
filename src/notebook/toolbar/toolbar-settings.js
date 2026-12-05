@@ -21,10 +21,10 @@ export const VALID_TOOLS = ['pen', 'pencil', 'marker', 'highlighter', 'eraser', 
 export const DEFAULT_TOOLBAR_SETTINGS = {
   activeTool: 'marker',
   tools: {
-    pen:         { color: '#000000', width: 3, opacity: 1.0, style: 'solid', smoothing: 50 },
-    pencil:      { color: '#000000', width: 3, opacity: 1.0, style: 'solid', smoothing: 50 },
-    marker:      { color: '#000000', width: 3, opacity: 0.9, style: 'solid', smoothing: 50 },
-    highlighter: { color: HIGHLIGHTER_DEFAULT_COLOR, width: 3, opacity: 0.35, style: 'solid', smoothing: 50 }
+    pen:         { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, smoothing: 50 },
+    pencil:      { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, smoothing: 50 },
+    marker:      { color: '#000000', width: 3, opacity: 0.9, style: 'solid', stabilization: 30, smoothing: 50 },
+    highlighter: { color: HIGHLIGHTER_DEFAULT_COLOR, width: 3, opacity: 0.35, style: 'solid', stabilization: 30, smoothing: 50 }
   },
   eraserSize: 3,
   eraserMode: 'stroke',
@@ -40,6 +40,7 @@ export const DEFAULT_TOOLBAR_SETTINGS = {
   snapArrows: true,
   snapMathSymbols: true,
   snapGreekLetters: true,
+  stabilization: 30,
   smoothing: 50,
   compactMode: false,
   recentColors: [],
@@ -121,8 +122,12 @@ function _syncRuntime() {
   const resolvedSmoothing = (conf && typeof conf.smoothing === 'number')
     ? conf.smoothing
     : (_current.smoothing ?? 50);
-  state.smoothing    = resolvedSmoothing / 100;
-  state.compactMode  = !!_current.compactMode;
+  const resolvedStabilization = (conf && typeof conf.stabilization === 'number')
+    ? conf.stabilization
+    : (_current.stabilization ?? 30);
+  state.smoothing     = resolvedSmoothing / 100;
+  state.stabilization = resolvedStabilization / 100;
+  state.compactMode   = !!_current.compactMode;
   state.eraserSize   = _current.eraserSize;
   state.eraserMode   = _current.eraserMode;
   state.lassoMode       = _current.lassoMode === 'rect' ? 'rect' : 'freehand';
@@ -184,10 +189,13 @@ function _normalize(raw) {
   };
   merged.activeTool = _normalizeActiveTool(merged.activeTool);
   const legacySmoothing = _clampSmoothing(raw?.smoothing, DEFAULT_TOOLBAR_SETTINGS.smoothing);
+  const legacyStabFallback = raw?.smoothing === 0 ? 0 : DEFAULT_TOOLBAR_SETTINGS.stabilization;
+  const legacyStabilization = _clampSmoothing(raw?.stabilization, legacyStabFallback);
 
   for (const name of ['pen', 'pencil', 'marker']) {
     const rawTool = (raw && raw.tools && raw.tools[name]) || null;
     const t = merged.tools[name] || {};
+    const toolStabFallback = (rawTool?.smoothing === 0 && raw?.stabilization === undefined) ? 0 : legacyStabilization;
     merged.tools[name] = {
       color: typeof t.color === 'string' ? t.color : DEFAULT_TOOLBAR_SETTINGS.tools[name].color,
       width: typeof t.width === 'number' ? t.width : DEFAULT_TOOLBAR_SETTINGS.tools[name].width,
@@ -195,12 +203,14 @@ function _normalize(raw) {
         ? Math.max(0.1, Math.min(1.0, t.opacity))
         : _defaultOpacityFor(name),
       style: _normalizeStyle(t.style),
+      stabilization: _clampSmoothing(rawTool?.stabilization, toolStabFallback),
       smoothing: _clampSmoothing(rawTool?.smoothing, legacySmoothing)
     };
   }
   const rawHl = (raw && raw.tools && raw.tools.highlighter) || null;
   const hl = merged.tools.highlighter || {};
   const hlColor = _isLegacyHighlighterBlack(hl.color) ? HIGHLIGHTER_DEFAULT_COLOR : hl.color;
+  const hlStabFallback = (rawHl?.smoothing === 0 && raw?.stabilization === undefined) ? 0 : legacyStabilization;
   merged.tools.highlighter = {
     color: typeof hlColor === 'string' ? hlColor : HIGHLIGHTER_DEFAULT_COLOR,
     width: typeof hl.width === 'number' ? hl.width : 3,
@@ -208,6 +218,7 @@ function _normalize(raw) {
       ? Math.max(0.1, Math.min(1.0, hl.opacity))
       : _defaultOpacityFor('highlighter'),
     style: _normalizeStyle(hl.style),
+    stabilization: _clampSmoothing(rawHl?.stabilization, hlStabFallback),
     smoothing: _clampSmoothing(rawHl?.smoothing, legacySmoothing)
   };
 
@@ -263,6 +274,9 @@ function _normalize(raw) {
   merged.smoothing       = activeConfForSmoothing
     ? activeConfForSmoothing.smoothing
     : legacySmoothing;
+  merged.stabilization   = activeConfForSmoothing
+    ? activeConfForSmoothing.stabilization
+    : legacyStabilization;
   merged.recentColors = Array.isArray(merged.recentColors) ? merged.recentColors.slice() : [];
 
   merged.paperColor   = _normalizeHexOrNull(merged.paperColor);
@@ -348,6 +362,7 @@ export function getToolbarSettingsForSave() {
     snapArrows:       _current.snapArrows,
     snapMathSymbols:  _current.snapMathSymbols,
     snapGreekLetters: _current.snapGreekLetters,
+    stabilization:    _current.stabilization,
     smoothing:    _current.smoothing,
     compactMode:  _current.compactMode,
     recentColors: _current.recentColors.slice(),
@@ -377,8 +392,8 @@ export function updateToolbarSettings(partial, opts = {}) {
     delete patch.activeTool;
   }
 
-  // Se il chiamante passa smoothing a livello top-level senza aver modificato
-  // esplicitamente `patch.tools[_activeTool].smoothing`, applicalo allo strumento attivo.
+  // Se il chiamante passa smoothing/stabilization a livello top-level senza aver modificato
+  // esplicitamente `patch.tools[_activeTool]`, applicalo allo strumento attivo.
   if (typeof patch.smoothing === 'number' && Number.isFinite(patch.smoothing)) {
     const nextSmoothing = _clampSmoothing(patch.smoothing, _current.smoothing);
     patch.smoothing = nextSmoothing;
@@ -398,6 +413,25 @@ export function updateToolbarSettings(partial, opts = {}) {
     }
   }
 
+  if (typeof patch.stabilization === 'number' && Number.isFinite(patch.stabilization)) {
+    const nextStabilization = _clampSmoothing(patch.stabilization, _current.stabilization);
+    patch.stabilization = nextStabilization;
+    const prevToolStab = _current.tools?.[_activeTool]?.stabilization;
+    const passedToolConf = patch.tools && patch.tools[_activeTool];
+    const activeToolConf = passedToolConf || _current.tools?.[_activeTool];
+    const toolStabExplicitlyChanged =
+      passedToolConf &&
+      typeof passedToolConf.stabilization === 'number' &&
+      passedToolConf.stabilization !== prevToolStab;
+    if (activeToolConf && !toolStabExplicitlyChanged) {
+      patch.tools = {
+        ..._current.tools,
+        ...(patch.tools || {}),
+        [_activeTool]: { ...activeToolConf, stabilization: nextStabilization }
+      };
+    }
+  }
+
   const changedKeys = Object.keys(patch);
   if (changedKeys.length > 0) {
     _current = _normalize({ ..._current, ...patch, activeTool: _activeTool });
@@ -406,6 +440,9 @@ export function updateToolbarSettings(partial, opts = {}) {
     const activeConf = _current.tools[_activeTool];
     if (activeConf && typeof activeConf.smoothing === 'number') {
       _current.smoothing = activeConf.smoothing;
+    }
+    if (activeConf && typeof activeConf.stabilization === 'number') {
+      _current.stabilization = activeConf.stabilization;
     }
   }
 

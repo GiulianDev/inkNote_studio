@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag release desktop (es. v0.3.24-desktop)'
+        description: 'Tag release desktop (es. v0.3.25-desktop)'
         required: true
-        default: 'v0.3.24-desktop'
+        default: 'v0.3.25-desktop'
 
 permissions:
   contents: write

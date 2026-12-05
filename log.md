@@ -1,5 +1,10 @@
 # InkNote Studio — Changelog
 
+## v0.3.25 — 2026-12-05
+- **Separazione controlli Stabilizzazione live e Arrotondamento post-tratto (`ink-calibration.js`, `tool-shared.js`, `toolbar-settings.js`, `toolbar.html`, `toolbar.js`, `editor.js`, `ui-bindings.js`, `state.js`, `sync-helpers.js`)**:
+  - Sostituito lo slider unico *Levigatura* nel popover strumento con due controlli indipendenti e salvati per singolo strumento: **Stabilizzazione live** (`#stabilizationSlider`, default `30`) dedicato esclusivamente al filtro spaziale gaussiano leggero anti-tremolio (rimossa la modalità elastica `'strong'` per mantenere sempre zero lag dietro la punta) e **Arrotondamento post-tratto** (`#smoothingSlider`, default `50`) dedicato alla morbidezza delle curve al rilascio della penna (`buildGaussianSmoothedPoints`).
+  - Aggiunta migrazione automatica retrocompatibile per quaderni esistenti (`toolbar-settings.js`), persistenza in Cloud Sync (`sync-helpers.js`) e nuovi unit test (`ink-calibration.test.js`, `toolbar-settings.test.js`, `sync-helpers.test.js`).
+
 ## v0.3.24 — 2026-12-05
 - **Offloading multi-thread con Web Worker + `OffscreenCanvas` (`render.worker.js`, `render-worker-client.js`, `pdf-export.worker.js`, `canvas-factory.js`)**:
   - Spostata su Web Worker dedicato (`render.worker.js`) la rasterizzazione in background delle cache `ImageBitmap` per i tratti complessi delle pagine adiacenti nel pool e dopo lo zoom (`stroke-cache.js`, `stroke-bitmap-core.js`, `page-pool.js`), con sospensione immediata durante la scrittura attiva (`dispatcher.js`) per proteggere la reattività su **Surface Go 1** e rilascio automatico `ImageBitmap.close()`.

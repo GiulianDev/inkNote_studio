@@ -1156,6 +1156,14 @@ function _syncToolConfigPopoverControls(toolName) {
   if (toolOpacitySlider) toolOpacitySlider.value = String(opacityPct);
   if (opacityEl) opacityEl.innerText = `${opacityPct}%`;
 
+  const stabilizationVal = typeof conf.stabilization === 'number'
+    ? conf.stabilization
+    : (settings.stabilization ?? 30);
+  const stabilizationSlider = document.getElementById('stabilizationSlider');
+  const stabilizationLabel  = document.getElementById('stabilizationValue');
+  if (stabilizationSlider) stabilizationSlider.value = String(stabilizationVal);
+  if (stabilizationLabel)  stabilizationLabel.innerText = String(stabilizationVal);
+
   const smoothingVal = typeof conf.smoothing === 'number'
     ? conf.smoothing
     : (settings.smoothing ?? 50);
@@ -1549,8 +1557,27 @@ export function applySnapTogglesToUI() {
 }
 
 // ============================================================
-// SMOOTHING (indipendente per strumento di scrittura)
+// STABILIZATION & SMOOTHING (indipendenti per strumento di scrittura)
 // ============================================================
+
+export function updateStabilization(val) {
+  const parsed = parseInt(val, 10);
+  const intVal = Number.isFinite(parsed) ? Math.max(0, Math.min(100, parsed)) : 30;
+  const current = getToolbarSettings();
+  const toolName = _getToolForConfigUpdate();
+  const tool = current.tools?.[toolName];
+  if (tool) {
+    updateToolbarSettings({
+      stabilization: intVal,
+      tools: { ...current.tools, [toolName]: { ...tool, stabilization: intVal } }
+    });
+  } else {
+    updateToolbarSettings({ stabilization: intVal });
+  }
+  _activateToolFromConfigPopover();
+  const label = document.getElementById('stabilizationValue');
+  if (label) label.innerText = intVal;
+}
 
 export function updateSmoothing(val) {
   const parsed = parseInt(val, 10);

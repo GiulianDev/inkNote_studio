@@ -168,6 +168,54 @@ describe('toolbar-settings: activeTool & last-saved persistence', () => {
     assert.equal(getToolbarSettingsForSave().smoothing, 18);
   });
 
+  it('stores live stabilization independently from post-stroke smoothing per writing tool', () => {
+    // Migrazione da quaderno legacy con smoothing=0 -> live stabilization=0; smoothing=72 -> default 30
+    const zeroLegacy = initToolbarSettings({
+      activeTool: 'pen',
+      smoothing: 0,
+      tools: {
+        pen: { color: '#000000', width: 3, opacity: 1, style: 'solid' }
+      }
+    });
+    assert.equal(zeroLegacy.tools.pen.smoothing, 0);
+    assert.equal(zeroLegacy.tools.pen.stabilization, 0);
+    assert.equal(state.stabilization, 0);
+    assert.equal(state.smoothing, 0);
+
+    const midLegacy = initToolbarSettings({
+      activeTool: 'pen',
+      smoothing: 72,
+      tools: {
+        pen: { color: '#000000', width: 3, opacity: 1, style: 'solid' }
+      }
+    });
+    assert.equal(midLegacy.tools.pen.smoothing, 72);
+    assert.equal(midLegacy.tools.pen.stabilization, 30);
+    assert.equal(state.stabilization, 0.30);
+    assert.equal(state.smoothing, 0.72);
+
+    // Aggiornamento indipendente di stabilization e smoothing su strumenti diversi
+    const curTools = getToolbarSettingsForSave().tools;
+    updateToolbarSettings({
+      activeTool: 'pen',
+      stabilization: 85,
+      smoothing: 12,
+      tools: {
+        ...curTools,
+        pen: { ...curTools.pen, stabilization: 85, smoothing: 12 },
+        pencil: { ...curTools.pencil, stabilization: 15, smoothing: 90 }
+      }
+    });
+    assert.equal(state.stabilization, 0.85);
+    assert.equal(state.smoothing, 0.12);
+
+    updateToolbarSettings({ activeTool: 'pencil' });
+    assert.equal(state.stabilization, 0.15);
+    assert.equal(state.smoothing, 0.90);
+    assert.equal(getToolbarSettingsForSave().stabilization, 15);
+    assert.equal(getToolbarSettingsForSave().smoothing, 90);
+  });
+
   it('defaults showMargins to true and persists toggle per notebook', () => {
     const s = initToolbarSettings(null);
     assert.equal(s.showMargins, true);

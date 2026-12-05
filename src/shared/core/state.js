@@ -140,7 +140,9 @@ export const state = {
   snapGreekLetters: true,
   /** @type {boolean} riconoscimento forme/simboli (true se almeno una categoria è attiva) */
   snapShapes: true,
-  /** @type {number} 0..1 (frazione dello slider 0..100) */
+  /** @type {number} 0..1 (frazione dello slider 0..100 stabilizzazione live anti-tremolio) */
+  stabilization: 0.30,
+  /** @type {number} 0..1 (frazione dello slider 0..100 arrotondamento post-tratto) */
   smoothing: 0.5,
   /** @type {'ruled'|'grid'|'dots'|'blank'} */
   bgPattern: 'ruled',

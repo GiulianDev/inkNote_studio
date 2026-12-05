@@ -205,7 +205,8 @@
  * @property {number} width 1..25
  * @property {number} opacity 0.1..1.0
  * @property {string} [style]
- * @property {number} [smoothing] 0..100
+ * @property {number} [stabilization] 0..100 (filtro live anti-tremolio)
+ * @property {number} [smoothing] 0..100 (arrotondamento post-tratto)
  */
 
 /**
@@ -244,7 +245,8 @@
  * @property {boolean} [snapArrows]     riconoscimento frecce
  * @property {boolean} [snapMathSymbols] riconoscimento simboli matematici
  * @property {boolean} [snapGreekLetters] riconoscimento lettere greche
- * @property {number} smoothing         0..100
+ * @property {number} [stabilization]   0..100 (filtro live anti-tremolio)
+ * @property {number} smoothing         0..100 (arrotondamento post-tratto)
  * @property {boolean} compactMode
  * @property {string[]} recentColors    array di hex
  */

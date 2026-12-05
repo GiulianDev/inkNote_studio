@@ -43,9 +43,10 @@ test('sanitizeToolbarSettingsForCloud strips undefined and preserves paperColor/
     patternColor: null,
     lineAngleOrigin: 'y',
     tools: {
-      pen: { color: '#112233', width: 5, opacity: undefined, style: 'dashed' }
+      pen: { color: '#112233', width: 5, opacity: undefined, style: 'dashed', stabilization: 65, smoothing: 20 }
     },
     text: { fontFamily: 'mono', fontSize: 99, color: undefined },
+    stabilization: 40,
     smoothing: 75,
     extraUnknownProp: 'should_not_leak',
     compactMode: true
@@ -58,6 +59,12 @@ test('sanitizeToolbarSettingsForCloud strips undefined and preserves paperColor/
   assert.equal(cleaned.tools.pen.color, '#112233');
   assert.equal(cleaned.tools.pen.opacity, 1.0);
   assert.equal(cleaned.tools.pen.style, 'dashed');
+  assert.equal(cleaned.tools.pen.stabilization, 65);
+  assert.equal(cleaned.tools.pen.smoothing, 20);
+  assert.equal(cleaned.stabilization, 40);
+  assert.equal(cleaned.smoothing, 75);
+  assert.equal(cleaned.tools.marker.stabilization, 40);
+  assert.equal(cleaned.tools.marker.smoothing, 75);
   assert.equal(cleaned.text.fontFamily, 'mono');
   assert.equal(cleaned.text.fontSize, 72);
   assert.equal(cleaned.text.color, '#000000');
