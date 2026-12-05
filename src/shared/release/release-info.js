@@ -3,9 +3,14 @@
 
 export const RELEASE_INFO = Object.freeze({
   "version": "0.4.0",
-  "builtAt": "2026-12-05T16:01:28.351Z",
+  "builtAt": "2026-12-05T16:22:32.950Z",
   "date": "2026-12-05",
   "currentNotes": [
+    "**Fix scomparsa forme riconosciute ad alto zoom (`src/notebook/tools/shapes/shapes.js`)**:",
+    "Aggiornato `finalizePendingShape()` per disegnare la forma confermata (triangolo, rettangolo, cerchio, ellisse o linea hold-to-snap) anche sul layer HD ritagliato `_hdCtx`/`_hdRegion` oltre che sul canvas base, risolvendo correttamente `inkDark` tramite `isPaperDark(...)` ed evitando che la forma sparisca al rilascio fino al successivo zoom in/out.",
+    "**Maniglie laterali sul riquadro Lazo per allungare e schiacciare (`selection-shape-edit.js`, `lasso-overlay.js`, `lazo.js`, `selection-shape-edit.test.js`)**:",
+    "Aggiunte le 4 maniglie centrali sui lati (`n`, `s`, `e`, `w`) lungo il riquadro di selezione del Lazo (con cursori direzionali `ns-resize` / `ew-resize` e indicatori a barra orientata distinti da angoli, vertici e rotazione).",
+    "Introdotto lo stiramento/schiacciamento mono-asse `computeAxisScaleFromEdge` rispetto al lato opposto con clamping di sicurezza ai bordi pagina e dimensione minima, più test unitari dedicati.",
     "**Gestione unificata della versione tra build Web e Desktop (`package.json`, `scripts/sync-release.mjs`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package-lock.json`, `.github/workflows/desktop-release.yml`)**:",
     "Reso `package.json` l'unico punto di verità per la versione dell'intera app e rimosso `--bump` automatico da `npm run build` (mantenendo i comandi espliciti `npm run version:sync` e `npm run version:bump`), così le build locali per Firebase non avanzano la versione ad ogni compilazione.",
     "Esteso `scripts/sync-release.mjs` per propagare automaticamente la versione corrente in `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `src/shared/release/release-info.js`, allineando tutti i manifest alla nuova base pulita **`v0.4.0`**.",
@@ -18,6 +23,11 @@ export const RELEASE_INFO = Object.freeze({
       "version": "0.4.0",
       "date": "2026-12-05",
       "items": [
+        "**Fix scomparsa forme riconosciute ad alto zoom (`src/notebook/tools/shapes/shapes.js`)**:",
+        "Aggiornato `finalizePendingShape()` per disegnare la forma confermata (triangolo, rettangolo, cerchio, ellisse o linea hold-to-snap) anche sul layer HD ritagliato `_hdCtx`/`_hdRegion` oltre che sul canvas base, risolvendo correttamente `inkDark` tramite `isPaperDark(...)` ed evitando che la forma sparisca al rilascio fino al successivo zoom in/out.",
+        "**Maniglie laterali sul riquadro Lazo per allungare e schiacciare (`selection-shape-edit.js`, `lasso-overlay.js`, `lazo.js`, `selection-shape-edit.test.js`)**:",
+        "Aggiunte le 4 maniglie centrali sui lati (`n`, `s`, `e`, `w`) lungo il riquadro di selezione del Lazo (con cursori direzionali `ns-resize` / `ew-resize` e indicatori a barra orientata distinti da angoli, vertici e rotazione).",
+        "Introdotto lo stiramento/schiacciamento mono-asse `computeAxisScaleFromEdge` rispetto al lato opposto con clamping di sicurezza ai bordi pagina e dimensione minima, più test unitari dedicati.",
         "**Gestione unificata della versione tra build Web e Desktop (`package.json`, `scripts/sync-release.mjs`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package-lock.json`, `.github/workflows/desktop-release.yml`)**:",
         "Reso `package.json` l'unico punto di verità per la versione dell'intera app e rimosso `--bump` automatico da `npm run build` (mantenendo i comandi espliciti `npm run version:sync` e `npm run version:bump`), così le build locali per Firebase non avanzano la versione ad ogni compilazione.",
         "Esteso `scripts/sync-release.mjs` per propagare automaticamente la versione corrente in `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `src/shared/release/release-info.js`, allineando tutti i manifest alla nuova base pulita **`v0.4.0`**.",

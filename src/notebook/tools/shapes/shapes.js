@@ -10,8 +10,9 @@
 
 import { state } from '../../../shared/core/state.js';
 import { showToast } from '../../../shared/ui-components/toast.js';
+import { isPaperDark } from '../../render/canvas-helpers.js';
 import { renderFullStroke } from '../../render/stroke-renderer.js';
-import { redrawPageCanvas } from '../../render/render.js';
+import { redrawPageCanvas, renderStrokeOntoHdRegion } from '../../render/render.js';
 import { clearOverlay } from '../../render/canvas-overlay.js';
 import { renderPendingShapeOnOverlay } from './shape-preview.js';
 import { invalidateStrokeBitmap } from '../../render/stroke-cache.js';
@@ -197,14 +198,18 @@ export function finalizePendingShape() {
       if (ps.inkParams) newStroke.inkParams = ps.inkParams;
       curr.strokes.push(newStroke);
 
+      const inkDark = isPaperDark(state.isDarkMode, state.paperColor);
       if (curr.canvas && curr.ctx) {
         const pctx = curr.ctx, dpr = curr.dpr || 1;
         pctx.save(); pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        renderFullStroke(pctx, newStroke, state.isDarkMode);
+        renderFullStroke(pctx, newStroke, inkDark);
         pctx.restore();
-        clearOverlay(curr);
-        triggerSnapAnimation(curr);
       }
+      if (curr._hdCtx && curr._hdRegion) {
+        renderStrokeOntoHdRegion(curr, newStroke, state.isDarkMode);
+      }
+      clearOverlay(curr);
+      triggerSnapAnimation(curr);
 
       scheduleSave({ pageId: curr.pageId });
       if (curr.index === state.activePageIndex) {

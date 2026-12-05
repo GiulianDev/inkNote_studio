@@ -4,6 +4,7 @@ import {
   getVisualBoundingBoxFromReal,
   isPointInBBox,
   getHandlePositions,
+  getEdgeHandlePositions,
   hitTestHandleAtScale,
   findClosestPointInItems
 } from './lasso-overlay.js';
@@ -50,10 +51,21 @@ test('isPointInBBox and hitTestHandleAtScale respect boundaries and zoom scale',
     se: { x: 150, y: 160 }
   });
 
+  assert.deepEqual(getEdgeHandlePositions(bbox), {
+    n: { x: 100, y: 60 },
+    s: { x: 100, y: 160 },
+    w: { x: 50, y: 110 },
+    e: { x: 150, y: 110 }
+  });
+
   assert.equal(hitTestHandleAtScale({ x: 54, y: 64 }, bbox, 1), 'nw');
   assert.equal(hitTestHandleAtScale({ x: 146, y: 64 }, bbox, 1), 'ne');
   assert.equal(hitTestHandleAtScale({ x: 54, y: 156 }, bbox, 1), 'sw');
   assert.equal(hitTestHandleAtScale({ x: 145, y: 155 }, bbox, 1), 'se');
+  assert.equal(hitTestHandleAtScale({ x: 100, y: 63 }, bbox, 1), 'n');
+  assert.equal(hitTestHandleAtScale({ x: 100, y: 157 }, bbox, 1), 's');
+  assert.equal(hitTestHandleAtScale({ x: 53, y: 110 }, bbox, 1), 'w');
+  assert.equal(hitTestHandleAtScale({ x: 147, y: 110 }, bbox, 1), 'e');
   assert.equal(hitTestHandleAtScale({ x: 100, y: 188 }, bbox, 1), 'rotate');
   // At 2x zoom corner hit radius is 7.5px, so distance 10 misses
   assert.equal(hitTestHandleAtScale({ x: 60, y: 60 }, bbox, 2), null);

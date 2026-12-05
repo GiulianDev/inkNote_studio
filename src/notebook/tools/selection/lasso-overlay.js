@@ -15,6 +15,7 @@ import { drawStrokeWithCache } from '../../render/render.js';
 import { computeLineAngleDegrees } from '../shapes/line-snap.js';
 import {
   CORNER_HANDLES,
+  EDGE_HANDLES,
   detectEditableShapeGeometry,
   getShapeSelectionFrameBox,
   getSelectionControlsLayout,
@@ -81,6 +82,18 @@ export function getHandlePositions(bbox) {
     ne: { x: bbox.maxX, y: bbox.minY },
     sw: { x: bbox.minX, y: bbox.maxY },
     se: { x: bbox.maxX, y: bbox.maxY }
+  };
+}
+
+export function getEdgeHandlePositions(bbox) {
+  if (!bbox) return {};
+  const cx = (bbox.minX + bbox.maxX) * 0.5;
+  const cy = (bbox.minY + bbox.maxY) * 0.5;
+  return {
+    n: { x: cx, y: bbox.minY },
+    s: { x: cx, y: bbox.maxY },
+    w: { x: bbox.minX, y: cy },
+    e: { x: bbox.maxX, y: cy }
   };
 }
 
@@ -152,6 +165,21 @@ function _drawCornerGrip(ctx, p, scale, accent, isActive) {
   ctx.strokeStyle = accent;
   ctx.lineWidth = 1.6 / scale;
   roundRect(ctx, p.x - half, p.y - half, half * 2, half * 2, r);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function _drawEdgeGrip(ctx, p, name, scale, accent, isActive) {
+  const horizontal = name === 'n' || name === 's';
+  const halfW = (horizontal ? 6.2 : 2.3) / scale;
+  const halfH = (horizontal ? 2.3 : 6.2) / scale;
+  const r = 2.3 / scale;
+  ctx.save();
+  ctx.fillStyle = isActive ? accent : '#ffffff';
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 1.5 / scale;
+  roundRect(ctx, p.x - halfW, p.y - halfH, halfW * 2, halfH * 2, r);
   ctx.fill();
   ctx.stroke();
   ctx.restore();
@@ -232,6 +260,13 @@ export function drawSelectionHandles(ctx, visualBBox, shapeGeo = null) {
   if (!controls) return;
 
   ctx.save();
+  if (controls.edges) {
+    for (const name of EDGE_HANDLES) {
+      const p = controls.edges[name];
+      if (!p) continue;
+      _drawEdgeGrip(ctx, p, name, scale, accent, state.isResizingSelection && state.resizeHandle === name);
+    }
+  }
   for (const name of CORNER_HANDLES) {
     const p = controls.corners[name];
     if (!p) continue;

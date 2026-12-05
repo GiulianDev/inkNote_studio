@@ -19,6 +19,7 @@ import { buildPolygonStrokePoints, rdpSimplify } from '../shapes/geometric-shape
 import { buildStraightLinePoints } from '../shapes/line-snap.js';
 
 export const CORNER_HANDLES = ['nw', 'ne', 'sw', 'se'];
+export const EDGE_HANDLES = ['n', 's', 'e', 'w'];
 
 const LINE_VERTEX_SNAP_DEG = 2.5;
 const ROTATION_CARDINAL_SNAP_DEG = 2.5;
@@ -390,6 +391,7 @@ export function getSelectionControlsLayout({
       mode: 'line',
       frameBox: null,
       corners: {},
+      edges: {},
       vertices: shapeGeo.vertices.map(v => ({ x: v.x, y: v.y })),
       rotate: { x: rx, y: ry },
       rotateAnchor: { x: midX, y: midY },
@@ -407,6 +409,14 @@ export function getSelectionControlsLayout({
   };
 
   const cx = frameBox.minX + frameBox.width * 0.5;
+  const cy = frameBox.minY + frameBox.height * 0.5;
+  const edges = {
+    n: { x: cx, y: frameBox.minY },
+    s: { x: cx, y: frameBox.maxY },
+    w: { x: frameBox.minX, y: cy },
+    e: { x: frameBox.maxX, y: cy }
+  };
+
   const offset = ROTATE_HANDLE_OFFSET_PX / safeScale;
   const edgeMargin = 16 / safeScale;
   const placeBelow = (frameBox.maxY + offset + edgeMargin) <= pageHeight ||
@@ -423,6 +433,7 @@ export function getSelectionControlsLayout({
     mode: shapeGeo ? shapeGeo.kind : 'box',
     frameBox,
     corners,
+    edges,
     vertices: shapeGeo ? shapeGeo.vertices.map(v => ({ x: v.x, y: v.y })) : [],
     rotate: { x: Math.max(edgeMargin, Math.min(pageWidth - edgeMargin, cx)), y: rotateY },
     rotateAnchor,
@@ -435,6 +446,7 @@ export function getSelectionControlsLayout({
  *   1. Singoli vertici (`vertex:i`)
  *   2. Maniglia rotazione (`rotate`)
  *   3. Angoli riquadro (`nw`, `ne`, `sw`, `se`)
+ *   4. Lati riquadro (`n`, `s`, `e`, `w`)
  */
 export function hitTestSelectionControlAtScale(point, controls, scale = 1) {
   if (!point || !controls) return null;
@@ -465,13 +477,29 @@ export function hitTestSelectionControlAtScale(point, controls, scale = 1) {
   }
 
   if (controls.corners) {
-    const cornerRadius = 15 / safeScale;
+    const cornerRadius = 14 / safeScale;
     let bestName = null;
     let bestDist = cornerRadius;
     for (const name of CORNER_HANDLES) {
       const c = controls.corners[name];
       if (!c) continue;
       const d = Math.hypot(point.x - c.x, point.y - c.y);
+      if (d < bestDist) {
+        bestDist = d;
+        bestName = name;
+      }
+    }
+    if (bestName) return bestName;
+  }
+
+  if (controls.edges) {
+    const edgeRadius = 14 / safeScale;
+    let bestName = null;
+    let bestDist = edgeRadius;
+    for (const name of EDGE_HANDLES) {
+      const e = controls.edges[name];
+      if (!e) continue;
+      const d = Math.hypot(point.x - e.x, point.y - e.y);
       if (d < bestDist) {
         bestDist = d;
         bestName = name;
@@ -507,6 +535,16 @@ export function getOppositeCornerHandle(handle) {
     case 'ne': return 'sw';
     case 'sw': return 'ne';
     case 'se': return 'nw';
+    default: return null;
+  }
+}
+
+export function getOppositeEdgeHandle(handle) {
+  switch (handle) {
+    case 'n': return 's';
+    case 's': return 'n';
+    case 'e': return 'w';
+    case 'w': return 'e';
     default: return null;
   }
 }
@@ -747,6 +785,105 @@ export function computeUniformScaleFromCorner({
   });
 
   return { scale, strokes, textBoxes };
+}
+
+/**
+ * Calcola lo stiramento/schiacciamento mono-asse dal centro di un lato (`n`, `s`, `e`, `w`)
+ * mantenendo ancorato il lato opposto e preservando la posizione sull'altro asse.
+ */
+export function computeAxisScaleFromEdge({
+  handle,
+  pivot,
+  anchor,
+  targetPoint,
+  strokeSnapshots = [],
+  textBoxSnapshots = [],
+  pageWidth = PAGE_WIDTH,
+  pageHeight = PAGE_HEIGHT,
+  minSpanPx = 12
+}) {
+  if (!pivot || !anchor || !targetPoint) return null;
+  const isHorizontal = handle === 'e' || handle === 'w';
+  const isVertical = handle === 'n' || handle === 's';
+  if (!isHorizontal && !isVertical) return null;
+
+  const baseSpan = isHorizontal ? (anchor.x - pivot.x) : (anchor.y - pivot.y);
+  if (Math.abs(baseSpan) < 1e-4) return null;
+
+  const rawScale = isHorizontal
+    ? (targetPoint.x - pivot.x) / baseSpan
+    : (targetPoint.y - pivot.y) / baseSpan;
+  if (!Number.isFinite(rawScale)) return null;
+
+  let minR = Infinity;
+  let maxR = -Infinity;
+
+  for (let i = 0; i < strokeSnapshots.length; i++) {
+    const pts = strokeSnapshots[i]?.points || [];
+    for (let j = 0; j < pts.length; j++) {
+      const r = isHorizontal ? (pts[j].x - pivot.x) : (pts[j].y - pivot.y);
+      if (r < minR) minR = r;
+      if (r > maxR) maxR = r;
+    }
+  }
+  for (let i = 0; i < textBoxSnapshots.length; i++) {
+    const corners = getTextBoxCorners(textBoxSnapshots[i]);
+    for (let c = 0; c < corners.length; c++) {
+      const r = isHorizontal ? (corners[c].x - pivot.x) : (corners[c].y - pivot.y);
+      if (r < minR) minR = r;
+      if (r > maxR) maxR = r;
+    }
+  }
+  if (minR === Infinity) return null;
+
+  const span = Math.max(maxR - minR, 1);
+  const maxPageAxis = isHorizontal ? pageWidth : pageHeight;
+  const minScale = minSpanPx / span;
+  const maxScale = Math.min(12, maxPageAxis / span);
+  const axisScale = Math.max(minScale, Math.min(maxScale, rawScale));
+
+  const scaleX = isHorizontal ? axisScale : 1;
+  const scaleY = isVertical ? axisScale : 1;
+
+  let shiftX = 0;
+  let shiftY = 0;
+  if (isHorizontal) {
+    const minX = pivot.x + minR * axisScale;
+    const maxX = pivot.x + maxR * axisScale;
+    if (minX < 0) shiftX = -minX;
+    else if (maxX > pageWidth) shiftX = pageWidth - maxX;
+  } else {
+    const minY = pivot.y + minR * axisScale;
+    const maxY = pivot.y + maxR * axisScale;
+    if (minY < 0) shiftY = -minY;
+    else if (maxY > pageHeight) shiftY = pageHeight - maxY;
+  }
+
+  const strokes = strokeSnapshots.map(snap =>
+    (snap?.points || []).map(sp => ({
+      ...sp,
+      x: _clampPageX(pivot.x + (sp.x - pivot.x) * scaleX + shiftX, pageWidth),
+      y: _clampPageY(pivot.y + (sp.y - pivot.y) * scaleY + shiftY, pageHeight)
+    }))
+  );
+
+  const textBoxes = textBoxSnapshots.map(stb => {
+    const origCx = stb.x + stb.width * 0.5;
+    const origCy = stb.y + stb.height * 0.5;
+    return {
+      cx: pivot.x + (origCx - pivot.x) * scaleX + shiftX,
+      cy: pivot.y + (origCy - pivot.y) * scaleY + shiftY,
+      width: isHorizontal
+        ? Math.max(80, Math.min(pageWidth - 16, Math.round(stb.width * scaleX)))
+        : Math.max(80, Math.min(pageWidth - 16, Math.round(stb.width))),
+      fontSize: isVertical
+        ? Math.max(10, Math.min(72, Math.round(stb.fontSize * scaleY)))
+        : Math.max(10, Math.min(72, Math.round(stb.fontSize))),
+      angle: normalizeTextBoxAngle(stb.angle)
+    };
+  });
+
+  return { scaleX, scaleY, strokes, textBoxes };
 }
 
 export function getBBoxCenter(bbox) {

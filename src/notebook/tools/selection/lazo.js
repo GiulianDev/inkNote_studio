@@ -38,18 +38,21 @@ import {
   redrawSelectionOverlay,
   hasLassoSelectionItems,
   getSelectionBoundingBox,
-  getVisualBoundingBox, getHandlePositions,
+  getVisualBoundingBox, getHandlePositions, getEdgeHandlePositions,
   hitTestHandle,
   isPointInActiveSelectionBody,
   getActiveEditableShapeGeometry,
   drawLassoIncrementalOnOverlay
 } from './lasso-overlay.js';
 import {
+  EDGE_HANDLES,
   getOppositeCornerHandle,
+  getOppositeEdgeHandle,
   getBBoxCenter,
   computePureRotationDeltaAngle,
   computeRotatedSelectionItems,
   computeUniformScaleFromCorner,
+  computeAxisScaleFromEdge,
   applyVertexEditToVertices,
   rebuildShapeStrokePoints
 } from './selection-shape-edit.js';
@@ -438,6 +441,8 @@ function _getSelectionCursorForHandle(handle, active = false) {
   if (handle === 'rotate' || handle.startsWith('vertex:')) {
     return active ? 'grabbing' : 'grab';
   }
+  if (handle === 'n' || handle === 's') return 'ns-resize';
+  if (handle === 'e' || handle === 'w') return 'ew-resize';
   if (handle === 'ne' || handle === 'sw') return 'nesw-resize';
   return 'nwse-resize';
 }
@@ -497,6 +502,35 @@ export function startResizeSelection(handle, startPoint) {
     state.resizeOffset = { x: 0, y: 0 };
     state.resizeBaseDist = Math.max(1, Math.hypot(startPoint.x - center.x, startPoint.y - center.y));
     state.resizeBaseAngle = Math.atan2(startPoint.y - center.y, startPoint.x - center.x);
+    state.resizeCurrentAngle = 0;
+    state.initialStrokesSnapshot = snapshotSelectedStrokes();
+    state.initialTextBoxesSnapshot = snapshotSelectedTextBoxes();
+    state.selectionMoved = false;
+  } else if (EDGE_HANDLES.includes(handle)) {
+    const opposite = getOppositeEdgeHandle(handle);
+    if (!opposite) return;
+    const isHoriz = handle === 'e' || handle === 'w';
+    const hasAxisSpan = realBBox && (isHoriz ? realBBox.width >= 12 : realBBox.height >= 12);
+    const refBox = hasAxisSpan ? realBBox : visualBBox;
+    if (!refBox) return;
+    const handles = getEdgeHandlePositions(refBox);
+    const pivot = handles[opposite];
+    const anchor = handles[handle];
+    if (!pivot || !anchor) return;
+    const baseDist = Math.hypot(anchor.x - pivot.x, anchor.y - pivot.y);
+    if (baseDist < 1 / viewport.scale) {
+      showToast('Selezione troppo piccola per ridimensionare', '⚠️');
+      return;
+    }
+    state.isResizingSelection = true;
+    state.isDrawing = true;
+    state.resizeHandle = handle;
+    state.resizeMode = 'edge';
+    state.resizePivot = { x: pivot.x, y: pivot.y };
+    state.resizeAnchor = { x: anchor.x, y: anchor.y };
+    state.resizeOffset = { x: startPoint.x - anchor.x, y: startPoint.y - anchor.y };
+    state.resizeBaseDist = baseDist;
+    state.resizeBaseAngle = 0;
     state.resizeCurrentAngle = 0;
     state.initialStrokesSnapshot = snapshotSelectedStrokes();
     state.initialTextBoxesSnapshot = snapshotSelectedTextBoxes();
@@ -631,19 +665,30 @@ function _applyResizeNow(point, targetPage = null) {
     return;
   }
 
-  // Modalità 'corner': ridimensionamento proporzionale dall'angolo opposto senza rotazione
+  // Modalità 'edge' (stiramento mono-asse) o 'corner' (scala proporzionale dall'angolo opposto)
   const offset = state.resizeOffset || { x: 0, y: 0 };
   const targetPoint = { x: point.x - offset.x, y: point.y - offset.y };
   const textSnap = state.initialTextBoxesSnapshot || [];
-  const scaled = computeUniformScaleFromCorner({
-    pivot: state.resizePivot,
-    anchor: state.resizeAnchor,
-    targetPoint,
-    strokeSnapshots: state.initialStrokesSnapshot || [],
-    textBoxSnapshots: textSnap,
-    pageWidth: PAGE_WIDTH,
-    pageHeight: PAGE_HEIGHT
-  });
+  const scaled = state.resizeMode === 'edge'
+    ? computeAxisScaleFromEdge({
+        handle: state.resizeHandle,
+        pivot: state.resizePivot,
+        anchor: state.resizeAnchor,
+        targetPoint,
+        strokeSnapshots: state.initialStrokesSnapshot || [],
+        textBoxSnapshots: textSnap,
+        pageWidth: PAGE_WIDTH,
+        pageHeight: PAGE_HEIGHT
+      })
+    : computeUniformScaleFromCorner({
+        pivot: state.resizePivot,
+        anchor: state.resizeAnchor,
+        targetPoint,
+        strokeSnapshots: state.initialStrokesSnapshot || [],
+        textBoxSnapshots: textSnap,
+        pageWidth: PAGE_WIDTH,
+        pageHeight: PAGE_HEIGHT
+      });
   if (!scaled) return;
 
   state.resizeCurrentAngle = 0;

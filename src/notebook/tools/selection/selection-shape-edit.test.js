@@ -7,9 +7,11 @@ import {
   getShapeSelectionFrameBox,
   getSelectionControlsLayout,
   hitTestSelectionControlAtScale,
+  getOppositeEdgeHandle,
   computePureRotationDeltaAngle,
   computeRotatedSelectionItems,
   computeUniformScaleFromCorner,
+  computeAxisScaleFromEdge,
   isPointInSelectionDragArea
 } from './selection-shape-edit.js';
 import { detectGeometricShape } from '../shapes/geometric-shapes.js';
@@ -174,4 +176,70 @@ test('computePureRotationDeltaAngle snaps magnetically near 45-degree multiples'
   const pt = { x: center.x + Math.cos(near44Rad) * 80, y: center.y + Math.sin(near44Rad) * 80 };
   const snapped = computePureRotationDeltaAngle(center, baseAngle, pt);
   assert.ok(Math.abs(snapped + Math.PI / 4) < 1e-6);
+});
+
+test('getSelectionControlsLayout places and hit-tests 4 edge midpoint handles (n, s, e, w) without colliding with corners or rotate', () => {
+  const realBBox = { minX: 100, maxX: 260, minY: 120, maxY: 220, width: 160, height: 100 };
+  const frameBox = getShapeSelectionFrameBox(realBBox, 1, null);
+  const controls = getSelectionControlsLayout({ frameBox, scale: 1, shapeGeo: null });
+  assert.deepEqual(controls.edges.n, { x: 180, y: 120 });
+  assert.deepEqual(controls.edges.s, { x: 180, y: 220 });
+  assert.deepEqual(controls.edges.w, { x: 100, y: 170 });
+  assert.deepEqual(controls.edges.e, { x: 260, y: 170 });
+
+  assert.equal(hitTestSelectionControlAtScale({ x: 180, y: 120 }, controls, 1), 'n');
+  assert.equal(hitTestSelectionControlAtScale({ x: 180, y: 220 }, controls, 1), 's');
+  assert.equal(hitTestSelectionControlAtScale({ x: 100, y: 170 }, controls, 1), 'w');
+  assert.equal(hitTestSelectionControlAtScale({ x: 260, y: 170 }, controls, 1), 'e');
+  assert.equal(hitTestSelectionControlAtScale(controls.rotate, controls, 1), 'rotate');
+  assert.equal(getOppositeEdgeHandle('n'), 's');
+  assert.equal(getOppositeEdgeHandle('e'), 'w');
+});
+
+test('computeAxisScaleFromEdge stretches or squashes horizontally/vertically while keeping opposite edge fixed', () => {
+  const rectPts = makeRectPoints(100, 120, 200, 220);
+
+  // Pull right edge ('e') from x=200 to x=350 (2.5x wider), height must remain 100
+  const stretchedX = computeAxisScaleFromEdge({
+    handle: 'e',
+    pivot: { x: 100, y: 170 },
+    anchor: { x: 200, y: 170 },
+    targetPoint: { x: 350, y: 195 },
+    strokeSnapshots: [{ points: rectPts }]
+  });
+  assert.ok(stretchedX);
+  assert.ok(Math.abs(stretchedX.scaleX - 2.5) < 1e-6);
+  assert.equal(stretchedX.scaleY, 1);
+  const geoX = detectEditableShapeGeometry([{ tool: 'pen', points: stretchedX.strokes[0] }]);
+  assert.equal(geoX?.kind, 'rectangle');
+  assert.deepEqual(geoX.vertices[0], { x: 100, y: 120 });
+  assert.deepEqual(geoX.vertices[2], { x: 350, y: 220 });
+
+  // Pull top edge ('n') from y=120 down to y=170 (0.5x height), bottom y=220 and x span stay fixed
+  const squashedY = computeAxisScaleFromEdge({
+    handle: 'n',
+    pivot: { x: 150, y: 220 },
+    anchor: { x: 150, y: 120 },
+    targetPoint: { x: 190, y: 170 },
+    strokeSnapshots: [{ points: rectPts }]
+  });
+  assert.ok(squashedY);
+  assert.equal(squashedY.scaleX, 1);
+  assert.ok(Math.abs(squashedY.scaleY - 0.5) < 1e-6);
+  const geoY = detectEditableShapeGeometry([{ tool: 'pen', points: squashedY.strokes[0] }]);
+  assert.equal(geoY?.kind, 'rectangle');
+  assert.deepEqual(geoY.vertices[0], { x: 100, y: 170 });
+  assert.deepEqual(geoY.vertices[2], { x: 200, y: 220 });
+
+  // Pulling past opposite side clamps cleanly to minimum span
+  const clampedMin = computeAxisScaleFromEdge({
+    handle: 'e',
+    pivot: { x: 100, y: 170 },
+    anchor: { x: 200, y: 170 },
+    targetPoint: { x: 40, y: 170 },
+    strokeSnapshots: [{ points: rectPts }],
+    minSpanPx: 12
+  });
+  assert.ok(clampedMin);
+  assert.ok(Math.abs(clampedMin.scaleX - 0.12) < 1e-6);
 });
