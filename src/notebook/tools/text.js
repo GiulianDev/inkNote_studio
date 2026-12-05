@@ -17,6 +17,7 @@ import { state, viewport } from '../../shared/core/state.js';
 import { PAGE_WIDTH, PAGE_HEIGHT, getEffectiveColor, isPaperDark } from '../render/canvas-helpers.js';
 import { redrawPageCanvas } from '../render/render.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
+import { getDefaultCanvasCursorForTool } from './pen-cursor-helpers.js';
 import {
   TEXT_FONTS, TEXT_LINE_HEIGHT_MULT, TEXT_PAD_X, TEXT_PAD_Y,
   drawTextBoxSelectionOnOverlay, layoutTextBox
@@ -173,7 +174,9 @@ export function hitTestTextBoxHandle(pageData, tb, point) {
 export function updateCursorForText(e, pageData) {
   if (!pageData || !pageData.canvas) return;
   if (state.activeTool !== 'text') {
-    _setCanvasCursor(pageData, 'crosshair');
+    _setCanvasCursor(pageData, getDefaultCanvasCursorForTool(state.activeTool, {
+      penEraserActive: !!state._penEraserActive
+    }));
     return;
   }
   if (state.editingTextBoxId) {
@@ -653,7 +656,9 @@ export function clearTextBoxSelection() {
     const found = _findBoxById(prevId);
     if (found && found.pageData && found.pageData.canvas) {
       clearOverlay(found.pageData);
-      found.pageData.canvas.style.cursor = state.activeTool === 'text' ? 'text' : 'crosshair';
+      found.pageData.canvas.style.cursor = getDefaultCanvasCursorForTool(state.activeTool, {
+        penEraserActive: !!state._penEraserActive
+      });
     }
     _notifyTextSelectionChanged();
   }

@@ -60,6 +60,7 @@ import { packStrokes, unpackStrokes } from '../../../shared/persistence/serializ
 import { pagePool } from '../../editor/page-pool.js';
 import { emit } from '../../../shared/core/events.js';
 import { getCanvasCoords, getCanvasRect } from '../pointer-utils.js';
+import { getDefaultCanvasCursorForTool } from '../pen-cursor-helpers.js';
 import {
   computeAnchoredPosition,
   getVisualViewportRect,
@@ -376,15 +377,18 @@ export function clearSelection({ dismissPinnedPaste = false } = {}) {
   if (hadSelection || hadLasso) {
     const activePage = state.pages[state.activePageIndex];
     const targetPage = selPage || activePage;
+    const fallbackCursor = getDefaultCanvasCursorForTool(state.activeTool, {
+      penEraserActive: !!state._penEraserActive
+    });
     if (targetPage && targetPage.canvas) {
-      _setCanvasCursor(targetPage, 'crosshair');
+      _setCanvasCursor(targetPage, fallbackCursor);
       if (hadSelection) {
         redrawPageCanvas(targetPage, state.isDarkMode, dirtyRect ? { dirtyRect } : {});
       }
       redrawSelectionOverlay(targetPage);
     }
     if (activePage && activePage !== targetPage && activePage.canvas) {
-      _setCanvasCursor(activePage, 'crosshair');
+      _setCanvasCursor(activePage, fallbackCursor);
       clearOverlay(activePage);
     }
     _notifySelectionChanged();
@@ -430,7 +434,7 @@ function _cancelResizeFrame() {
 }
 
 function _getSelectionCursorForHandle(handle, active = false) {
-  if (!handle) return 'crosshair';
+  if (!handle) return getDefaultCanvasCursorForTool(state.activeTool);
   if (handle === 'rotate' || handle.startsWith('vertex:')) {
     return active ? 'grabbing' : 'grab';
   }
@@ -707,7 +711,9 @@ export function endResizeSelection(pageData, wasMoved = false, { skipMenuReveal 
   state.isDrawing = false;
 
   if (targetPage && targetPage.canvas) {
-    _setCanvasCursor(targetPage, 'crosshair');
+    _setCanvasCursor(targetPage, getDefaultCanvasCursorForTool(state.activeTool, {
+      penEraserActive: !!state._penEraserActive
+    }));
     // Ridisegna overlay per rimuovere il badge attivo e aggiornare eventuali maniglie forma
     redrawSelectionOverlay(targetPage);
   }
@@ -1500,8 +1506,11 @@ export function canStartLassoDragOnTouch(e) {
 
 export function updateCursorForSelection(e, pageData) {
   if (!pageData || !pageData.canvas) return;
+  const fallbackCursor = getDefaultCanvasCursorForTool(state.activeTool, {
+    penEraserActive: !!state._penEraserActive
+  });
   if (state.activeTool !== 'lasso' || !hasLassoSelection()) {
-    _setCanvasCursor(pageData, 'crosshair');
+    _setCanvasCursor(pageData, fallbackCursor);
     return;
   }
   const rect = getCanvasRect(pageData.canvas);
@@ -1514,7 +1523,7 @@ export function updateCursorForSelection(e, pageData) {
   const handle = hitTestHandle(point, visualBBox, shapeGeo);
   if (handle) _setCanvasCursor(pageData, _getSelectionCursorForHandle(handle, false));
   else if (isPointInActiveSelectionBody(point, visualBBox, shapeGeo)) _setCanvasCursor(pageData, 'move');
-  else _setCanvasCursor(pageData, 'crosshair');
+  else _setCanvasCursor(pageData, fallbackCursor);
 }
 
 // ============================================================

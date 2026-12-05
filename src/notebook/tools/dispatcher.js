@@ -26,6 +26,9 @@ import {
   beginEraserStroke, moveEraserStroke, flushEraserFrame,
   cancelEraserFrame, consumeEraserModified
 } from './eraser.js';
+import {
+  updatePenCursor, hidePenCursor, shouldShowPenCursor, syncBodyInkCursorClass
+} from './pen-cursor.js';
 import { clearPredictions } from '../render/prediction.js';
 import { flushHistory, pushHistory, syncHistoryToPage } from '../history/history.js';
 import { scheduleSave } from '../../shared/persistence/autosave.js';
@@ -152,22 +155,40 @@ export function attachPointerListeners(pageData) {
       pageData
     });
   });
-  target.addEventListener('pointerleave', () => { hideEraserCursor(); });
+  target.addEventListener('pointerenter', (e) => {
+    if (!pageData.canvas) return;
+    if (shouldShowEraserCursor(e)) {
+      hidePenCursor();
+      updateEraserCursor(e, pageData);
+    } else if (shouldShowPenCursor(e)) {
+      hideEraserCursor();
+      updatePenCursor(e, pageData);
+    } else {
+      hidePenCursor();
+    }
+  });
+  target.addEventListener('pointerleave', () => {
+    hideEraserCursor();
+    hidePenCursor();
+  });
 }
 
 export function handlePointerDown(e, pageData) {
   _cancelLassoLongPress();
   if (e.target && e.target.closest &&
       e.target.closest('.text-box-editor-wrap, #textSelectionMenu, #pasteContextMenu')) {
+    hidePenCursor();
     return;
   }
 
   if (isPasteContextMenuOpen()) {
+    hidePenCursor();
     hidePasteContextMenu();
     return;
   }
 
   if (isSelectionStylePopoverOpen()) {
+    hidePenCursor();
     hideSelectionStylePopover();
     return;
   }
@@ -180,9 +201,15 @@ export function handlePointerDown(e, pageData) {
   const penEraser = isPenEraser(e);
 
   if (penEraser || state.activeTool === 'eraser') {
+    hidePenCursor();
     updateEraserCursor(e, pageData);
   } else {
     hideEraserCursor();
+    if (!penEraser && shouldShowPenCursor(e)) {
+      updatePenCursor(e, pageData);
+    } else {
+      hidePenCursor();
+    }
   }
 
   const isTextTool = state.activeTool === 'text' && !penEraser;
@@ -320,11 +347,18 @@ export function handlePointerMove(e, pageData) {
   if (!pageData.canvas) return;
   if (e.target && e.target.closest &&
       e.target.closest('.text-box-editor-wrap, #textSelectionMenu')) {
+    hidePenCursor();
     return;
   }
 
-  if (shouldShowEraserCursor(e)) updateEraserCursor(e, pageData);
-  else hideEraserCursor();
+  if (shouldShowEraserCursor(e)) {
+    hidePenCursor();
+    updateEraserCursor(e, pageData);
+  } else {
+    hideEraserCursor();
+    if (shouldShowPenCursor(e)) updatePenCursor(e, pageData);
+    else hidePenCursor();
+  }
 
   const isTextToolGesture = state.activeTool === 'text' && !state._penEraserActive;
   const isLassoTouchGesture = state.activeTool === 'lasso' && !state._penEraserActive &&
@@ -427,6 +461,12 @@ export function handlePointerUp(e, pageData) {
   }
 
   state._penEraserActive = false;
+  syncBodyInkCursorClass();
+  if (e.type !== 'pointercancel' && !shouldShowEraserCursor(e) && shouldShowPenCursor(e)) {
+    updatePenCursor(e, pageData);
+  } else {
+    hidePenCursor();
+  }
   forceFlushNow(pageData);
   clearPredictions(pageData, true);
 
@@ -502,6 +542,7 @@ export function abortCurrentDrawing() {
   emit('editor:dock-drawing-hidden', { hidden: false });
   if (state.pendingShape) finalizePendingShape();
   hideEraserCursor();
+  hidePenCursor();
   cancelFlush();
   cancelEraserFrame();
   const currPage = state.currentPageForPointer || state.pages[state.activePageIndex];
@@ -558,6 +599,7 @@ export function abortCurrentDrawing() {
     }
   }
   state._penEraserActive = false;
+  syncBodyInkCursorClass();
   _gestureUsedEraser = false;
   _lastGestureWasEraser = false;
   resetLastValidPenPressure();

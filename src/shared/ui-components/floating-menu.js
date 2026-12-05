@@ -301,6 +301,7 @@ export function createFloatingMenu({
   const open = () => {
     closeAllFloatingMenus({ except: controller, exceptId: resolvedId || null });
     document.getElementById('eraserCursor')?.classList.remove('visible');
+    document.getElementById('penCursor')?.classList.remove('visible');
     if (typeof onOpen === 'function') {
       onOpen(controller);
     }

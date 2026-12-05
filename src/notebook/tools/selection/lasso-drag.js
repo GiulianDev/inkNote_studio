@@ -17,6 +17,7 @@ import {
 import { pushHistory } from '../../history/history.js';
 import { scheduleSave } from '../../../shared/persistence/autosave.js';
 import { markPageDirty } from '../../../shared/persistence/session.js';
+import { getDefaultCanvasCursorForTool } from '../pen-cursor-helpers.js';
 
 export function computeClampedDragDelta(rawPoint, startPoint, startBBox, pageWidth = PAGE_WIDTH, pageHeight = PAGE_HEIGHT) {
   if (!startPoint || !startBBox) return { dx: 0, dy: 0 };
@@ -254,7 +255,9 @@ export function createLassoDragController({
     reset();
 
     if (targetPage && targetPage.canvas) {
-      setCanvasCursor(targetPage, 'crosshair');
+      setCanvasCursor(targetPage, getDefaultCanvasCursorForTool(state.activeTool, {
+        penEraserActive: !!state._penEraserActive
+      }));
       redrawSelectionOverlay(targetPage);
     }
     setSelectionMenuInteracting(false, { skipMenuReveal });
