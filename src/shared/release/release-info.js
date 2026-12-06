@@ -3,7 +3,7 @@
 
 export const RELEASE_INFO = Object.freeze({
   "version": "0.4.1",
-  "builtAt": "2026-12-06T08:39:59.326Z",
+  "builtAt": "2026-12-06T10:40:49.662Z",
   "date": "2026-12-06",
   "currentNotes": [
     "**Curve continue sempre attive (addio linee spezzate su Surface / 60Hz) (`stroke-geometry.js`, `ink-ribbon.js`, `ink-calibration.js`, `desktop.js`, `tool-shared.js`)**:",
@@ -12,7 +12,10 @@ export const RELEASE_INFO = Object.freeze({
     "Affinato il filtro di pausa stazionaria nello stabilizzatore (`createStrokeStabilizer`) per non scartare i passi progressivi delle curve strette sotto `1.38 px` mantenendo invariato lo zero-tremolio a punta ferma, e reso più selettivo il blocco angoli in `buildGaussianSmoothedPoints` (`minLeg > 6.5 px`, `cornerCosLimit` ristretto) per armonizzare senza spigoli i tratti corsivi lasciando nitidi gli angoli reali (`L`, `V`).",
     "**Ottimizzazione anti-lag e zero-GC per Surface Go 1 (`ink-ribbon.js`, `desktop.js`, `stroke-geometry.js`, `tool-shared.js`)**:",
     "Convertito `fillContinuousInkRibbon` su buffer tipizzati riutilizzabili (`Float64Array` per spine, tangenti, contorni sinistro/destro e giunti `sharpCaps` + tabelle `cos`/`sin` precalcolate) eliminando le allocazioni di oggetti per ogni frame durante il disegno live e il re-rendering pagina.",
-    "Introdotto il limite combinato punti/area sporca per il ridisegno live su profilo desktop/Surface (`redrawActiveMaxPoints: 220`, `redrawActiveMaxPixels: 1_200_000`) tramite `shouldRedrawActiveStrokeOverlay`, con passaggio permanente (`sticky`) al disegno incrementale per tratti molto lunghi o molto ingranditi."
+    "Introdotto il limite combinato punti/area sporca per il ridisegno live su profilo desktop/Surface (`redrawActiveMaxPoints: 220`, `redrawActiveMaxPixels: 1_200_000`) tramite `shouldRedrawActiveStrokeOverlay`, con passaggio permanente (`sticky`) al disegno incrementale per tratti molto lunghi o molto ingranditi.",
+    "**Normalizzazione spazio-temporale dei filtri penna (`ink-calibration.js`, `stroke-geometry.js`, `ink-calibration.test.js`, `stroke-geometry.test.js`)**:",
+    "Sostituito il peso a indice fisso nello stabilizzatore live (`createStrokeStabilizer`, `getStabilizerParams`) con un ring buffer causale preallocato da 16 slot a ricampionamento continuo su nodi fisici adimensionali $\\tau$ ($\\Delta s / \\sigma_s$ e $\\Delta t / \\sigma_t$, zero GC), rendendo uniforme lo smussamento su penne a `60 Hz` (Surface Go 1), `120 Hz` e `240 Hz` senza introdurre ritardo elastico o tagliare le micro-curve lente.",
+    "Convertito il filtro gaussiano post-tratto (`buildGaussianSmoothedPoints`) a convoluzione continua su lunghezza d'arco fisica ($\\Delta s$, con integrazione $\\Delta t$ quando disponibile nei punti) e quadratura trapezoidale su buffer `Float64Array` riutilizzabili, estendendo la guardia angoli su corda fisica di `12 px` per mantenere nitidi gli angoli (`L`, `V`) anche a `240 Hz`."
   ],
   "notesSourceVersion": "0.4.1",
   "hasExactChangelog": true,
@@ -27,7 +30,10 @@ export const RELEASE_INFO = Object.freeze({
         "Affinato il filtro di pausa stazionaria nello stabilizzatore (`createStrokeStabilizer`) per non scartare i passi progressivi delle curve strette sotto `1.38 px` mantenendo invariato lo zero-tremolio a punta ferma, e reso più selettivo il blocco angoli in `buildGaussianSmoothedPoints` (`minLeg > 6.5 px`, `cornerCosLimit` ristretto) per armonizzare senza spigoli i tratti corsivi lasciando nitidi gli angoli reali (`L`, `V`).",
         "**Ottimizzazione anti-lag e zero-GC per Surface Go 1 (`ink-ribbon.js`, `desktop.js`, `stroke-geometry.js`, `tool-shared.js`)**:",
         "Convertito `fillContinuousInkRibbon` su buffer tipizzati riutilizzabili (`Float64Array` per spine, tangenti, contorni sinistro/destro e giunti `sharpCaps` + tabelle `cos`/`sin` precalcolate) eliminando le allocazioni di oggetti per ogni frame durante il disegno live e il re-rendering pagina.",
-        "Introdotto il limite combinato punti/area sporca per il ridisegno live su profilo desktop/Surface (`redrawActiveMaxPoints: 220`, `redrawActiveMaxPixels: 1_200_000`) tramite `shouldRedrawActiveStrokeOverlay`, con passaggio permanente (`sticky`) al disegno incrementale per tratti molto lunghi o molto ingranditi."
+        "Introdotto il limite combinato punti/area sporca per il ridisegno live su profilo desktop/Surface (`redrawActiveMaxPoints: 220`, `redrawActiveMaxPixels: 1_200_000`) tramite `shouldRedrawActiveStrokeOverlay`, con passaggio permanente (`sticky`) al disegno incrementale per tratti molto lunghi o molto ingranditi.",
+        "**Normalizzazione spazio-temporale dei filtri penna (`ink-calibration.js`, `stroke-geometry.js`, `ink-calibration.test.js`, `stroke-geometry.test.js`)**:",
+        "Sostituito il peso a indice fisso nello stabilizzatore live (`createStrokeStabilizer`, `getStabilizerParams`) con un ring buffer causale preallocato da 16 slot a ricampionamento continuo su nodi fisici adimensionali $\\tau$ ($\\Delta s / \\sigma_s$ e $\\Delta t / \\sigma_t$, zero GC), rendendo uniforme lo smussamento su penne a `60 Hz` (Surface Go 1), `120 Hz` e `240 Hz` senza introdurre ritardo elastico o tagliare le micro-curve lente.",
+        "Convertito il filtro gaussiano post-tratto (`buildGaussianSmoothedPoints`) a convoluzione continua su lunghezza d'arco fisica ($\\Delta s$, con integrazione $\\Delta t$ quando disponibile nei punti) e quadratura trapezoidale su buffer `Float64Array` riutilizzabili, estendendo la guardia angoli su corda fisica di `12 px` per mantenere nitidi gli angoli (`L`, `V`) anche a `240 Hz`."
       ]
     },
     {

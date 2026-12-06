@@ -693,7 +693,87 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     assert.ok(Math.abs(m1.pressure - 0.011) < 1e-6, `expected exact 0.011 pressure pass-through, got ${m1.pressure}`);
     assert.ok(Math.abs(m2.pressure - 0.017) < 1e-6, `expected exact 0.017 pressure pass-through, got ${m2.pressure}`);
   });
+
+  it('produces frequency-invariant live stabilization across 60Hz, 120Hz, and 240Hz and preserves slow 240Hz cursive', () => {
+    const sampleStrokeAtHz = (dtMs, stabilization) => {
+      const totalMs = 480;
+      const steps = Math.round(totalMs / dtMs);
+      const pts = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i * dtMs;
+        const baseX = 40 + t * 0.36;
+        const baseY = 120 + Math.sin(t * 0.015) * 14;
+        const wobble = stabilization > 0 ? Math.sin(t * 0.085) * 1.4 : 0;
+        pts.push({
+          x: baseX,
+          y: baseY + wobble,
+          pressure: 0.5,
+          timeStamp: 1000 + t
+        });
+      }
+
+      const stab = createStrokeStabilizer(pts[0], { platform: 'desktop', dtMsHint: dtMs });
+      const out = [{ t: 0, x: pts[0].x, y: pts[0].y }];
+      for (let i = 1; i < pts.length; i++) {
+        const res = stab.filterPoint(pts[i], { stabilization, scale: 1.0 });
+        out.push({ t: pts[i].timeStamp - 1000, x: res.x, y: res.y, accepted: res.accepted });
+      }
+      return { pts, out };
+    };
+
+    // Bypass (0): exact zero lag at 60Hz and 240Hz
+    for (const dt of [16.67, 4.17]) {
+      const { pts, out } = sampleStrokeAtHz(dt, 0);
+      for (let i = 0; i < pts.length; i++) {
+        assert.equal(out[i].x, pts[i].x);
+        assert.equal(out[i].y, pts[i].y);
+      }
+    }
+
+    // Active live filter (0.45): trajectories at common timestamps agree within < 0.9px across 60Hz, 120Hz, 240Hz
+    const out60 = sampleStrokeAtHz(16.67, 0.45).out;
+    const out120 = sampleStrokeAtHz(8.33, 0.45).out;
+    const out240 = sampleStrokeAtHz(4.17, 0.45).out;
+
+    const sampleAtTime = (arr, targetT) => {
+      for (let i = 1; i < arr.length; i++) {
+        if (arr[i].t >= targetT) {
+          const span = Math.max(1e-6, arr[i].t - arr[i - 1].t);
+          const u = (targetT - arr[i - 1].t) / span;
+          return {
+            x: arr[i - 1].x + (arr[i].x - arr[i - 1].x) * u,
+            y: arr[i - 1].y + (arr[i].y - arr[i - 1].y) * u
+          };
+        }
+      }
+      return arr[arr.length - 1];
+    };
+
+    for (const tCheck of [140, 200, 260, 320, 380, 440]) {
+      const p60 = sampleAtTime(out60, tCheck);
+      const p120 = sampleAtTime(out120, tCheck);
+      const p240 = sampleAtTime(out240, tCheck);
+      const d60_240 = Math.hypot(p60.x - p240.x, p60.y - p240.y);
+      const d120_240 = Math.hypot(p120.x - p240.x, p120.y - p240.y);
+      assert.ok(d60_240 < 0.90, `60Hz vs 240Hz live trajectory diverged at t=${tCheck}ms: ${d60_240}px`);
+      assert.ok(d120_240 < 0.70, `120Hz vs 240Hz live trajectory diverged at t=${tCheck}ms: ${d120_240}px`);
+    }
+
+    // Slow cursive arc sampled densely at 240Hz (~0.32px steps) is preserved via physical-span progression check
+    const slow240 = createStrokeStabilizer({ x: 100, y: 100, pressure: 0.5, timeStamp: 1000 }, { platform: 'desktop', dtMsHint: 4.17 });
+    let slow240Accepted = 0;
+    for (let i = 1; i <= 40; i++) {
+      const ang = i * 0.03;
+      const r = slow240.filterPoint(
+        { x: 100 + Math.sin(ang) * 11, y: 100 + (1 - Math.cos(ang)) * 11, pressure: 0.5, timeStamp: 1000 + i * 4.17 },
+        { stabilization: 0.35, scale: 1.0 }
+      );
+      if (r.accepted) slow240Accepted++;
+    }
+    assert.ok(slow240Accepted >= 14, `slow 240Hz cursive micro-steps must progress smoothly (got ${slow240Accepted} accepted)`);
+  });
 });
+
 
 
 

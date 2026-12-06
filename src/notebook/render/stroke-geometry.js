@@ -478,14 +478,27 @@ export function computeRelaxWeight(smoothness) {
   return 0.95;
 }
 
+let _gaussBufCap = 2048;
+let _gaussArc = new Float64Array(_gaussBufCap);
+let _gaussTime = new Float64Array(_gaussBufCap);
+let _gaussCell = new Float64Array(_gaussBufCap);
+
+function _ensureGaussBuf(minCap) {
+  if (minCap <= _gaussBufCap) return;
+  let nextCap = _gaussBufCap;
+  while (nextCap < minCap) nextCap *= 2;
+  _gaussArc = new Float64Array(nextCap);
+  _gaussTime = new Float64Array(nextCap);
+  _gaussCell = new Float64Array(nextCap);
+  _gaussBufCap = nextCap;
+}
+
 /**
- * Filtro gaussiano spaziale 1D puro (indipendente dallo strumento) applicato al tratto
- * senza mutare `pts`:
+ * Filtro gaussiano spazio-temporale puro (indipendente dallo strumento e dagli Hz)
+ * applicato al tratto senza mutare `pts`:
  *   - s <= 0.005: nessuna allocazione, punti originali intatti
- *   - 0.005 < s <= 0.35: 1 passata gaussiana 3-tap [0.25, 0.50, 0.25], maxShift 0.45..1.30px,
- *                        preserva spigoli netti (V, L, 7)
- *   - 0.35 < s <= 0.65: 1 passata gaussiana 5-tap [1,4,6,4,1]/16, maxShift 1.30..2.10px
- *   - s > 0.65: 2 passate gaussiane 5-tap [1,4,6,4,1]/16, maxShift 2.10..6.0px
+ *   - s > 0.005: convoluzione gaussiana su lunghezza d'arco fisica (Δs) — e Δt se presente —
+ *     con quadratura trapezoidale su buffer preallocati e protezione angoli su corda >= 6.5px.
  */
 export function buildGaussianSmoothedPoints(pts, smoothness, platform = null) {
   if (!Array.isArray(pts) || pts.length < 4) return pts;
@@ -495,8 +508,11 @@ export function buildGaussianSmoothedPoints(pts, smoothness, platform = null) {
   const profile = platform ? getDeviceProfile(platform) : null;
   const isSmoothPressure = Boolean(profile && profile.rendering && profile.rendering.smoothPressurePass);
   const n = pts.length;
+  _ensureGaussBuf(n);
+
   let passes = 1;
-  let useFiveTap = false;
+  let sigmaArc = 3.2;
+  let sigmaTimeMs = 10.0;
   let blend = 0;
   let maxShift = 0.45;
   let cornerCosLimit = 0.25;
@@ -505,7 +521,8 @@ export function buildGaussianSmoothedPoints(pts, smoothness, platform = null) {
   if (s <= 0.35) {
     const u = s / 0.35;
     passes = isSmoothPressure && s >= 0.18 ? 2 : 1;
-    useFiveTap = false;
+    sigmaArc = 3.2 + u * 3.2;
+    sigmaTimeMs = 10.0 + u * 5.0;
     blend = 0.32 + u * 0.53;
     maxShift = 0.70 + u * 0.90;
     cornerCosLimit = 0.08;
@@ -513,7 +530,8 @@ export function buildGaussianSmoothedPoints(pts, smoothness, platform = null) {
   } else if (s <= 0.65) {
     const u = (s - 0.35) / 0.30;
     passes = isSmoothPressure ? 2 : 1;
-    useFiveTap = true;
+    sigmaArc = 6.4 + u * 3.4;
+    sigmaTimeMs = 15.0 + u * 6.0;
     blend = 0.85 + u * 0.10;
     maxShift = 1.60 + u * 0.65;
     cornerCosLimit = -0.05;
@@ -521,39 +539,124 @@ export function buildGaussianSmoothedPoints(pts, smoothness, platform = null) {
   } else {
     const u = (s - 0.65) / 0.35;
     passes = 2;
-    useFiveTap = true;
+    sigmaArc = 9.8 + u * 4.7;
+    sigmaTimeMs = 21.0 + u * 7.0;
     blend = 0.95;
     maxShift = 2.25 + u * 3.75;
     cornerCosLimit = -0.35;
     cornerMinFactor = 0.30;
   }
 
+  let hasTimestamps = true;
+  let prevTs = Number.isFinite(pts[0].timeStamp) && pts[0].timeStamp > 0 ? pts[0].timeStamp : 0;
+  if (prevTs <= 0) {
+    hasTimestamps = false;
+  } else {
+    _gaussTime[0] = 0;
+    for (let i = 1; i < n; i++) {
+      const ts = pts[i].timeStamp;
+      if (!Number.isFinite(ts) || ts <= prevTs) {
+        hasTimestamps = false;
+        break;
+      }
+      _gaussTime[i] = _gaussTime[i - 1] + (ts - prevTs);
+      prevTs = ts;
+    }
+  }
+
+  const inv2S2 = 0.5 / (sigmaArc * sigmaArc);
+  const inv2T2 = 0.5 / (sigmaTimeMs * sigmaTimeMs);
+  const cutoffArc = sigmaArc * 2.6;
+  const cutoffTime = sigmaTimeMs * 2.6;
+
   let src = pts;
   for (let pass = 0; pass < passes; pass++) {
+    _gaussArc[0] = 0;
+    for (let i = 1; i < n; i++) {
+      _gaussArc[i] = _gaussArc[i - 1] + Math.hypot(src[i].x - src[i - 1].x, src[i].y - src[i - 1].y);
+    }
+
+    if (hasTimestamps) {
+      const d0 = Math.hypot((_gaussArc[1] - _gaussArc[0]) / sigmaArc, (_gaussTime[1] - _gaussTime[0]) / sigmaTimeMs);
+      _gaussCell[0] = Math.max(0.15, 0.5 * d0);
+      const dN = Math.hypot((_gaussArc[n - 1] - _gaussArc[n - 2]) / sigmaArc, (_gaussTime[n - 1] - _gaussTime[n - 2]) / sigmaTimeMs);
+      _gaussCell[n - 1] = Math.max(0.15, 0.5 * dN);
+      for (let i = 1; i < n - 1; i++) {
+        const uLeft = Math.hypot((_gaussArc[i] - _gaussArc[i - 1]) / sigmaArc, (_gaussTime[i] - _gaussTime[i - 1]) / sigmaTimeMs);
+        const uRight = Math.hypot((_gaussArc[i + 1] - _gaussArc[i]) / sigmaArc, (_gaussTime[i + 1] - _gaussTime[i]) / sigmaTimeMs);
+        _gaussCell[i] = Math.max(0.15, 0.5 * (uLeft + uRight));
+      }
+    } else {
+      _gaussCell[0] = Math.max(0.25, 0.5 * (_gaussArc[1] - _gaussArc[0]));
+      _gaussCell[n - 1] = Math.max(0.25, 0.5 * (_gaussArc[n - 1] - _gaussArc[n - 2]));
+      for (let i = 1; i < n - 1; i++) {
+        _gaussCell[i] = Math.max(0.25, 0.5 * (_gaussArc[i + 1] - _gaussArc[i - 1]));
+      }
+    }
+
     const out = new Array(n);
     out[0] = src[0];
     out[n - 1] = src[n - 1];
     for (let i = 1; i < n - 1; i++) {
-      const prev = src[i - 1];
       const curr = src[i];
-      const next = src[i + 1];
+      const arcI = _gaussArc[i];
+      const timeI = hasTimestamps ? _gaussTime[i] : 0;
 
-      let gx, gy;
-      if (useFiveTap && i >= 2 && i <= n - 3) {
-        const p2 = src[i - 2];
-        const n2 = src[i + 2];
-        gx = (p2.x + 4 * prev.x + 6 * curr.x + 4 * next.x + n2.x) * 0.0625;
-        gy = (p2.y + 4 * prev.y + 6 * curr.y + 4 * next.y + n2.y) * 0.0625;
-      } else {
-        gx = 0.25 * prev.x + 0.50 * curr.x + 0.25 * next.x;
-        gy = 0.25 * prev.y + 0.50 * curr.y + 0.25 * next.y;
+      const wCenter = _gaussCell[i];
+      let sumW = wCenter;
+      let sumX = curr.x * wCenter;
+      let sumY = curr.y * wCenter;
+
+      const currPenPressure = curr.pointerType === 'pen' && Number.isFinite(curr.pressure);
+      let sumPW = currPenPressure ? wCenter : 0;
+      let sumP = currPenPressure ? curr.pressure * wCenter : 0;
+
+      for (let j = i - 1; j >= 0; j--) {
+        const ds = arcI - _gaussArc[j];
+        if (ds > cutoffArc) break;
+        const dt = hasTimestamps ? (timeI - _gaussTime[j]) : 0;
+        if (hasTimestamps && dt > cutoffTime) break;
+        const w = Math.exp(-(ds * ds * inv2S2 + dt * dt * inv2T2)) * _gaussCell[j];
+        const pj = src[j];
+        sumW += w;
+        sumX += pj.x * w;
+        sumY += pj.y * w;
+        if (currPenPressure && Number.isFinite(pj.pressure)) {
+          sumPW += w;
+          sumP += pj.pressure * w;
+        }
       }
 
+      for (let j = i + 1; j < n; j++) {
+        const ds = _gaussArc[j] - arcI;
+        if (ds > cutoffArc) break;
+        const dt = hasTimestamps ? (_gaussTime[j] - timeI) : 0;
+        if (hasTimestamps && dt > cutoffTime) break;
+        const w = Math.exp(-(ds * ds * inv2S2 + dt * dt * inv2T2)) * _gaussCell[j];
+        const pj = src[j];
+        sumW += w;
+        sumX += pj.x * w;
+        sumY += pj.y * w;
+        if (currPenPressure && Number.isFinite(pj.pressure)) {
+          sumPW += w;
+          sumP += pj.pressure * w;
+        }
+      }
+
+      const gx = sumX / sumW;
+      const gy = sumY / sumW;
+
+      // Protezione angoli reali valutata su corda fisica >= 12px (indipendente dagli Hz)
+      let backIdx = i - 1;
+      while (backIdx > 0 && (arcI - _gaussArc[backIdx]) < 12.0) backIdx--;
+      let fwdIdx = i + 1;
+      while (fwdIdx < n - 1 && (_gaussArc[fwdIdx] - arcI) < 12.0) fwdIdx++;
+
       let localBlend = blend;
-      const vx1 = curr.x - prev.x;
-      const vy1 = curr.y - prev.y;
-      const vx2 = next.x - curr.x;
-      const vy2 = next.y - curr.y;
+      const vx1 = curr.x - src[backIdx].x;
+      const vy1 = curr.y - src[backIdx].y;
+      const vx2 = src[fwdIdx].x - curr.x;
+      const vy2 = src[fwdIdx].y - curr.y;
       const len1 = Math.hypot(vx1, vy1);
       const len2 = Math.hypot(vx2, vy2);
       const minLeg = Math.min(len1, len2);
@@ -574,18 +677,8 @@ export function buildGaussianSmoothedPoints(pts, smoothness, platform = null) {
       const scale = mag > maxShift ? (maxShift / mag) : 1;
 
       let outPressure = curr.pressure;
-      if (curr.pointerType === 'pen' &&
-          Number.isFinite(prev.pressure) &&
-          Number.isFinite(curr.pressure) &&
-          Number.isFinite(next.pressure)) {
-        let gp;
-        if (isSmoothPressure && i >= 2 && i <= n - 3 &&
-            Number.isFinite(src[i - 2].pressure) &&
-            Number.isFinite(src[i + 2].pressure)) {
-          gp = (src[i - 2].pressure + 4 * prev.pressure + 6 * curr.pressure + 4 * next.pressure + src[i + 2].pressure) * 0.0625;
-        } else {
-          gp = 0.25 * prev.pressure + 0.50 * curr.pressure + 0.25 * next.pressure;
-        }
+      if (currPenPressure && sumPW > 0) {
+        const gp = sumP / sumPW;
         const pWeight = isSmoothPressure ? Math.max(0.55, localBlend * 0.72) : (localBlend * 0.16);
         outPressure = curr.pressure + (gp - curr.pressure) * pWeight;
       }
@@ -597,7 +690,8 @@ export function buildGaussianSmoothedPoints(pts, smoothness, platform = null) {
         tiltX: curr.tiltX,
         tiltY: curr.tiltY,
         speed: curr.speed,
-        pointerType: curr.pointerType
+        pointerType: curr.pointerType,
+        timeStamp: curr.timeStamp
       };
     }
     src = out;

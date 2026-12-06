@@ -16,7 +16,8 @@ import {
   isPointInPolygon,
   getSelectionBBoxFromItems,
   computeSegmentSteps,
-  shouldRedrawActiveStrokeOverlay
+  shouldRedrawActiveStrokeOverlay,
+  buildGaussianSmoothedPoints
 } from './stroke-geometry.js';
 import {
   buildContinuousInkRibbonGeometry,
@@ -358,6 +359,61 @@ describe('stroke-geometry: broad-phase polygon & selection bbox', () => {
     assert.equal(shouldRedrawActiveStrokeOverlay(longStroke, config, 200_000), false);
     assert.equal(longStroke._useIncrementalLive, true);
   });
+
+  it('produces frequency-invariant post-stroke Gaussian smoothing across 60Hz and 240Hz and protects dense L-corners', () => {
+    const buildArc = (stepPx, dtMs, includeTs) => {
+      const pts = [];
+      const count = Math.round(120 / stepPx);
+      for (let i = 0; i <= count; i++) {
+        const x = i * stepPx;
+        const y = 100 + Math.sin(x * 0.075) * 14;
+        const pt = { x, y, pressure: 0.5 };
+        if (includeTs) pt.timeStamp = 1000 + i * dtMs;
+        pts.push(pt);
+      }
+      return pts;
+    };
+
+    const evalYAtX = (pts, targetX) => {
+      for (let i = 1; i < pts.length; i++) {
+        if (pts[i].x >= targetX) {
+          const span = Math.max(1e-6, pts[i].x - pts[i - 1].x);
+          const u = (targetX - pts[i - 1].x) / span;
+          return pts[i - 1].y + (pts[i].y - pts[i - 1].y) * u;
+        }
+      }
+      return pts[pts.length - 1].y;
+    };
+
+    // Compare sparse (~60Hz, 8px) vs dense (~240Hz, 2px) without timeStamp (saved stroke JSON)
+    const sparseSaved = buildGaussianSmoothedPoints(buildArc(8, 16.67, false), 0.50, 'desktop');
+    const denseSaved = buildGaussianSmoothedPoints(buildArc(2, 4.17, false), 0.50, 'desktop');
+    for (const xCheck of [24, 40, 56, 72, 88]) {
+      const diff = Math.abs(evalYAtX(sparseSaved, xCheck) - evalYAtX(denseSaved, xCheck));
+      assert.ok(diff < 0.70, `saved 60Hz vs 240Hz arc Gaussian diverged at x=${xCheck}: ${diff}px`);
+    }
+
+    // Compare sparse (60Hz) vs dense (240Hz) WITH timeStamps
+    const sparseTimed = buildGaussianSmoothedPoints(buildArc(8, 16.67, true), 0.50, 'desktop');
+    const denseTimed = buildGaussianSmoothedPoints(buildArc(2, 4.17, true), 0.50, 'desktop');
+    for (const xCheck of [24, 40, 56, 72, 88]) {
+      const diff = Math.abs(evalYAtX(sparseTimed, xCheck) - evalYAtX(denseTimed, xCheck));
+      assert.ok(diff < 0.70, `timed 60Hz vs 240Hz space-time Gaussian diverged at x=${xCheck}: ${diff}px`);
+    }
+
+    // Dense 240Hz 90-degree L-corner (2.5px spacing, 25px legs) preserves vertex via >= 6.5px chord guard
+    const denseL = [];
+    for (let i = 0; i <= 10; i++) {
+      denseL.push({ x: 0, y: i * 2.5, pressure: 0.5, timeStamp: 2000 + i * 4.17 });
+    }
+    for (let i = 1; i <= 10; i++) {
+      denseL.push({ x: i * 2.5, y: 25, pressure: 0.5, timeStamp: 2041.7 + i * 4.17 });
+    }
+    const smoothedL = buildGaussianSmoothedPoints(denseL, 0.25, 'desktop');
+    const cornerDrift = Math.hypot(smoothedL[10].x - 0, smoothedL[10].y - 25);
+    assert.ok(cornerDrift < 0.65, `dense 240Hz L-corner must remain sharp (drift=${cornerDrift}px)`);
+  });
 });
+
 
 

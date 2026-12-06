@@ -426,6 +426,8 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
       s: 0,
       liveBlend: 0,
       maxLiveShift: 0,
+      sigmaSpacePx: 0,
+      sigmaTimeMs: 0,
       deadzone: 0.01,
       restDeadzone: 0.01,
       pressureNewWeight: 0.80,
@@ -433,14 +435,17 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
     };
   }
 
-  // Filtro spaziale gaussiano leggero dedicato ai micro-tremolii:
-  // nessuna modalità elastica 'strong', shift massimo contenuto <= ~1.7px @1x
-  // così l'inchiostro resta sempre incollato alla punta della penna.
+  // Filtro spaziale-temporale gaussiano leggero dedicato ai micro-tremolii:
+  // normalizzato su distanza fisica (px) e tempo reale (ms) così penne a
+  // 60Hz, 120Hz e 240Hz producono lo stesso smussamento senza lag elastico.
   const mode = 'gaussian';
   const platBlendScale = stabCfg.gaussianBlendScale;
   const platShiftScale = stabCfg.gaussianShiftScale;
   const liveBlend = (0.04 + s * 0.58) * platBlendScale;
   const maxLiveShift = ((0.28 + s * 1.42) * platShiftScale) / vpScale;
+  const iosSpaceFactor = plat === 'ios' ? 0.85 : 1.0;
+  const sigmaSpacePx = ((3.4 + s * 11.4) * platShiftScale * iosSpaceFactor) / vpScale;
+  const sigmaTimeMs = (10.0 + s * 16.0) * platBlendScale * (plat === 'ios' ? 0.85 : 1.0);
   const baseDeadzone = 0.02 + s * 0.44;
 
   const profileMinDeadzone = typeof stabCfg.minDeadzonePx === 'function'
@@ -456,6 +461,8 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
     s,
     liveBlend,
     maxLiveShift,
+    sigmaSpacePx,
+    sigmaTimeMs,
     deadzone,
     restDeadzone,
     pressureNewWeight: 0.78 - s * 0.24,
@@ -463,8 +470,17 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
   };
 }
 
+const _STAB_TAU = [0.6, 1.2, 1.8, 2.4];
+const _STAB_TAU_W = [
+  Math.exp(-0.5 * 0.6 * 0.6),
+  Math.exp(-0.5 * 1.2 * 1.2),
+  Math.exp(-0.5 * 1.8 * 1.8),
+  0.5 * Math.exp(-0.5 * 2.4 * 2.4)
+];
+
 /**
  * Crea uno stabilizzatore stateful per un singolo tratto, indipendente dallo strumento.
+ * Usa un ring buffer causale preallocato (zero GC) con ricampionamento continuo in spazio e tempo.
  */
 export function createStrokeStabilizer(initialPoint = null, {
   platform = 'desktop',
@@ -474,28 +490,51 @@ export function createStrokeStabilizer(initialPoint = null, {
   const defaultProfile = getDeviceProfile(platform);
   const defaultPlatform = defaultProfile.family;
   const customPressureTauMs = (Number.isFinite(pressureTauMs) && pressureTauMs >= 0) ? pressureTauMs : null;
+
+  const RING_CAP = 16;
+  const ringX = new Float64Array(RING_CAP);
+  const ringY = new Float64Array(RING_CAP);
+  const ringArc = new Float64Array(RING_CAP);
+  const ringTs = new Float64Array(RING_CAP);
+  let ringHead = -1;
+  let ringLen = 0;
+
   let hasInit = false;
-  let rawCount = 0;
-  let r0x = 0, r0y = 0; // più recente
-  let r1x = 0, r1y = 0; // precedente
-  let r2x = 0, r2y = 0; // terzultimo
+  let cumArc = 0;
+  let virtualTs = 0;
+  let lastRawX = 0;
+  let lastRawY = 0;
   let lastAcceptX = 0;
   let lastAcceptY = 0;
   let lastPressure = 0.5;
-  let lastTs = 0;
+  let lastRawTs = 0;
   let observedDtMs = (Number.isFinite(dtMsHint) && dtMsHint >= 3 && dtMsHint <= 34)
     ? dtMsHint
     : defaultProfile.stabilizer.defaultDtMs;
 
+  const _pushRing = (x, y, arc, tsVal) => {
+    ringHead = (ringHead + 1) % RING_CAP;
+    ringX[ringHead] = x;
+    ringY[ringHead] = y;
+    ringArc[ringHead] = arc;
+    ringTs[ringHead] = tsVal;
+    if (ringLen < RING_CAP) ringLen++;
+  };
+
   if (initialPoint) {
     hasInit = true;
-    rawCount = 1;
-    r0x = r1x = r2x = initialPoint.x;
-    r0y = r1y = r2y = initialPoint.y;
+    const initTs = Number.isFinite(initialPoint.timeStamp) && initialPoint.timeStamp > 0
+      ? initialPoint.timeStamp
+      : 0;
+    cumArc = 0;
+    virtualTs = initTs;
+    lastRawX = initialPoint.x;
+    lastRawY = initialPoint.y;
     lastAcceptX = initialPoint.x;
     lastAcceptY = initialPoint.y;
     lastPressure = initialPoint.pressure != null ? initialPoint.pressure : 0.5;
-    lastTs = initialPoint.timeStamp || 0;
+    lastRawTs = initTs;
+    _pushRing(initialPoint.x, initialPoint.y, 0, virtualTs);
   }
 
   const _blendPressure = (rawPoint, cfg, dtMs = 16.67) => {
@@ -531,13 +570,15 @@ export function createStrokeStabilizer(initialPoint = null, {
 
       if (!hasInit) {
         hasInit = true;
-        rawCount = 1;
-        r0x = r1x = r2x = rawPoint.x;
-        r0y = r1y = r2y = rawPoint.y;
+        cumArc = 0;
+        virtualTs = ts > 0 ? ts : 0;
+        lastRawX = rawPoint.x;
+        lastRawY = rawPoint.y;
         lastAcceptX = rawPoint.x;
         lastAcceptY = rawPoint.y;
         lastPressure = rawPoint.pressure != null ? rawPoint.pressure : 0.5;
-        lastTs = ts;
+        lastRawTs = ts > 0 ? ts : 0;
+        _pushRing(rawPoint.x, rawPoint.y, 0, virtualTs);
         return {
           accepted: true,
           x: rawPoint.x,
@@ -549,18 +590,29 @@ export function createStrokeStabilizer(initialPoint = null, {
       }
 
       let rawDtMs;
-      if (ts > 0 && lastTs > 0) {
-        if (ts > lastTs) {
-          rawDtMs = ts - lastTs;
-          observedDtMs = observedDtMs * 0.7 + _clamp(rawDtMs, 4, 33.34) * 0.3;
+      if (ts > 0 && lastRawTs > 0) {
+        if (ts > lastRawTs) {
+          rawDtMs = ts - lastRawTs;
+          observedDtMs = observedDtMs * 0.7 + _clamp(rawDtMs, 3, 33.34) * 0.3;
         } else {
-          rawDtMs = 5.0;
+          rawDtMs = 4.0;
         }
       } else {
         rawDtMs = observedDtMs;
       }
       const effectiveDtMs = _clamp(rawDtMs * 0.75 + observedDtMs * 0.25, 2, 48);
-      if (ts > 0) lastTs = ts;
+      if (ts > 0) {
+        lastRawTs = ts;
+        virtualTs = ts > virtualTs ? ts : (virtualTs + Math.max(1, rawDtMs));
+      } else {
+        virtualTs += effectiveDtMs;
+      }
+
+      const stepRaw = Math.hypot(rawPoint.x - lastRawX, rawPoint.y - lastRawY);
+      cumArc += stepRaw;
+      lastRawX = rawPoint.x;
+      lastRawY = rawPoint.y;
+      _pushRing(rawPoint.x, rawPoint.y, cumArc, virtualTs);
 
       // Fascia 0 (stabilization=0): bypass totale, zero lag
       if (cfg.mode === 'bypass') {
@@ -571,10 +623,6 @@ export function createStrokeStabilizer(initialPoint = null, {
         if (dist < cfg.deadzone) {
           return { accepted: false, x: lastAcceptX, y: lastAcceptY, pressure: lastPressure, distFromAccepted: dist, dtMs: effectiveDtMs };
         }
-        r2x = r1x; r2y = r1y;
-        r1x = r0x; r1y = r0y;
-        r0x = rawPoint.x; r0y = rawPoint.y;
-        rawCount++;
         lastAcceptX = rawPoint.x;
         lastAcceptY = rawPoint.y;
         return {
@@ -587,57 +635,128 @@ export function createStrokeStabilizer(initialPoint = null, {
         };
       }
 
-      r2x = r1x; r2y = r1y;
-      r1x = r0x; r1y = r0y;
-      r0x = rawPoint.x; r0y = rawPoint.y;
-      rawCount++;
+      // Valuta progressione curva su span fisico minimo (indipendente dagli Hz del digitizer)
+      const minLegArc = Math.max(0.45, cfg.deadzone * 0.9);
+      let midSlot = -1;
+      let farSlot = -1;
+      for (let off = 1; off < ringLen; off++) {
+        const slot = (ringHead - off + RING_CAP) % RING_CAP;
+        if (midSlot < 0) {
+          if (cumArc - ringArc[slot] >= minLegArc) {
+            midSlot = slot;
+          }
+        } else if (ringArc[midSlot] - ringArc[slot] >= minLegArc) {
+          farSlot = slot;
+          break;
+        }
+      }
+      if (midSlot < 0 && ringLen >= 2) midSlot = (ringHead - 1 + RING_CAP) % RING_CAP;
+      if (farSlot < 0 && ringLen >= 3) farSlot = (ringHead - 2 + RING_CAP) % RING_CAP;
 
       const distRaw = Math.hypot(rawPoint.x - lastAcceptX, rawPoint.y - lastAcceptY);
-      const v1x = r1x - r2x;
-      const v1y = r1y - r2y;
-      const v2x = r0x - r1x;
-      const v2y = r0y - r1y;
-      const isProgressiveCurve = rawCount >= 3 &&
-        (v1x * v2x + v1y * v2y > 0) &&
-        Math.hypot(r0x - r2x, r0y - r2y) >= Math.max(0.75, cfg.deadzone * 1.8);
+      let isProgressiveCurve = false;
+      if (midSlot >= 0 && farSlot >= 0 && midSlot !== farSlot) {
+        const v1x = ringX[midSlot] - ringX[farSlot];
+        const v1y = ringY[midSlot] - ringY[farSlot];
+        const v2x = rawPoint.x - ringX[midSlot];
+        const v2y = rawPoint.y - ringY[midSlot];
+        const span2 = Math.hypot(rawPoint.x - ringX[farSlot], rawPoint.y - ringY[farSlot]);
+        isProgressiveCurve = (v1x * v2x + v1y * v2y > 0) &&
+          span2 >= Math.max(0.75, cfg.deadzone * 1.8);
+      }
       const isResting = !isProgressiveCurve && distRaw < cfg.restDeadzone;
 
       let outX = rawPoint.x;
       let outY = rawPoint.y;
 
-      // Filtro spaziale gaussiano leggero (kernel anti-tremolio + clamp separato tangente/normale):
-      // smorza il micro-tremolio laterale senza che la velocità di avanzamento "rubi" il budget
-      // e senza introdurre trascinamento longitudinale dietro la punta.
-      if (!isResting && rawCount >= 3) {
-        const gCausalX = 0.35 * r0x + 0.45 * r1x + 0.20 * r2x;
-        const gCausalY = 0.35 * r0y + 0.45 * r1y + 0.20 * r2y;
-        const shiftX = (gCausalX - rawPoint.x) * cfg.liveBlend;
-        const shiftY = (gCausalY - rawPoint.y) * cfg.liveBlend;
-        const spanX = r0x - r2x;
-        const spanY = r0y - r2y;
-        const spanLen = Math.hypot(spanX, spanY);
-        if (spanLen > 1e-4) {
-          const tx = spanX / spanLen;
-          const ty = spanY / spanLen;
-          const nx = -ty;
-          const ny = tx;
-          const tangShift = shiftX * tx + shiftY * ty;
-          const normShift = shiftX * nx + shiftY * ny;
-          const maxTang = cfg.maxLiveShift;
-          const maxNorm = cfg.maxLiveShift * 1.45;
-          const clampedTang = _clamp(tangShift, -maxTang, maxTang);
-          const clampedNorm = _clamp(normShift, -maxNorm, maxNorm);
-          outX = rawPoint.x + clampedTang * tx + clampedNorm * nx;
-          outY = rawPoint.y + clampedTang * ty + clampedNorm * ny;
-        } else {
-          const shiftMag = Math.hypot(shiftX, shiftY);
-          if (shiftMag > cfg.maxLiveShift && shiftMag > 1e-6) {
-            const sc = cfg.maxLiveShift / shiftMag;
-            outX = rawPoint.x + shiftX * sc;
-            outY = rawPoint.y + shiftY * sc;
+      // Filtro causale gaussiano su nodi fisici fissi in spazio (Δs) e tempo (Δt):
+      // ricampiona la traiettoria recente a passi uniformi adimensionali così 60Hz, 120Hz e 240Hz
+      // producono identico filtraggio senza ritardo elastico.
+      if (!isResting && ringLen >= 3) {
+        const sigS = Math.max(1.0, cfg.sigmaSpacePx);
+        const sigT = Math.max(2.0, cfg.sigmaTimeMs);
+        const tangMinArc = Math.max(4.5, sigS * 0.75);
+
+        let sumW = 0.5;
+        let sumX = rawPoint.x * 0.5;
+        let sumY = rawPoint.y * 0.5;
+        let tauIdx = 0;
+        let sampleNodes = 0;
+
+        let prevU = 0;
+        let prevX = rawPoint.x;
+        let prevY = rawPoint.y;
+        let tangRefX = 0;
+        let tangRefY = 0;
+        let foundTangRef = false;
+        let lastVisitedSlot = ringHead;
+
+        for (let k = 1; k < ringLen && tauIdx < 4; k++) {
+          const slot = (ringHead - k + RING_CAP) % RING_CAP;
+          lastVisitedSlot = slot;
+          const ds = cumArc - ringArc[slot];
+          const dt = virtualTs - ringTs[slot];
+          const uCurr = Math.hypot(ds / sigS, dt / sigT);
+          const sx = ringX[slot];
+          const sy = ringY[slot];
+
+          while (tauIdx < 4 && uCurr >= _STAB_TAU[tauIdx]) {
+            const frac = (uCurr > prevU + 1e-6) ? (_STAB_TAU[tauIdx] - prevU) / (uCurr - prevU) : 0;
+            const px = prevX + (sx - prevX) * frac;
+            const py = prevY + (sy - prevY) * frac;
+            const w = _STAB_TAU_W[tauIdx];
+            sumW += w;
+            sumX += px * w;
+            sumY += py * w;
+            sampleNodes++;
+            tauIdx++;
+          }
+
+          if (!foundTangRef && k >= 2 && ds >= tangMinArc) {
+            tangRefX = sx;
+            tangRefY = sy;
+            foundTangRef = true;
+          }
+          prevU = uCurr;
+          prevX = sx;
+          prevY = sy;
+        }
+
+        if (sampleNodes >= 1 && sumW > 0.5 + 1e-6) {
+          const gCausalX = sumX / sumW;
+          const gCausalY = sumY / sumW;
+          const shiftX = (gCausalX - rawPoint.x) * cfg.liveBlend;
+          const shiftY = (gCausalY - rawPoint.y) * cfg.liveBlend;
+          if (!foundTangRef) {
+            tangRefX = ringX[lastVisitedSlot];
+            tangRefY = ringY[lastVisitedSlot];
+          }
+          const spanX = rawPoint.x - tangRefX;
+          const spanY = rawPoint.y - tangRefY;
+          const spanLen = Math.hypot(spanX, spanY);
+          if (spanLen > 1e-4) {
+            const tx = spanX / spanLen;
+            const ty = spanY / spanLen;
+            const nx = -ty;
+            const ny = tx;
+            const tangShift = shiftX * tx + shiftY * ty;
+            const normShift = shiftX * nx + shiftY * ny;
+            const maxTang = cfg.maxLiveShift * 0.50;
+            const maxNorm = cfg.maxLiveShift * 1.05;
+            const clampedTang = _clamp(tangShift, -maxTang, maxTang);
+            const clampedNorm = _clamp(normShift, -maxNorm, maxNorm);
+            outX = rawPoint.x + clampedTang * tx + clampedNorm * nx;
+            outY = rawPoint.y + clampedTang * ty + clampedNorm * ny;
           } else {
-            outX = rawPoint.x + shiftX;
-            outY = rawPoint.y + shiftY;
+            const shiftMag = Math.hypot(shiftX, shiftY);
+            if (shiftMag > cfg.maxLiveShift && shiftMag > 1e-6) {
+              const sc = cfg.maxLiveShift / shiftMag;
+              outX = rawPoint.x + shiftX * sc;
+              outY = rawPoint.y + shiftY * sc;
+            } else {
+              outX = rawPoint.x + shiftX;
+              outY = rawPoint.y + shiftY;
+            }
           }
         }
       }
