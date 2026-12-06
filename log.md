@@ -1,5 +1,10 @@
 # InkNote Studio — Changelog
 
+## v0.5.0 — 2026-12-06
+- **Nuova architettura degli algoritmi di scrittura & documentazione tecnica (`ALGORITMO_SCRITTURA.md`, `ink.js`, `ink-calibration.js`, `prediction.js`, `capabilities.js`, `stroke-geometry.js`, `app-settings.js`, `toolbar.*`)**:
+  - Consolidata e documentata in `ALGORITMO_SCRITTURA.md` l'intera pipeline di scrittura v0.5.0: acquisizione `coalesced` e coordinate su pool zero-GC, deduplica adattiva su pixel fisici (`zoom × DPR`), normalizzazione spazio-temporale $\tau$ per penne/schermi a `60/120/240 Hz`, orizzonte predittivo cinematico dinamico su `frameMedianDtMs`, stabilizzazione live a 4 scaglioni (`bypass` a `0%` con smorzamento sotto `140 px/s`, `precision`, `balanced`, `calligraphic`), arrotondamento post-tratto gaussiano + *Centripetal Catmull-Rom* sempre attivo, gestione **Adattamento pressione** (`#adaptivePressureToggle`) e profili dedicati per Windows/Surface, iPadOS e Android.
+  - Avanzata la versione dell'applicazione Web e Desktop Tauri alla **`v0.5.0`** (`package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src/shared/release/release-info.js`).
+
 ## v0.4.1 — 2026-12-06
 - **Curve continue sempre attive (addio linee spezzate su Surface / 60Hz) (`stroke-geometry.js`, `ink-ribbon.js`, `ink-calibration.js`, `desktop.js`, `tool-shared.js`)**:
   - Resa sempre attiva la continuità geometrica *Centripetal Catmull-Rom* ($\alpha = 0.5$) indipendentemente dallo slider **Arrotondamento post-tratto** (`computeCurveWeight` in fascia `0.86–1.00`, `prepareSegmentCurve` sempre curvo oltre `1e-4` e suddivisione `computeSegmentSteps` fino a `2–6` step per segmento), così anche con filtri a `0` i micro-tremori naturali vengono collegati da raccordi curvi anziché spezzate poligonali.
@@ -11,6 +16,11 @@
 - **Normalizzazione spazio-temporale dei filtri penna (`ink-calibration.js`, `stroke-geometry.js`, `ink-calibration.test.js`, `stroke-geometry.test.js`)**:
   - Sostituito il peso a indice fisso nello stabilizzatore live (`createStrokeStabilizer`, `getStabilizerParams`) con un ring buffer causale preallocato da 16 slot a ricampionamento continuo su nodi fisici adimensionali $\tau$ ($\Delta s / \sigma_s$ e $\Delta t / \sigma_t$, zero GC), rendendo uniforme lo smussamento su penne a `60 Hz` (Surface Go 1), `120 Hz` e `240 Hz` senza introdurre ritardo elastico o tagliare le micro-curve lente.
   - Convertito il filtro gaussiano post-tratto (`buildGaussianSmoothedPoints`) a convoluzione continua su lunghezza d'arco fisica ($\Delta s$, con integrazione $\Delta t$ quando disponibile nei punti) e quadratura trapezoidale su buffer `Float64Array` riutilizzabili, estendendo la guardia angoli su corda fisica di `12 px` per mantenere nitidi gli angoli (`L`, `V`) anche a `240 Hz`.
+- **Predizione dinamica su refresh reale, deduplica su pixel fisici e stabilizzazione a 4 scaglioni (`prediction.js`, `capabilities.js`, `ink.js`, `ink-calibration.js`, `app-settings.js`, `pointer-utils.js`, `toolbar.*`, `ui-bindings.js`)**:
+  - Introdotto l'orizzonte predittivo cinematico dinamico (`computeDynamicPredictionHorizonMs`) adattato al frame rate reale dello schermo (`frameMedianDtMs`: ~`14.7 ms` a `60 Hz`, ~`7.3 ms` a `120 Hz`) con leggera compensazione nella fascia alta dello stabilizzatore.
+  - Aggiornata la deduplica `getAdaptiveDedupMinDistPx` sul prodotto `zoom × DPR` reale dello schermo per scartare punti ridondanti sullo stesso pixel fisico (leggerezza in zoom-out / dispositivi datati) preservando i micro-dettagli su zoom elevato, display HiDPI e `120/240 Hz`.
+  - Aggiunta l'opzione **Adattamento pressione** (`adaptivePressure` in `app-settings.js`) nel popover degli strumenti di scrittura per attivare o disattivare in tempo reale lo stretching min/max runtime sullo stilo (risposta fissa 1:1 su Surface/PC quando disattivata).
+  - Riorganizzato lo stabilizzatore live su 4 scaglioni O(1): **`0%` (`bypass`)** 1:1 a velocità normale con lieve smorzamento anti-tremolio solo sotto `140 px/s`, **`1–30%` (`precision`)**, **`31–65%` (`balanced`)** e **`66–100%` (`calligraphic`)** con smorzamento elastico tempo-normalizzato per linee e curve molto stabili vicino al `100%`.
 
 ## v0.4.0 — 2026-12-05
 - **Fix scomparsa forme riconosciute ad alto zoom (`src/notebook/tools/shapes/shapes.js`)**:

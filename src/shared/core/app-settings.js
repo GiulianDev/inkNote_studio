@@ -39,6 +39,7 @@ export const DEFAULT_SETTINGS = {
   pressureHeavy: 340,
   pressureCurve: 34,
   pressureSpeedWeight: 20,
+  adaptivePressure: true,
   scrollSensitivity: 50,
   palmRejection: true,
   horizontalScrollLock: true,
@@ -135,6 +136,7 @@ function _normalizeSettings(raw) {
 
   out.autoHideDock = !!out.autoHideDock;
   out.horizontalScrollLock = out.horizontalScrollLock !== false;
+  out.adaptivePressure = out.adaptivePressure !== false;
 
   const validSorts = ['updatedAt', 'createdAt', 'title', 'pageCount'];
   if (!validSorts.includes(out.librarySortBy)) out.librarySortBy = 'updatedAt';

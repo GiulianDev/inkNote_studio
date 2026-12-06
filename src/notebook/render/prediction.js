@@ -67,6 +67,28 @@ export function computePredictionPolylinePoints(lastPoint, bridgePoints, predict
 }
 
 /**
+ * Calcola dinamicamente l'orizzonte temporale (ms) della predizione cinematica
+ * in base al frame rate reale dello schermo (es. ~16.7ms a 60Hz vs ~8.3ms a 120Hz)
+ * e all'eventuale ritardo intenzionale dello stabilizzatore live nella fascia alta.
+ */
+export function computeDynamicPredictionHorizonMs({
+  frameMedianDtMs = null,
+  defaultDtMs = 16.67,
+  stabilization = 0.30
+} = {}) {
+  const baseFrameDt = (Number.isFinite(frameMedianDtMs) && frameMedianDtMs >= 3.5 && frameMedianDtMs <= 34)
+    ? frameMedianDtMs
+    : (Number.isFinite(defaultDtMs) && defaultDtMs >= 3.5 && defaultDtMs <= 34 ? defaultDtMs : 16.67);
+  let horizon = Math.min(20, Math.max(6.5, baseFrameDt * 0.88));
+  const stab = Math.max(0, Math.min(1, Number.isFinite(stabilization) ? stabilization : 0));
+  if (stab > 0.65) {
+    const extraFrac = (stab - 0.65) / 0.35;
+    horizon += extraFrac * Math.min(5.0, baseFrameDt * 0.28);
+  }
+  return Math.round(horizon * 100) / 100;
+}
+
+/**
  * Predizione cinematica leggera (1 frame) usata quando il driver o WebView
  * non fornisce `getPredictedEvents()` o restituisce un array vuoto.
  */
@@ -324,8 +346,17 @@ export function drawPredictions(pageData, events, rect, bridgePoints = null) {
     minY = maxY = last.y;
   }
 
+  const profile = getDeviceProfile(state.platform?.family);
+  const caps = getPenCapabilities();
+
   if (!hasNativePredicted) {
-    const kinPts = computeKinematicPredictionPoints(stroke.points, bridgePoints);
+    const stabLevel = stroke.stabilization != null ? stroke.stabilization : (state.stabilization ?? 0.30);
+    const horizonMs = computeDynamicPredictionHorizonMs({
+      frameMedianDtMs: caps.frameMedianDtMs,
+      defaultDtMs: profile.stabilizer.defaultDtMs,
+      stabilization: stabLevel
+    });
+    const kinPts = computeKinematicPredictionPoints(stroke.points, bridgePoints, { horizonMs });
     for (let i = 0; i < kinPts.length; i++) {
       const kp = kinPts[i];
       pts.push(kp);
@@ -340,7 +371,7 @@ export function drawPredictions(pageData, events, rect, bridgePoints = null) {
 
   const pressureParams = getPressureParams();
   const baseSize = sliderToBaseSize(stroke.size != null ? stroke.size : state.strokeWidth);
-  const caps = getPenCapabilities();
+  const adaptivePressure = state.settings?.adaptivePressure !== false;
   const tool = stroke.tool || state.activeTool;
   const strokeW = computePredictionWidth({
     tool,
@@ -352,7 +383,8 @@ export function drawPredictions(pageData, events, rect, bridgePoints = null) {
     sensitivity: pressureParams.sensitivity,
     hasDynamicPressure: caps.hasDynamicPressure,
     observedPressureMin: caps.pressureMin,
-    observedPressureMax: caps.pressureMax
+    observedPressureMax: caps.pressureMax,
+    adaptivePressure
   });
   const inkDark = isPaperDark(state.isDarkMode, state.paperColor);
   const strokeOpacity = stroke.opacity != null ? stroke.opacity : 1.0;

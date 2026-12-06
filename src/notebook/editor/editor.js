@@ -548,4 +548,6 @@ function applyToolbarControlsToUI() {
   applySnapTogglesToUI();
   applyEraserLevelToUI();
   applyBgPatternToUI();
+  const adaptiveEl = document.getElementById('adaptivePressureToggle');
+  if (adaptiveEl) adaptiveEl.checked = state.settings?.adaptivePressure !== false;
 }

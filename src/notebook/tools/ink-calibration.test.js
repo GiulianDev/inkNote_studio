@@ -180,30 +180,50 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     assert.ok(lag1 <= lag15 && lag15 <= lag50 && lag50 <= lag90, 'lag/damping progression must be monotonic across tiers');
   });
 
-  it('stays in light low-lag gaussian mode across 1..100 without elastic strong lag and supports stabilization param', () => {
+  it('exposes 4 distinct O(1) stabilizer tiers (bypass, precision, balanced, calligraphic) with monotonic lag progression', () => {
     const tBypass = getStabilizerParams(0, 1.0);
     const tLow1 = getStabilizerParams(0.01, 1.0);
     const tLow30 = getStabilizerParams(0.30, 1.0);
+    const tMid31 = getStabilizerParams(0.31, 1.0);
     const tMid65 = getStabilizerParams(0.65, 1.0);
+    const tCall66 = getStabilizerParams(0.66, 1.0);
     const tMax100 = getStabilizerParams(1.0, 1.0);
 
     assert.equal(tBypass.mode, 'bypass');
-    assert.equal(tLow1.mode, 'gaussian');
-    assert.equal(tLow30.mode, 'gaussian');
-    assert.equal(tMid65.mode, 'gaussian');
-    assert.equal(tMax100.mode, 'gaussian');
+    assert.equal(tLow1.mode, 'precision');
+    assert.equal(tLow30.mode, 'precision');
+    assert.equal(tMid31.mode, 'balanced');
+    assert.equal(tMid65.mode, 'balanced');
+    assert.equal(tCall66.mode, 'calligraphic');
+    assert.equal(tMax100.mode, 'calligraphic');
 
     assert.ok(tLow1.deadzone < 0.05, 'slider=1 deadzone must start near zero instead of jumping');
     assert.ok(tLow1.liveBlend < tLow30.liveBlend && tLow30.liveBlend < tMid65.liveBlend && tMid65.liveBlend < tMax100.liveBlend);
     assert.ok(tLow1.maxLiveShift < tLow30.maxLiveShift && tLow30.maxLiveShift < tMid65.maxLiveShift && tMid65.maxLiveShift < tMax100.maxLiveShift);
-    assert.ok(tMax100.maxLiveShift <= 1.75, `live max shift must remain tightly bounded at 100% (got ${tMax100.maxLiveShift}px)`);
+    assert.ok(tMid65.maxLiveShift <= 1.5, `balanced tier maxLiveShift stays low-lag <= 1.5px (got ${tMid65.maxLiveShift}px)`);
+    assert.ok(tMax100.emaPull > 0.35 && tMax100.maxLiveShift > 3.5, 'calligraphic tier unlocks intentional lazy-string pull near 100%');
 
-    const stab = createStrokeStabilizer({ x: 100, y: 100, pressure: 0.5, timeStamp: 1000 }, { platform: 'desktop' });
-    const p1 = stab.filterPoint({ x: 112, y: 100, pressure: 0.5, timeStamp: 1016 }, { stabilization: 0.85, smoothing: 0, scale: 1 });
-    const p2 = stab.filterPoint({ x: 124, y: 108, pressure: 0.5, timeStamp: 1032 }, { stabilization: 0.85, smoothing: 0, scale: 1 });
+    const stabBal = createStrokeStabilizer({ x: 100, y: 100, pressure: 0.5, timeStamp: 1000 }, { platform: 'desktop' });
+    const p1 = stabBal.filterPoint({ x: 112, y: 100, pressure: 0.5, timeStamp: 1016 }, { stabilization: 0.60, smoothing: 0, scale: 1 });
+    const p2 = stabBal.filterPoint({ x: 124, y: 108, pressure: 0.5, timeStamp: 1032 }, { stabilization: 0.60, smoothing: 0, scale: 1 });
     assert.equal(p1.accepted, true);
     assert.equal(p2.accepted, true);
-    assert.ok(Math.hypot(124 - p2.x, 108 - p2.y) <= 1.75);
+    assert.ok(Math.hypot(124 - p2.x, 108 - p2.y) <= 1.5);
+
+    // Slow zigzag stroke at 0% receives gentle speed-aware anti-tremor while fast 300px/s stroke stays exact 1:1
+    const slowPts = [];
+    for (let i = 0; i <= 18; i++) {
+      // ~36 px/s slow drawing (0.6px horizontal step every 16.67ms) with +-0.9px MPP wobble
+      slowPts.push({ x: 50 + i * 0.6, y: 100 + (i % 2 === 0 ? 0.9 : -0.9), pressure: 0.5, timeStamp: 1000 + i * 16.67 });
+    }
+    const slowZeroStab = createStrokeStabilizer(slowPts[0], { platform: 'desktop' });
+    const slowOutYs = [];
+    for (let i = 1; i < slowPts.length; i++) {
+      const r = slowZeroStab.filterPoint(slowPts[i], { stabilization: 0, scale: 1 });
+      if (r.accepted) slowOutYs.push(r.y);
+    }
+    const slowWobble = slowOutYs.reduce((s, y) => s + Math.abs(y - 100), 0) / Math.max(1, slowOutYs.length);
+    assert.ok(slowWobble < 0.72, `slow 0% handwriting must dampen MPP micro-wobble (got ${slowWobble})`);
   });
 
   it('provides always-on C1 Catmull-Rom spline subdivision even at smoothing=0 and loop-free clamped tangents', () => {
@@ -771,6 +791,44 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
       if (r.accepted) slow240Accepted++;
     }
     assert.ok(slow240Accepted >= 14, `slow 240Hz cursive micro-steps must progress smoothly (got ${slow240Accepted} accepted)`);
+  });
+
+  it('respects adaptivePressure=false for fixed 1:1 pressure curve and strongly flattens calligraphic high-tier wobble', () => {
+    // When adaptivePressure is explicitly disabled, observed min/max cap must not stretch raw pressure
+    const adaptedHeavy = normalizePenPressure(0.64, {
+      platform: 'desktop',
+      hasDynamicPressure: true,
+      observedPressureMin: 0.08,
+      observedPressureMax: 0.64,
+      adaptivePressure: true
+    });
+    const fixedHeavy = normalizePenPressure(0.64, {
+      platform: 'desktop',
+      hasDynamicPressure: true,
+      observedPressureMin: 0.08,
+      observedPressureMax: 0.64,
+      adaptivePressure: false
+    });
+    assert.ok(adaptedHeavy > fixedHeavy + 0.05, `expected adaptive stretch above 1:1 desktop response (${adaptedHeavy} vs ${fixedHeavy})`);
+    assert.ok(Math.abs(fixedHeavy - 0.64) < 1e-6, `adaptivePressure=false must preserve raw 1:1 desktop response (got ${fixedHeavy})`);
+
+    // Calligraphic tier (0.95) flattens heavy hand shake far stronger than balanced (0.45)
+    const shakePts = [];
+    for (let i = 0; i <= 30; i++) {
+      shakePts.push({ x: 40 + i * 7, y: 150 + Math.sin(i * 1.3) * 5.0, pressure: 0.5, timeStamp: 1000 + i * 16.67 });
+    }
+    const runTier = (level) => {
+      const st = createStrokeStabilizer(shakePts[0], { platform: 'desktop' });
+      const ys = [];
+      for (let i = 1; i < shakePts.length; i++) {
+        const r = st.filterPoint(shakePts[i], { stabilization: level, scale: 1.0 });
+        if (r.accepted) ys.push(r.y);
+      }
+      return ys.reduce((s, y) => s + Math.abs(y - 150), 0) / Math.max(1, ys.length);
+    };
+    const errBalanced = runTier(0.45);
+    const errCalligraphic = runTier(0.95);
+    assert.ok(errCalligraphic < errBalanced * 0.65, `calligraphic 95% must smooth heavy wobble much stronger than balanced 45% (${errCalligraphic} vs ${errBalanced})`);
   });
 });
 

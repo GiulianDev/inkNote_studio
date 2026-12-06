@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   PREDICTION_ALPHA,
   acquirePredictionContext,
+  computeDynamicPredictionHorizonMs,
   computePredictionPolylinePoints,
   computeKinematicPredictionPoints,
   computeTaperedPredictionSegments
@@ -106,5 +107,17 @@ describe('prediction context & polyline bridging', () => {
     // Highlighter stays constant width
     const hlSegs = computeTaperedPredictionSegments(pts, 12.0, { tool: 'highlighter' });
     assert.ok(hlSegs.every((s) => s.width === 12.0));
+  });
+
+  it('adapts kinematic prediction horizon dynamically to display refresh interval and stabilizer tier', () => {
+    const h60 = computeDynamicPredictionHorizonMs({ frameMedianDtMs: 16.67, stabilization: 0.30 });
+    const h120 = computeDynamicPredictionHorizonMs({ frameMedianDtMs: 8.33, stabilization: 0.30 });
+    const h240 = computeDynamicPredictionHorizonMs({ frameMedianDtMs: 4.17, stabilization: 0.30 });
+    const h60Calligraphic = computeDynamicPredictionHorizonMs({ frameMedianDtMs: 16.67, stabilization: 0.95 });
+
+    assert.ok(h60 > 13 && h60 < 16, `expected ~14.7ms at 60Hz, got ${h60}`);
+    assert.ok(h120 > 6.8 && h120 < 9.0, `expected ~7.3ms at 120Hz, got ${h120}`);
+    assert.ok(h240 >= 6.5 && h240 <= h120, '240Hz stays bounded without overshoot');
+    assert.ok(h60Calligraphic > h60 + 2.5, 'high calligraphic stabilizer compensates slightly with extended lookahead');
   });
 });

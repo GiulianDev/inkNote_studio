@@ -267,20 +267,28 @@ export function createPenCapabilityTracker({ maxSamples = 64 } = {}) {
 
 /**
  * Calcola la soglia minima di deduplicazione spaziale coalesced in coordinate pagina,
- * preservando la risoluzione nativa su zoom elevato e su pannelli ProMotion 120/240Hz.
+ * tenendo conto sia dello zoom corrente che della densità pixel reale (`dpr`):
+ * evita di memorizzare punti ridondanti che cadrebbero nello stesso pixel fisico su schermo
+ * (alleggerendo CPU/rendering su dispositivi datati o in zoom-out) preservando al contempo
+ * micro-curve e dettagli ad alto zoom, su schermi HiDPI e a 120/240Hz.
  */
 export function getAdaptiveDedupMinDistPx(profile, {
   scale = 1.0,
+  dpr = 1.0,
   refreshTier = 'unknown'
 } = {}) {
   const baseMin = profile?.input?.dedupCoalescedMinDistPx || 0;
   if (baseMin <= 0) return 0;
 
-  const vpScale = Math.max(0.5, Number.isFinite(scale) ? scale : 1.0);
-  // Su ProMotion / zoom elevato abbassiamo la soglia spaziale per preservare micro-curve e dettagli
+  const vpScale = Math.max(0.25, Math.min(4.0, Number.isFinite(scale) ? scale : 1.0));
+  const deviceDpr = Math.max(1.0, Math.min(3.0, Number.isFinite(dpr) ? dpr : 1.0));
+  const realPixelDensity = vpScale * deviceDpr;
+  // Su ProMotion / zoom elevato / HiDPI abbassiamo la soglia in unità pagina;
+  // su zoom-out con DPR basso i pixel fisici coprono più unità foglio, riducendo i punti inutili.
   const tierFactor = refreshTier === 'promotion' ? 0.55 : 0.85;
-  const scaled = (baseMin * tierFactor) / Math.min(2.5, Math.sqrt(vpScale));
-  return Math.max(0.22, Math.min(baseMin, scaled));
+  const scaled = (baseMin * tierFactor) / Math.min(3.6, realPixelDensity);
+  const maxCap = realPixelDensity < 1.0 ? Math.min(baseMin * 1.85, baseMin / realPixelDensity) : baseMin;
+  return Math.max(0.16, Math.min(maxCap, scaled));
 }
 
 /**

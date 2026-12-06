@@ -125,7 +125,8 @@ export function normalizePenPressure(rawPressure, {
   lastValidPressure = 0,
   hasDynamicPressure = null,
   observedPressureMin = null,
-  observedPressureMax = null
+  observedPressureMax = null,
+  adaptivePressure = true
 } = {}) {
   const sens = _clamp(Number.isFinite(sensitivity) ? sensitivity : DEFAULT_PRESSURE_SENSITIVITY, 0, 100);
   const userGain = Math.pow(2.2, (sens - 50) / 50); // 0 -> ~0.45x, 50 -> 1.0x, 100 -> 2.2x
@@ -142,7 +143,7 @@ export function normalizePenPressure(rawPressure, {
   let effectiveRaw = raw;
   let platformBaseGain = profile.pressure.baseGain;
 
-  if (hasDynamicPressure === true && raw > 0) {
+  if (adaptivePressure !== false && hasDynamicPressure === true && raw > 0) {
     const minObs = Number.isFinite(observedPressureMin) ? observedPressureMin : null;
     const maxObs = Number.isFinite(observedPressureMax) ? observedPressureMax : null;
     const validSpan = maxObs === null || minObs === null || (maxObs - minObs) >= 0.22;
@@ -333,7 +334,8 @@ export function computePredictionWidth({
   sensitivity = DEFAULT_PRESSURE_SENSITIVITY,
   hasDynamicPressure = null,
   observedPressureMin = null,
-  observedPressureMax = null
+  observedPressureMax = null,
+  adaptivePressure = true
 } = {}) {
   const bSize = Math.max(0.5, Number.isFinite(baseSize) ? baseSize : 3);
   if (tool === 'highlighter') {
@@ -364,7 +366,8 @@ export function computePredictionWidth({
       lastValidPressure: lastP,
       hasDynamicPressure,
       observedPressureMin,
-      observedPressureMax
+      observedPressureMax,
+      adaptivePressure
     });
     const evTilt = extractEventTilt(latestPred);
     const predTilt = (evTilt.tiltX !== 0 || evTilt.tiltY !== 0) ? computeTiltNorm(evTilt) : lastTilt;
@@ -405,11 +408,13 @@ export function samplePressureCurve(params, steps = 28) {
 }
 
 // ============================================================
-// STABILIZZATORE INDIPENDENTE DALLO STRUMENTO
-//   - 0          (`bypass`):   zero filtri, 0 lag
-//   - 0.01..0.65 (`gaussian`): filtro gaussiano leggero a lag quasi nullo
-//                              (elimina solo i micro-tremori seguendo 1:1 la punta)
-//   - 0.66..1.00 (`strong`):   stabilizzazione progressiva per tratti calligrafici
+// STABILIZZATORE INDIPENDENTE DALLO STRUMENTO A 4 SCAGLIONI O(1)
+//   - 0          (`bypass`):       1:1 a velocità normale; micro-smorzamento velocità-dipendente
+//                                  solo quando si scrive molto piano (< 140 px/s)
+//   - 0.01..0.30 (`precision`):    gaussiana spazio-temporale stretta, lag sub-millimetrico
+//   - 0.31..0.65 (`balanced`):     gaussiana spazio-temporale bilanciata per scrittura quotidiana
+//   - 0.66..1.00 (`calligraphic`): gaussiana ampia + smorzamento elastico O(1) tempo-normalizzato
+//                                  per linee e curve ultra-stabili vicino al 100%
 // ============================================================
 
 export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform = 'desktop') {
@@ -428,6 +433,8 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
       maxLiveShift: 0,
       sigmaSpacePx: 0,
       sigmaTimeMs: 0,
+      emaPull: 0,
+      slowMaxShift: (0.85 * stabCfg.gaussianShiftScale) / vpScale,
       deadzone: 0.01,
       restDeadzone: 0.01,
       pressureNewWeight: 0.80,
@@ -435,19 +442,44 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
     };
   }
 
-  // Filtro spaziale-temporale gaussiano leggero dedicato ai micro-tremolii:
-  // normalizzato su distanza fisica (px) e tempo reale (ms) così penne a
-  // 60Hz, 120Hz e 240Hz producono lo stesso smussamento senza lag elastico.
-  const mode = 'gaussian';
   const platBlendScale = stabCfg.gaussianBlendScale;
   const platShiftScale = stabCfg.gaussianShiftScale;
-  const liveBlend = (0.04 + s * 0.58) * platBlendScale;
-  const maxLiveShift = ((0.28 + s * 1.42) * platShiftScale) / vpScale;
   const iosSpaceFactor = plat === 'ios' ? 0.85 : 1.0;
-  const sigmaSpacePx = ((3.4 + s * 11.4) * platShiftScale * iosSpaceFactor) / vpScale;
-  const sigmaTimeMs = (10.0 + s * 16.0) * platBlendScale * (plat === 'ios' ? 0.85 : 1.0);
-  const baseDeadzone = 0.02 + s * 0.44;
 
+  let mode;
+  let liveBlend;
+  let maxLiveShift;
+  let sigmaSpacePx;
+  let sigmaTimeMs;
+  let emaPull;
+
+  if (s <= 0.30) {
+    mode = 'precision';
+    const t = _clamp01((s - 0.005) / 0.295);
+    liveBlend = (0.04 + t * 0.18) * platBlendScale;
+    maxLiveShift = ((0.24 + t * 0.42) * platShiftScale) / vpScale;
+    sigmaSpacePx = ((3.0 + t * 3.8) * platShiftScale * iosSpaceFactor) / vpScale;
+    sigmaTimeMs = (9.0 + t * 5.0) * platBlendScale * iosSpaceFactor;
+    emaPull = 0;
+  } else if (s <= 0.65) {
+    mode = 'balanced';
+    const t = _clamp01((s - 0.30) / 0.35);
+    liveBlend = (0.22 + t * 0.24) * platBlendScale;
+    maxLiveShift = ((0.66 + t * 0.69) * platShiftScale) / vpScale;
+    sigmaSpacePx = ((6.8 + t * 4.7) * platShiftScale * iosSpaceFactor) / vpScale;
+    sigmaTimeMs = (14.0 + t * 6.0) * platBlendScale * iosSpaceFactor;
+    emaPull = 0;
+  } else {
+    mode = 'calligraphic';
+    const t = _clamp01((s - 0.65) / 0.35);
+    liveBlend = (0.46 + t * 0.26) * platBlendScale;
+    maxLiveShift = ((1.35 + t * 2.85) * platShiftScale) / vpScale;
+    sigmaSpacePx = ((11.5 + t * 8.5) * platShiftScale * iosSpaceFactor) / vpScale;
+    sigmaTimeMs = (20.0 + t * 14.0) * platBlendScale * iosSpaceFactor;
+    emaPull = 0.08 + t * 0.38;
+  }
+
+  const baseDeadzone = 0.02 + s * 0.44;
   const profileMinDeadzone = typeof stabCfg.minDeadzonePx === 'function'
     ? stabCfg.minDeadzonePx(s)
     : (stabCfg.minDeadzonePx || 0);
@@ -463,6 +495,8 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
     maxLiveShift,
     sigmaSpacePx,
     sigmaTimeMs,
+    emaPull,
+    slowMaxShift: 0,
     deadzone,
     restDeadzone,
     pressureNewWeight: 0.78 - s * 0.24,
@@ -480,7 +514,8 @@ const _STAB_TAU_W = [
 
 /**
  * Crea uno stabilizzatore stateful per un singolo tratto, indipendente dallo strumento.
- * Usa un ring buffer causale preallocato (zero GC) con ricampionamento continuo in spazio e tempo.
+ * Usa un ring buffer causale preallocato (zero GC) con ricampionamento continuo in spazio e tempo
+ * e tracciamento velocità/ancora O(1) sia per i micro-tremolii a 0% che per gli scaglioni superiori.
  */
 export function createStrokeStabilizer(initialPoint = null, {
   platform = 'desktop',
@@ -502,8 +537,12 @@ export function createStrokeStabilizer(initialPoint = null, {
   let hasInit = false;
   let cumArc = 0;
   let virtualTs = 0;
+  let moveCount = 0;
+  let emaSpeedPxMs = 0.25;
   let lastRawX = 0;
   let lastRawY = 0;
+  let lastFilteredX = 0;
+  let lastFilteredY = 0;
   let lastAcceptX = 0;
   let lastAcceptY = 0;
   let lastPressure = 0.5;
@@ -528,8 +567,12 @@ export function createStrokeStabilizer(initialPoint = null, {
       : 0;
     cumArc = 0;
     virtualTs = initTs;
+    moveCount = 0;
+    emaSpeedPxMs = 0.25;
     lastRawX = initialPoint.x;
     lastRawY = initialPoint.y;
+    lastFilteredX = initialPoint.x;
+    lastFilteredY = initialPoint.y;
     lastAcceptX = initialPoint.x;
     lastAcceptY = initialPoint.y;
     lastPressure = initialPoint.pressure != null ? initialPoint.pressure : 0.5;
@@ -565,15 +608,20 @@ export function createStrokeStabilizer(initialPoint = null, {
       const level = stabilization !== undefined
         ? stabilization
         : (smoothing !== undefined ? smoothing : 0.30);
-      const cfg = getStabilizerParams(level, scale, overridePlat || defaultPlatform);
+      const vpScale = Math.max(0.25, Number.isFinite(scale) ? scale : 1.0);
+      const cfg = getStabilizerParams(level, vpScale, overridePlat || defaultPlatform);
       const ts = Number.isFinite(rawPoint.timeStamp) ? rawPoint.timeStamp : 0;
 
       if (!hasInit) {
         hasInit = true;
         cumArc = 0;
         virtualTs = ts > 0 ? ts : 0;
+        moveCount = 0;
+        emaSpeedPxMs = 0.25;
         lastRawX = rawPoint.x;
         lastRawY = rawPoint.y;
+        lastFilteredX = rawPoint.x;
+        lastFilteredY = rawPoint.y;
         lastAcceptX = rawPoint.x;
         lastAcceptY = rawPoint.y;
         lastPressure = rawPoint.pressure != null ? rawPoint.pressure : 0.5;
@@ -614,21 +662,57 @@ export function createStrokeStabilizer(initialPoint = null, {
       lastRawY = rawPoint.y;
       _pushRing(rawPoint.x, rawPoint.y, cumArc, virtualTs);
 
-      // Fascia 0 (stabilization=0): bypass totale, zero lag
+      const instSpeedPxMs = (stepRaw * vpScale) / Math.max(2, effectiveDtMs);
+      moveCount++;
+      emaSpeedPxMs = moveCount === 1
+        ? instSpeedPxMs
+        : (emaSpeedPxMs * 0.60 + instSpeedPxMs * 0.40);
+
+      // Fascia 0 (stabilization=0): tracciamento 1:1 a velocità normale (>= 140 px/s);
+      // solo scrivendo molto piano (< 140 px/s) smorza leggermente i micro-tremolii ravvicinati.
       if (cfg.mode === 'bypass') {
         _blendPressure(rawPoint, cfg, effectiveDtMs);
-        const dx = rawPoint.x - lastAcceptX;
-        const dy = rawPoint.y - lastAcceptY;
+        let outX = rawPoint.x;
+        let outY = rawPoint.y;
+        let deadzonePx = cfg.deadzone;
+
+        if (emaSpeedPxMs < 0.14 && cfg.slowMaxShift > 0) {
+          const slowFactor = _clamp01((0.14 - emaSpeedPxMs) / 0.10);
+          const tauSlowMs = 4 + slowFactor * 16;
+          const alpha = _clamp(1 - Math.exp(-effectiveDtMs / tauSlowMs), 0.34, 1.0);
+          let bx = lastFilteredX + (rawPoint.x - lastFilteredX) * alpha;
+          let by = lastFilteredY + (rawPoint.y - lastFilteredY) * alpha;
+          const shiftX = bx - rawPoint.x;
+          const shiftY = by - rawPoint.y;
+          const shiftMag = Math.hypot(shiftX, shiftY);
+          const maxSlowShift = cfg.slowMaxShift * slowFactor;
+          if (shiftMag > maxSlowShift && shiftMag > 1e-6) {
+            const sc = maxSlowShift / shiftMag;
+            bx = rawPoint.x + shiftX * sc;
+            by = rawPoint.y + shiftY * sc;
+          }
+          outX = bx;
+          outY = by;
+          if (slowFactor > 0.35) {
+            deadzonePx = Math.max(deadzonePx, (0.22 * slowFactor) / vpScale);
+          }
+        }
+
+        lastFilteredX = outX;
+        lastFilteredY = outY;
+
+        const dx = outX - lastAcceptX;
+        const dy = outY - lastAcceptY;
         const dist = Math.hypot(dx, dy);
-        if (dist < cfg.deadzone) {
+        if (dist < deadzonePx) {
           return { accepted: false, x: lastAcceptX, y: lastAcceptY, pressure: lastPressure, distFromAccepted: dist, dtMs: effectiveDtMs };
         }
-        lastAcceptX = rawPoint.x;
-        lastAcceptY = rawPoint.y;
+        lastAcceptX = outX;
+        lastAcceptY = outY;
         return {
           accepted: true,
-          x: rawPoint.x,
-          y: rawPoint.y,
+          x: outX,
+          y: outY,
           pressure: lastPressure,
           distFromAccepted: dist,
           dtMs: effectiveDtMs
@@ -671,7 +755,7 @@ export function createStrokeStabilizer(initialPoint = null, {
 
       // Filtro causale gaussiano su nodi fisici fissi in spazio (Δs) e tempo (Δt):
       // ricampiona la traiettoria recente a passi uniformi adimensionali così 60Hz, 120Hz e 240Hz
-      // producono identico filtraggio senza ritardo elastico.
+      // producono identico filtraggio senza ritardo elastico indesiderato nelle fasce 1..65%.
       if (!isResting && ringLen >= 3) {
         const sigS = Math.max(1.0, cfg.sigmaSpacePx);
         const sigT = Math.max(2.0, cfg.sigmaTimeMs);
@@ -734,6 +818,8 @@ export function createStrokeStabilizer(initialPoint = null, {
           const spanX = rawPoint.x - tangRefX;
           const spanY = rawPoint.y - tangRefY;
           const spanLen = Math.hypot(spanX, spanY);
+          const tangRatio = cfg.mode === 'calligraphic' ? 0.65 : 0.50;
+          const normRatio = cfg.mode === 'calligraphic' ? 1.15 : 1.05;
           if (spanLen > 1e-4) {
             const tx = spanX / spanLen;
             const ty = spanY / spanLen;
@@ -741,8 +827,8 @@ export function createStrokeStabilizer(initialPoint = null, {
             const ny = tx;
             const tangShift = shiftX * tx + shiftY * ty;
             const normShift = shiftX * nx + shiftY * ny;
-            const maxTang = cfg.maxLiveShift * 0.50;
-            const maxNorm = cfg.maxLiveShift * 1.05;
+            const maxTang = cfg.maxLiveShift * tangRatio;
+            const maxNorm = cfg.maxLiveShift * normRatio;
             const clampedTang = _clamp(tangShift, -maxTang, maxTang);
             const clampedNorm = _clamp(normShift, -maxNorm, maxNorm);
             outX = rawPoint.x + clampedTang * tx + clampedNorm * nx;
@@ -759,6 +845,33 @@ export function createStrokeStabilizer(initialPoint = null, {
             }
           }
         }
+
+        // Smorzamento tempo-normalizzato O(1) progressivo nella fascia calligrafica (66–100%)
+        if (cfg.emaPull > 0) {
+          const tauPullMs = 14 + cfg.emaPull * 115;
+          const alphaPull = 1 - Math.exp(-effectiveDtMs / tauPullMs);
+          let cx = lastFilteredX + (outX - lastFilteredX) * alphaPull;
+          let cy = lastFilteredY + (outY - lastFilteredY) * alphaPull;
+          const dxRaw = cx - rawPoint.x;
+          const dyRaw = cy - rawPoint.y;
+          const dRaw = Math.hypot(dxRaw, dyRaw);
+          const pullCap = Math.max(cfg.maxLiveShift * 1.55, 1.5 / vpScale);
+          if (dRaw > pullCap && dRaw > 1e-6) {
+            const sc = pullCap / dRaw;
+            cx = rawPoint.x + dxRaw * sc;
+            cy = rawPoint.y + dyRaw * sc;
+          }
+          outX = cx;
+          outY = cy;
+        }
+      }
+
+      if (isResting) {
+        lastFilteredX = lastAcceptX;
+        lastFilteredY = lastAcceptY;
+      } else {
+        lastFilteredX = outX;
+        lastFilteredY = outY;
       }
 
       _blendPressure(rawPoint, cfg, effectiveDtMs);

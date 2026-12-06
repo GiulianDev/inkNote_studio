@@ -254,6 +254,9 @@ export function mountToolbar() {
       _applyMenuToDOM();
       _syncMainMenuButtonsUI();
     }
+    if (changed.includes('adaptivePressure')) {
+      applyAdaptivePressureToUI();
+    }
   });
 
   onToolbarSettingsChanged(({ changed }) => {
@@ -1178,6 +1181,7 @@ function _syncToolConfigPopoverControls(toolName) {
   if (smoothingLabel)  smoothingLabel.innerText = String(smoothingVal);
 
   applyStrokeStyleToUI(toolName);
+  applyAdaptivePressureToUI();
 }
 
 export function applyActiveToolToUI() {
@@ -1603,6 +1607,17 @@ export function updateSmoothing(val) {
   if (label) label.innerText = intVal;
 }
 
+export function applyAdaptivePressureToUI() {
+  const el = document.getElementById('adaptivePressureToggle');
+  if (!el) return;
+  el.checked = getSettings().adaptivePressure !== false;
+}
+
+export function updateAdaptivePressure(enabled) {
+  updateSettings({ adaptivePressure: !!enabled }, { persist: true });
+  applyAdaptivePressureToUI();
+}
+
 // ============================================================
 // ERASER
 // ============================================================
@@ -1733,7 +1748,7 @@ export function showToolConfigPopover(toolName, triggerEl = null, { preview = fa
   });
   _syncToolButtonsPreviewUI();
 
-  _positionAnchoredPopover(popover, trigger, 248, isEraser ? 210 : 270);
+  _positionAnchoredPopover(popover, trigger, 248, isEraser ? 210 : 308);
 }
 
 export function hideToolConfigPopover() {

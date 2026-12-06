@@ -136,18 +136,22 @@ describe('platform capabilities: refresh tier, dynamic vs flat pressure, hover &
     assert.equal(classifyPressureResolution({ hasDynamicPressure: true, pressureStepMin: 0.0028, deltaCount: 8 }).tier, 'medium');
   });
 
-  it('scales coalesced dedup distance down on high zoom and 120Hz while preserving desktop anti-jitter dedup', () => {
-    const deskStd = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 1, refreshTier: 'standard' });
-    const deskZoom = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 2.5, refreshTier: 'standard' });
-    const deskPro = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 1, refreshTier: 'promotion' });
+  it('scales coalesced dedup distance by real physical pixel density (dpr x zoom) and refresh tier', () => {
+    const deskStd = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 1, dpr: 1, refreshTier: 'standard' });
+    const deskHiDpr = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 1, dpr: 1.5, refreshTier: 'standard' });
+    const deskZoomOut = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 0.5, dpr: 1, refreshTier: 'standard' });
+    const deskZoom = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 2.5, dpr: 1, refreshTier: 'standard' });
+    const deskPro = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 1, dpr: 1, refreshTier: 'promotion' });
     assert.ok(deskStd > 0.4 && deskStd <= 0.65);
+    assert.ok(deskHiDpr < deskStd, 'Surface Go 1 1.5x DPR retains finer page-unit precision than 1x display');
+    assert.ok(deskZoomOut > deskStd, 'Zooming out drops invisible sub-pixel duplicates on low-DPR panels');
     assert.ok(deskZoom < deskStd);
     assert.ok(deskPro < deskStd);
 
-    const stdDedup = getAdaptiveDedupMinDistPx(iosProfile, { scale: 1, refreshTier: 'standard' });
-    const proDedup = getAdaptiveDedupMinDistPx(iosProfile, { scale: 1, refreshTier: 'promotion' });
-    const zoomedDedup = getAdaptiveDedupMinDistPx(iosProfile, { scale: 2.5, refreshTier: 'promotion' });
+    const stdDedup = getAdaptiveDedupMinDistPx(iosProfile, { scale: 1, dpr: 1, refreshTier: 'standard' });
+    const proDedup = getAdaptiveDedupMinDistPx(iosProfile, { scale: 1, dpr: 1, refreshTier: 'promotion' });
+    const zoomedDedup = getAdaptiveDedupMinDistPx(iosProfile, { scale: 2.5, dpr: 2, refreshTier: 'promotion' });
     assert.ok(proDedup < stdDedup, 'ProMotion preserves finer spatial detail than 60Hz dedup');
-    assert.ok(zoomedDedup < proDedup, 'Zooming in lowers dedup threshold to retain high-res detail');
+    assert.ok(zoomedDedup < proDedup, 'Zooming in + Retina DPR lowers dedup threshold down to physical sub-pixel');
   });
 });

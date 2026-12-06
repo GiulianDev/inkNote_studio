@@ -104,6 +104,7 @@ export function getCanvasCoords(e, canvas, fallbackPointerType = null) {
     const rawP = Number.isFinite(e.pressure) ? e.pressure : 0;
     const isFallback = rawP <= 0;
     const caps = getPenCapabilities();
+    const adaptivePressure = state.settings?.adaptivePressure !== false;
     const norm = normalizePenPressure(rawP, {
       platform: state.platform.family,
       sensitivity: sens,
@@ -111,7 +112,8 @@ export function getCanvasCoords(e, canvas, fallbackPointerType = null) {
       lastValidPressure: state.isDrawing ? _lastValidPenPressure : 0,
       hasDynamicPressure: caps.hasDynamicPressure,
       observedPressureMin: caps.pressureMin,
-      observedPressureMax: caps.pressureMax
+      observedPressureMax: caps.pressureMax,
+      adaptivePressure
     });
     p._pressureFallback = isFallback;
     if (state.isDrawing && !isFallback) {

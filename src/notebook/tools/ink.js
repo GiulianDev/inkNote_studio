@@ -62,6 +62,7 @@ export function beginInkStroke(point, pageData = null) {
     size: state.strokeWidth,
     opacity: state.currentOpacity != null ? state.currentOpacity : 1.0,
     style: state.currentStyle || 'solid',
+    stabilization: state.stabilization,
     smoothing: state.smoothing,
     inkParams: cloneInkParams(getPressureParams()),
     startTime: now,
@@ -164,8 +165,10 @@ export function moveInkStroke(pageData, e) {
   const events = (coalesced && coalesced.length > 0) ? coalesced : [e];
   const profile = getDeviceProfile(state.platform?.family);
   const caps = getPenCapabilities();
+  const dpr = state.platform?.dpr || (typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1;
   const minDist = getAdaptiveDedupMinDistPx(profile, {
     scale: viewport.scale,
+    dpr,
     refreshTier: caps.refreshTier
   });
 
