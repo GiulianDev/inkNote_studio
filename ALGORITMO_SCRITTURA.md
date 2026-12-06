@@ -1,4 +1,4 @@
-# Algoritmo di scrittura in InkNote Studio (`v0.5.5`)
+# Algoritmo di scrittura in InkNote Studio (`v0.5.6`)
 
 Questo documento descrive in dettaglio l'intera pipeline di scrittura a mano libera in InkNote Studio: dalla cattura dell'evento grezzo del puntatore fino al rendering finale su pagina e all'offload in Web Worker, passando per la **deduplica a centroide indipendente dallo zoom**, il filtro live continuo **One Euro Filter 2D isotropico** con **Effetto cordino (Lazy String) opzionale**, i **3 filtri post-tratto separati per scopo** (**Automatico (Ibrido)**, **Scrittura**, **Disegno (Fluido)**) con adattamento alla velocità, la **protezione geometrica totale di forme e frecce (`smoothing: 0`)**, la modalità **bypass puro a `0%`**, l'opzione **Auto-range pressione stilo** e i profili dedicati per **Windows/Surface**, **iPadOS/iOS** e **Android**.
 
@@ -82,14 +82,14 @@ $$f_c = f_{\min} + \beta \cdot \|\vec{v}_{\text{filt}}\|_2 + k_{\text{fast}} \cd
 | Valore slider | Modalità (`mode`) | $f_{\min}$ base (`minCutoff`) | $\beta$ base | $k_{\text{fast}}$ (`>140 px/s`) | $d_{\text{cutoff}}$ | Cordino (`lazyRadius`) | Note comportamentali |
 |---|---|---|---|---|---|---|---|
 | **0%** (`< 0.5%`) | `bypass` | $\infty$ | `0` | `0` | `1.0 Hz` | `0` | **Bypass puro 1:1**: zero filtro One Euro, zero cordino, zero lag. |
-| **1–100%** *(default off)* | `one-euro` | `12.0 → 0.75 Hz` *(curva continua $C^\infty$)* | `0.42 → 0.010` | `0.28 → 0.00` | `4.2 → 1.4 Hz` | `0` | Curva unica fluida senza scaglioni artificiali, ideale per scrittura naturale e reattiva. |
-| **1–100%** *(con **Effetto cordino** attivo)* | `lazy-string` | `12.0 → 0.75 Hz` | `0.42 → 0.010` | `0.28 → 0.00` | `4.2 → 1.4 Hz` | `1.8..16.0 px / zoom` | Modalità tavoletta grafica O(1): blocca i tremolii dentro il raggio `R` e completa dolcemente la coda al rilascio (`flushTail`) in base alla velocità (`> 35 px/s`), sospendendo la prediction davanti alla punta. |
+| **1–100%** *(default off)* | `one-euro` | `36.0 → 0.45 Hz` *(curva graduale $C^\infty$)* | `1.15 → 0.0048` | `0.50 → 0.00` | `6.2 → 1.5 Hz` | `0` | Curva unica fluida senza salti a `1%` (`~31 Hz` iniziali) per scrittura naturale e reattiva. |
+| **1–100%** *(con **Effetto cordino** attivo)* | `lazy-string` | `36.0 → 0.45 Hz` | `1.15 → 0.0048` | `0.50 → 0.00` | `6.2 → 1.5 Hz` | `0.15..16.0 px / zoom` | Modalità tavoletta grafica O(1): blocca i tremolii dentro il raggio `R` e completa dolcemente la coda al rilascio (`flushTail`) in base alla velocità (`> 35 px/s`), sospendendo la prediction davanti alla punta. |
 
 *(Su `iosProfile`, $f_{\min}$, $\beta$ e $k_{\text{fast}}$ sono moltiplicati per `cutoffScale = 1.35` per la reattività Apple Pencil sul vetro 120/240 Hz; `androidProfile` usa `1.08`; `desktopProfile` usa `1.0`.)*
 
 ### Protezione micro-occhielli e punta ferma
-- La deadzone di movimento (`0.02 + s × 0.44`, scalata con lo zoom) evita accumulo di punti indistinguibili.
-- A punta praticamente ferma (es. *Hold-to-snap*), `restDeadzone` (`1.38–1.85 px`) blocca il tremolio sul posto, ma `isProgressiveCurve` disattiva subito il blocco se su 16 slot i campioni avanzano in curva coerente (`dot > 0`), preservando gli occhielli stretti (*e*, *a*, *s*).
+- La deadzone di movimento (`0 .. 0.45 px`, scalata con lo zoom) evita accumulo di punti indistinguibili senza alterare `live = 1..5`.
+- A punta praticamente ferma (es. *Hold-to-snap*), `restDeadzone` sale con curva Hill dolce fino a `1.38–1.85 px` nella fascia medio-alta (restano pressoché zero a `live = 1..5` per non tagliare dettagli fini), mentre `isProgressiveCurve` disattiva subito il blocco se su 16 slot i campioni avanzano in curva coerente (`dot > 0`), preservando gli occhielli stretti (*e*, *a*, *s*).
 
 ---
 
@@ -101,20 +101,20 @@ Nel popover degli strumenti di scrittura, l'utente controlla separatamente **int
 Quando **Arrotondamento post-tratto = `0%`** (`smoothness <= 0.005`):
 - **Nessun filtro post-tratto** viene eseguito (`computePostSmoothedPoints` ritorna direttamente `stroke.points`).
 - **`computeCurveWeight(0) === 0`** e **`computeSegmentSteps(segLen, 0) === 1`**: vengono disattivate anche le suddivisioni *Centripetal Catmull-Rom*, disegnando esattamente la poligonale del segnale grezzo (al netto della sola compattazione a centroide in cattura) per il minimo costo computazionale e massima fedeltà diagnostica.
-- Con qualsiasi valore `> 0%`, torna attiva la continuità *Centripetal Catmull-Rom* ($\alpha = 0.5$, peso `0.86..1.00`, `2..8` step per segmento) sopra il nastro continuo `fillContinuousInkRibbon`.
+- Con qualsiasi valore `> 0%`, torna attiva la continuità *Centripetal Catmull-Rom* ($\alpha = 0.5$) con peso graduale da `0.06` (`post = 1%`) fino a `1.00` (`2..8` step per segmento) sopra il nastro continuo `fillContinuousInkRibbon`.
 
 ### 5.2 I 3 filtri separati per scopo (`src/notebook/render/post-smoothing.js`)
 
-Tutte le curve dei parametri lungo lo slider `0..100` sono **continue** (nessuno scaglione artificiale a `35%`/`65%`) e integrano il segnale di **velocità reale (`pt.speed`)**:
+Tutte le curve dei parametri lungo lo slider `0..100` sono **continue e scalate da vicino a zero** (nessuno scaglione artificiale né pavimento fisso a `post = 1..15`) e integrano il segnale di **velocità reale (`pt.speed`)**:
 - I segmenti **veloci e radi** (`speed > 1.8`, tipici a `60 Hz`) vengono densificati con raccordo curvo **Centripetal Catmull-Rom** anziché corde rette;
-- I tratti **lenti** con micro-tremorio ricevono una leggera pre-pulizia gaussiana calibrata prima del fitting geometrico;
+- I tratti **lenti** con micro-tremorio ricevono una leggera pre-pulizia gaussiana proporzionale allo slider prima del fitting geometrico;
 - Tutte le **forme riconosciute, frecce e simboli** (`shapes.js`) salvano esplicitamente `smoothing: 0`, bypassando completamente il post-smoothing per preservare cerchi (`96–128` punti adattivi), spigoli retti e allineamento preciso della punta freccia sulla curva visibile (`_postSmoothCache`).
 
 | Valore / Voce UI | Strategia matematica | Comportamento su scrittura vs disegno |
 |---|---|---|
 | **`auto`** — **Automatico (Ibrido)** *(default)* | **Classificatore geometrico O(n) (`classifyStrokeIntent`) + routing adattivo** | Analizza lunghezza d'arco, diagonale del riquadro, tortuosità e cambi di direzione con zero allocazioni (`< 0.02 ms`): i tratti brevi o articolati (`'writing'`) vengono instradati al filtro morbido **Scrittura**, mentre gli archi e le linee ampie e sinuose (`'drawing'`) ricevono l'interpolazione fluida **Disegno**. |
-| **`hybrid`** — **Scrittura** | **Pre-pulizia speed-aware + Corner/cusp detection (`5 px`) + Cubiche di Bézier a tolleranza contenuta (`<= 1.93 px`)** | Calibrato su appunti, corsivo e simboli minuti: protegge cuspidi e occhielli stretti (anche ad alti valori dello slider) eliminando il tremolio senza deformare le lettere. I valori legacy salvati come `'gaussian'` vengono migrati automaticamente a `'hybrid'` in toolbar mantenendo compatibilità di lettura. |
-| **`polynomial`** — **Disegno (Fluido)** | **Densificazione Catmull-Rom + Polinomi parametrici ortogonali di Chebyshev (`deg 3..5`) con split ricorsivo** | Pensato per disegno a mano libera, schemi e tavoletta grafica: trasforma archi e linee sinuose in curve vettoriali continue stile illustrazione, mantenendo comunque uno split ricorsivo di sicurezza sugli spigoli netti e compensando `captureScale` in zoom-out. |
+| **`hybrid`** — **Scrittura** | **Pre-pulizia speed-aware + Corner/cusp detection (`5 px`) + Cubiche di Bézier (`0.04 .. 1.94 px`)** | Calibrato su appunti, corsivo e simboli minuti: praticamente trasparente ai valori bassi (`~0.07 px` a `post = 5%`), protegge cuspidi e occhielli stretti eliminando il tremolio senza deformare le lettere. I valori legacy salvati come `'gaussian'` vengono migrati automaticamente a `'hybrid'` in toolbar mantenendo compatibilità di lettura. |
+| **`polynomial`** — **Disegno (Fluido)** | **Densificazione Catmull-Rom + Polinomi ortogonali di Chebyshev (`deg 3..5`, tolleranza `0.06 .. 9.0 px`)** | Pensato per disegno a mano libera, schemi e tavoletta grafica: parte fedele al tratto (`~0.15 px` a `post = 5%`) e sale gradualmente fino allo stile vettoriale, con guardia anti-Runge sugli span corti (`m <= floor((n-3)/2)`), split ricorsivo sugli spigoli e compensazione `captureScale` in zoom-out. |
 
 ### 5.3 Elaborazione off-thread in Web Worker (`render.worker.js`)
 Per garantire che algoritmi più costosi (Bézier iterativi o Chebyshev ad alta intensità) non introducano mai micro-scatti durante il sollevamento rapido della penna:

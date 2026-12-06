@@ -1,5 +1,15 @@
 # InkNote Studio — Changelog
 
+## v0.5.6 — 2026-12-06
+- **Ricalibrazione graduale `0 → 1 → 100` dei filtri Live e Post-Scrittura (`ink-calibration.js`, `stroke-geometry.js`, `post-smoothing.js`)**:
+  - **Stabilizzatore Live (`1..100`)**: rimosso il salto iniziale a `live = 1` portando `minCutoff` a partire quasi trasparente (`~31 Hz` a `1%` fino a `0.45 Hz` a `100%`, `beta 1.15 → 0.0048`) e scalando sia `lazyRadius` (`0.15..16.0 px / zoom`) sia `restDeadzone` con curva dolce ad S (Hill, pressoché zero a `live = 1..5`), così `live = 1..15` non mangia più dettagli minuti né angoli di scrittura.
+  - **Filtri Post-Tratto (`1..100`)**: eliminati tutti i pavimenti fissi che alteravano le linee già a `post = 5`:
+    - `computeCurveWeight` (Catmull-Rom) passa da `0.06` (`post = 1`) a `1.0` anziché saltare subito a `0.86`;
+    - `buildGaussianSmoothedPoints` e `computeRelaxWeight` partono vicino a zero (`sigmaArc` da `0.6 px`, `blend` da `~3%`, `maxShift` da `0.05 px`);
+    - `fitHybridGoodNotesStroke` (**Scrittura**) e `fitPolynomialStroke` (**Disegno / Automatico**) rimuovono i minimi fissi su pre-pulizia e tolleranza (`maxErrorPx` da `~0.04 px`, `maxErrThreshold` da `~0.06 px` invece di `1.50 px` fisso), aggiungendo la guardia anti-Runge sul grado Chebyshev sugli span corti (`m <= floor((n-3)/2)`) ed evitando suddivisioni ridondanti sui tratti lineari (`dim = 0`).
+- **Documentazione & Release `v0.5.6` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:
+  - Aggiornato `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.6` su Web e Desktop Tauri.
+
 ## v0.5.5 — 2026-12-06
 - **Stabilizzatore live continuo (`1..100`) & nuovo toggle opzionale «Effetto cordino (Disegno)» (`ink-calibration.js`, `tool-shared.js`, `ink.js`, `toolbar.html`, `toolbar.js`, `toolbar-settings.js`, `ui-bindings.js`, `editor.js`, `state.js`, `sync-helpers.js`)**:
   - Sostituite nel filtro live **One Euro Filter 2D** le 3 fasce artificiali (`precision` / `balanced` / `calligraphic`) con un'unica **curva continua $C^\infty$ su `1..100`** (mantenendo il **bypass puro 1:1 a `0%`**) e rimossi i parametri morti residui, per garantire scrittura sempre naturale senza tagli di lettere né scatti.

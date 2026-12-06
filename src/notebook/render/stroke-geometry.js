@@ -389,7 +389,8 @@ export function computePlatformSegmentSteps(segLen, smoothness, platform = 'desk
 export function computeCurveWeight(smoothness) {
   const s = smoothness == null ? 0.5 : (smoothness < 0 ? 0 : (smoothness > 1 ? 1 : smoothness));
   if (s <= 0.005) return 0;
-  return 0.86 + s * 0.14;
+  const t = (s - 0.005) / 0.995;
+  return Math.min(1, 0.06 + 0.94 * Math.pow(t, 0.55));
 }
 
 /**
@@ -483,7 +484,7 @@ export function evalSegmentCurveInto(out, p1, p2, curve, t) {
 export function computeRelaxWeight(smoothness) {
   const s = smoothness == null ? 0.5 : (smoothness < 0 ? 0 : (smoothness > 1 ? 1 : smoothness));
   if (s <= 0.005) return 0;
-  return 0.15 + 0.83 * Math.pow(s, 0.72);
+  return 0.98 * Math.pow(s, 0.85);
 }
 
 let _gaussBufCap = 2048;
@@ -519,10 +520,10 @@ export function buildGaussianSmoothedPoints(pts, smoothness, platform = null) {
   _ensureGaussBuf(n);
 
   const passes = (s >= 0.55 || (isSmoothPressure && s >= 0.20)) ? 2 : 1;
-  const sigmaArc = 3.0 + Math.pow(s, 0.92) * 11.5;
-  const sigmaTimeMs = 10.0 + s * 18.0;
-  const blend = 0.28 + 0.68 * Math.pow(s, 0.65);
-  const maxShift = 0.60 + Math.pow(s, 1.45) * 5.20;
+  const sigmaArc = 0.6 + Math.pow(s, 0.82) * 13.8;
+  const sigmaTimeMs = 2.0 + Math.pow(s, 0.85) * 26.0;
+  const blend = Math.min(0.96, 1.01 * (1 - Math.exp(-s * 3.1)));
+  const maxShift = 0.05 + Math.pow(s, 1.15) * 5.75;
   const cornerCosLimit = 0.36 - s * 0.30;
   const cornerMinFactor = 0.05 + Math.pow(s, 1.6) * 0.25;
 

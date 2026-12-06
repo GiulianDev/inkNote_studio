@@ -635,23 +635,22 @@ export function fitHybridGoodNotesStroke(pts, smoothness, platform = null, captu
   const origArc = _computeCumArc(pts);
   const scaleComp = _clamp(1 / Math.sqrt(Math.max(0.35, captureScale || 1.0)), 0.85, 1.35);
 
-  // Calibrazione adattiva alla velocità: tratti lenti (più soggetti a tremolio) ricevono
-  // una lieve pulizia preliminare maggiore; tratti veloci restano reattivi e fedeli.
+  // Calibrazione adattiva alla velocità proporzionale allo slider: ai valori bassi non forza pre-pulizia
   const meanSpeed = _computeMeanSpeed(pts);
-  const speedAdj = meanSpeed == null ? 0 : (meanSpeed < 1.1 ? 0.055 : (meanSpeed > 3.0 ? -0.04 : 0));
+  const speedFactor = meanSpeed == null ? 1.0 : (meanSpeed < 1.1 ? 1.15 : (meanSpeed > 3.0 ? 0.85 : 1.0));
 
-  // Fase 1: pulizia morbida continua (senza scaglioni) prima del fitting Schneider
-  const preSmoothLevel = _clamp((0.05 + s * 0.28 + speedAdj) * scaleComp, 0.04, 0.36);
+  // Fase 1: pulizia morbida continua proporzionale allo slider prima del fitting Schneider
+  const preSmoothLevel = _clamp((s * 0.33 * speedFactor) * scaleComp, 0, 0.36);
   const prePts = buildGaussianSmoothedPoints(workPts, preSmoothLevel, platform);
   const preArc = _computeCumArc(prePts);
 
   // Fase 2: rilevazione continua di vertici/occhielli stretti (minLegPx = 5px per proteggere lettere minute)
-  const cornerCos = 0.22 - s * 0.34;
+  const cornerCos = 0.24 - s * 0.36;
   const corners = _findCornerIndices(prePts, preArc, cornerCos, 5.0);
   const boundaries = [0, ...corners, prePts.length - 1];
 
-  // Tolleranza di fitting contenuta per non deformare occhielli e caratteri anche ad alti valori dello slider
-  const maxErrorPx = (0.28 + Math.pow(s, 1.25) * 1.65) * scaleComp;
+  // Tolleranza di fitting graduale da ~0.04 px (post=1) fino a ~1.94 px (post=100)
+  const maxErrorPx = (0.04 + Math.pow(s, 1.45) * 1.90) * scaleComp;
   const errorSq = maxErrorPx * maxErrorPx;
 
   const allCurves = [];
@@ -747,7 +746,8 @@ function _solveLinear(A, b, dim) {
  */
 function _fitChebyshevSpan(pts, arc, first, last, deg) {
   const n = last - first + 1;
-  const m = Math.max(0, Math.min(deg - 2, n - 3));
+  // Limita m <= floor((n-3)/2) per evitare fenomeno di Runge (oscillazioni ai bordi su span corti)
+  const m = Math.max(0, Math.min(deg - 2, Math.floor((n - 3) / 2)));
   const pStart = pts[first];
   const pEnd = pts[last];
   if (n <= 3 || m < 0) {
@@ -848,20 +848,18 @@ export function fitPolynomialStroke(pts, smoothness, captureScale = 1.0, platfor
   const densePts = _densifySparseSegments(pts, 10);
   const scaleComp = _clamp(1 / Math.sqrt(Math.max(0.35, captureScale || 1.0)), 0.85, 1.35);
 
-  // Leggera pulizia preliminare tarata su velocità per evitare che il tremolio lento
-  // sbilanci i bordi dei polinomi ampi stile tavoletta grafica / Illustrator.
+  // Leggera pulizia preliminare proporzionale allo slider e tarata sulla velocità
   const meanSpeed = _computeMeanSpeed(pts);
-  const speedAdj = (meanSpeed != null && meanSpeed < 1.1) ? 0.05 : 0;
-  const preSmooth = _clamp((0.04 + s * 0.22 + speedAdj) * scaleComp, 0.03, 0.28);
+  const speedFactor = (meanSpeed != null && meanSpeed < 1.1) ? 1.16 : 1.0;
+  const preSmooth = _clamp((s * 0.26 * speedFactor) * scaleComp, 0, 0.28);
   const workPts = buildGaussianSmoothedPoints(densePts, preSmooth, platform);
   const arc = _computeCumArc(workPts);
 
-  // Curva continua 0..100 senza scaglioni artificiali: curve e tratti da disegno diventano
-  // archi polinomiali lisci stile vettoriale con split ricorsivo di sicurezza sugli spigoli/loop.
+  // Curva continua 0..100 graduale da ~0.06 px (post=1) / ~0.15 px (post=5) fino a 9.0 px (post=100)
   const deg = s < 0.35 ? 5 : (s < 0.70 ? 4 : 3);
-  const maxErrThreshold = (1.5 + Math.pow(s, 1.2) * 7.5) * scaleComp;
+  const maxErrThreshold = (0.06 + Math.pow(s, 1.55) * 8.94) * scaleComp;
 
-  const cornerCos = 0.12 - s * 0.46;
+  const cornerCos = 0.20 - s * 0.54;
   const corners = _findCornerIndices(workPts, arc, cornerCos, 7.0);
   const boundaries = [0, ...corners, workPts.length - 1];
 
@@ -891,8 +889,10 @@ export function fitPolynomialStroke(pts, smoothness, captureScale = 1.0, platfor
   for (let sIdx = 0; sIdx < spans.length; sIdx++) {
     const sp = spans[sIdx];
     const spanLen = Math.max(0, sp.arcLen || 0);
-    const steps = spanLen < 1.0 ? 1 : Math.max(3, Math.min(36, Math.ceil(spanLen / 3.5)));
     const dim = sp.cx ? sp.cx.length : 0;
+    const steps = dim === 0
+      ? 1
+      : (spanLen < 1.0 ? 1 : Math.max(2, Math.min(36, Math.ceil(spanLen / 3.5))));
 
     for (let k = 1; k <= steps; k++) {
       const u = k / steps;

@@ -445,24 +445,28 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
   const cutoffScale = plat === 'ios' ? 1.35 : (plat === 'android' ? 1.08 : 1.0);
   const t = _clamp01((s - 0.005) / 0.995);
 
-  // Curva unica C-infinito su 1..100 senza salti artificiali alle vecchie soglie 30%/65%
-  const minCutoff = 12.0 * Math.pow(0.45 / 12.0, Math.pow(t, 0.95));
-  const beta = 0.44 * Math.pow(0.0048 / 0.44, Math.pow(t, 1.25));
-  const fastSlope = 0.28 * Math.pow(Math.max(0, 1 - t * t), 1.5);
-  const dCutoff = 4.2 - t * 2.8;
+  // Curva unica C-infinito graduale su 1..100: parte quasi trasparente a 1% (~31 Hz) senza alterare i dettagli
+  const minCutoff = 36.0 * Math.pow(0.45 / 36.0, Math.pow(t, 0.65));
+  const beta = 1.15 * Math.pow(0.0048 / 1.15, Math.pow(t, 0.90));
+  const fastSlope = 0.50 * Math.pow(Math.max(0, 1 - t * t), 1.6);
+  const dCutoff = 6.2 - t * 4.7;
 
   const isLazy = !!lazyString;
   const lazyRadius = isLazy
-    ? ((1.8 + Math.pow(s, 0.90) * 14.2) / vpScale)
+    ? ((0.15 + Math.pow(t, 1.05) * 15.85) / vpScale)
     : 0;
 
-  const baseDeadzone = 0.02 + s * 0.44;
+  const baseDeadzone = Math.pow(t, 1.15) * 0.45;
   const profileMinDeadzone = typeof stabCfg.minDeadzonePx === 'function'
     ? stabCfg.minDeadzonePx(s)
     : (stabCfg.minDeadzonePx || 0);
   const deadzone = Math.min(2.0, Math.max(profileMinDeadzone, baseDeadzone) / vpScale);
-  // Anti-tremolio stazionario attivo solo a punta ferma (es. hold-to-snap su iPad)
-  const restDeadzone = Math.min(2.4, Math.max(deadzone, (stabCfg.restDeadzoneMinPx || 1.38) / vpScale));
+  // Anti-tremolio stazionario con curva Hill S-shaped: pressoché nullo a live=1..5, pieno nella fascia 45..100
+  const restMax = Math.min(2.4, Math.max(deadzone, (stabCfg.restDeadzoneMinPx || 1.38) / vpScale));
+  const t16 = Math.pow(t, 1.6);
+  const k16 = Math.pow(0.11, 1.6);
+  const restHill = _clamp01((t16 / (t16 + k16)) * (1 + k16));
+  const restDeadzone = deadzone + restHill * Math.max(0, restMax - deadzone);
 
   return {
     mode: isLazy ? 'lazy-string' : 'one-euro',

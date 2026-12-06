@@ -90,8 +90,8 @@ describe('ink-calibration: cross-device pressure normalization & curve', () => {
 });
 
 describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', () => {
-  it('suppresses stationary micro-tremor jitter when smoothing > 0 across low, medium and high levels (iPad 120Hz hold)', () => {
-    for (const smoothing of [0.01, 0.15, 0.50, 0.65, 0.85]) {
+  it('suppresses stationary micro-tremor jitter smoothly across medium-to-high levels without locking tiny details at 1%', () => {
+    for (const smoothing of [0.50, 0.65, 0.85]) {
       const stab = createStrokeStabilizer({ x: 100, y: 100, pressure: 0.4, timeStamp: 1000 });
       let acceptedCount = 0;
       for (let i = 1; i <= 40; i++) {
@@ -106,6 +106,11 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
       }
       assert.equal(acceptedCount, 0, `stationary iPad hold tremor must not draw jitter lines at smoothing=${smoothing}`);
     }
+
+    // A live=1% non deve bloccare i dettagli fini (< 0.15px lag su piccoli cambi di direzione)
+    const live1 = getStabilizerParams(0.01, 1.0, 'desktop', false);
+    assert.ok(live1.restDeadzone < 0.05, `live=1% restDeadzone must stay near zero (got ${live1.restDeadzone})`);
+    assert.ok(live1.minCutoff > 25, `live=1% minCutoff must stay nearly transparent (got ${live1.minCutoff})`);
   });
 
   it('tracks fast strokes closely and reduces high-frequency wobble compared to smoothing=0', () => {
@@ -261,8 +266,9 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     assert.ok(computeSegmentSteps(18, 0.25) >= 4);
     assert.ok(computeSegmentSteps(25, 0.80) >= 5);
 
-    assert.ok(computeCurveWeight(0.01) >= 0.86 && computeCurveWeight(0.01) < computeCurveWeight(1));
-    assert.ok(computeCurveWeight(0.50) > 0.90 && computeCurveWeight(1.0) === 1.0);
+    assert.ok(computeCurveWeight(0.01) > 0 && computeCurveWeight(0.01) < 0.20, 'low smoothing=1% Catmull-Rom weight must start gently near 0');
+    assert.ok(computeCurveWeight(0.01) < computeCurveWeight(0.25) && computeCurveWeight(0.25) < computeCurveWeight(0.50));
+    assert.ok(computeCurveWeight(0.50) > 0.60 && computeCurveWeight(1.0) === 1.0);
 
     const cCurve = {};
     const cOut = {};
@@ -480,9 +486,9 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
   });
 
   it('optimizes stabilizer behavior per platform (ios near-zero lag, desktop sharp corner, android irregular dt, zero hold tremor on all)', () => {
-    // 1. Stationary hold tremor = 0 accepted across ios, android, desktop
+    // 1. Stationary hold tremor = 0 accepted across ios, android, desktop at active stabilization
     for (const platform of ['ios', 'android', 'desktop']) {
-      for (const smoothing of [0.05, 0.35, 0.75]) {
+      for (const smoothing of [0.45, 0.65, 0.85]) {
         const stab = createStrokeStabilizer({ x: 200, y: 200, pressure: 0.4, timeStamp: 1000 }, { platform });
         let accepted = 0;
         for (let i = 1; i <= 30; i++) {

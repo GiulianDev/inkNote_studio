@@ -238,4 +238,46 @@ describe('post-smoothing: Automatico (Ibrido), Scrittura, e Disegno (Fluido)', (
     const midY = polyFast[Math.floor(polyFast.length / 2)].y;
     assert.ok(midY < 101.2, `Centripetal Catmull-Rom densification should curve above flat chord y=102 (got ${midY})`);
   });
+
+  it('scales gently at low slider values (post=5%) without warping drawn curves or letters', () => {
+    const smoothArc = [];
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24;
+      smoothArc.push({
+        x: 30 + t * 180,
+        y: 160 - Math.sin(t * Math.PI) * 36 + (i % 2 === 0 ? 0.15 : -0.15),
+        pressure: 0.5,
+        speed: 1.6,
+        pointerType: 'pen',
+        timeStamp: 1000 + i * 16.67
+      });
+    }
+
+    const distToPolyline = (q, poly) => {
+      let best = Infinity;
+      for (let i = 1; i < poly.length; i++) {
+        const a = poly[i - 1];
+        const b = poly[i];
+        const abx = b.x - a.x;
+        const aby = b.y - a.y;
+        const lenSq = abx * abx + aby * aby;
+        const u = lenSq > 1e-8 ? Math.max(0, Math.min(1, ((q.x - a.x) * abx + (q.y - a.y) * aby) / lenSq)) : 0;
+        const px = a.x + abx * u;
+        const py = a.y + aby * u;
+        const d = Math.hypot(q.x - px, q.y - py);
+        if (d < best) best = d;
+      }
+      return best;
+    };
+
+    for (const algorithm of SMOOTHING_ALGORITHMS) {
+      const out5 = computePostSmoothedPoints(smoothArc, { smoothness: 0.05, algorithm, platform: 'desktop' });
+      let maxDrift = 0;
+      for (const q of out5) {
+        const d = distToPolyline(q, smoothArc);
+        if (d > maxDrift) maxDrift = d;
+      }
+      assert.ok(maxDrift < 0.25, `algorithm=${algorithm} at post=5% must stay almost 1:1 (maxDrift=${maxDrift}px)`);
+    }
+  });
 });
