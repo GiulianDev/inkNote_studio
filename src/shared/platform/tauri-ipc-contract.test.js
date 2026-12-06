@@ -97,6 +97,10 @@ describe('Tauri IPC contract between desktop-bridge.js and src-tauri/src/lib.rs'
     assert.doesNotMatch(wf, /tauriScript:\s*'npm run tauri --'/);
     assert.doesNotMatch(wf, /releaseName:\s*'[^']*'\$\{\{|'\s*&&/);
 
+    assert.match(wf, /npm run version:sync[\s\S]*npx --yes tsx --test/);
+    const relWf = fs.readFileSync(path.join(ROOT_DIR, '.github/workflows/release.yml'), 'utf8');
+    assert.match(relWf, /npm run version:sync[\s\S]*npx --yes tsx --test/);
+
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
     assert.equal(tauriConf.version, pkg.version);
     const lockPath = path.join(ROOT_DIR, 'package-lock.json');

@@ -1,5 +1,9 @@
 # InkNote Studio — Changelog
 
+## v0.5.3 — 2026-12-06
+- **Allineamento automatico versioni prima dei test e build CI (`.github/workflows/desktop-release.yml`, `.github/workflows/release.yml`, `tauri-ipc-contract.test.js`)**:
+  - Aggiunto lo step `npm run version:sync` (`scripts/sync-release.mjs`) subito dopo `npm ci` in entrambi i workflow GitHub, così `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `src/shared/release/release-info.js` risultano sempre allineati alla versione di `package.json` prima dei test unitari e della build.
+
 ## v0.5.2 — 2026-12-06
 - **Nomi descrittivi dei filtri post-tratto senza riferimenti ad app esterne (`toolbar.html`, `post-smoothing.js`, `ALGORITMO_SCRITTURA.md`)**:
   - Sostituite nel selettore `#smoothingAlgoSelect` e nei tooltip dello strumento le etichette dei tre metodi di arrotondamento con voci sintetiche orientate all'uso reale: **Scrittura (Ibrido)**, **Tratto naturale** e **Disegno (Fluido)**.

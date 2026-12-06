@@ -2,17 +2,24 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.2",
-  "builtAt": "2026-12-06T12:48:33.710Z",
+  "version": "0.5.3",
+  "builtAt": "2026-12-06T12:56:10.367Z",
   "date": "2026-12-06",
   "currentNotes": [
-    "**Nomi descrittivi dei filtri post-tratto senza riferimenti ad app esterne (`toolbar.html`, `post-smoothing.js`, `ALGORITMO_SCRITTURA.md`)**:",
-    "Sostituite nel selettore `#smoothingAlgoSelect` e nei tooltip dello strumento le etichette dei tre metodi di arrotondamento con voci sintetiche orientate all'uso reale: **Scrittura (Ibrido)**, **Tratto naturale** e **Disegno (Fluido)**.",
-    "Aggiornato `ALGORITMO_SCRITTURA.md` rimuovendo i nomi di applicazioni terze dalla descrizione degli algoritmi."
+    "**Allineamento automatico versioni prima dei test e build CI (`.github/workflows/desktop-release.yml`, `.github/workflows/release.yml`, `tauri-ipc-contract.test.js`)**:",
+    "Aggiunto lo step `npm run version:sync` (`scripts/sync-release.mjs`) subito dopo `npm ci` in entrambi i workflow GitHub, così `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `src/shared/release/release-info.js` risultano sempre allineati alla versione di `package.json` prima dei test unitari e della build."
   ],
-  "notesSourceVersion": "0.5.2",
+  "notesSourceVersion": "0.5.3",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.3",
+      "date": "2026-12-06",
+      "items": [
+        "**Allineamento automatico versioni prima dei test e build CI (`.github/workflows/desktop-release.yml`, `.github/workflows/release.yml`, `tauri-ipc-contract.test.js`)**:",
+        "Aggiunto lo step `npm run version:sync` (`scripts/sync-release.mjs`) subito dopo `npm ci` in entrambi i workflow GitHub, così `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `src/shared/release/release-info.js` risultano sempre allineati alla versione di `package.json` prima dei test unitari e della build."
+      ]
+    },
     {
       "version": "0.5.2",
       "date": "2026-12-06",

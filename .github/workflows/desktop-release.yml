@@ -52,6 +52,9 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
+      - name: Sync release versions from package.json
+        run: npm run version:sync
+
       - name: Run JS unit tests
         shell: bash
         run: find src -name '*.test.js' | sort | xargs npx --yes tsx --test
