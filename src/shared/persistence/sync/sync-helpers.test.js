@@ -43,10 +43,11 @@ test('sanitizeToolbarSettingsForCloud strips undefined and preserves paperColor/
     patternColor: null,
     lineAngleOrigin: 'y',
     tools: {
-      pen: { color: '#112233', width: 5, opacity: undefined, style: 'dashed', stabilization: 65, smoothing: 20, smoothingAlgorithm: 'polynomial' }
+      pen: { color: '#112233', width: 5, opacity: undefined, style: 'dashed', stabilization: 65, lazyString: true, smoothing: 20, smoothingAlgorithm: 'polynomial' }
     },
     text: { fontFamily: 'mono', fontSize: 99, color: undefined },
     stabilization: 40,
+    lazyString: false,
     smoothing: 75,
     smoothingAlgorithm: 'gaussian',
     extraUnknownProp: 'should_not_leak',
@@ -61,12 +62,15 @@ test('sanitizeToolbarSettingsForCloud strips undefined and preserves paperColor/
   assert.equal(cleaned.tools.pen.opacity, 1.0);
   assert.equal(cleaned.tools.pen.style, 'dashed');
   assert.equal(cleaned.tools.pen.stabilization, 65);
+  assert.equal(cleaned.tools.pen.lazyString, true);
   assert.equal(cleaned.tools.pen.smoothing, 20);
   assert.equal(cleaned.tools.pen.smoothingAlgorithm, 'polynomial');
   assert.equal(cleaned.stabilization, 40);
+  assert.equal(cleaned.lazyString, false);
   assert.equal(cleaned.smoothing, 75);
   assert.equal(cleaned.smoothingAlgorithm, 'gaussian');
   assert.equal(cleaned.tools.marker.stabilization, 40);
+  assert.equal(cleaned.tools.marker.lazyString, false);
   assert.equal(cleaned.tools.marker.smoothing, 75);
   assert.equal(cleaned.tools.marker.smoothingAlgorithm, 'gaussian');
   assert.equal(cleaned.text.fontFamily, 'mono');
@@ -78,6 +82,7 @@ test('sanitizeToolbarSettingsForCloud strips undefined and preserves paperColor/
   assert.equal(sanitizeToolbarSettingsForCloud({ lineAngleOrigin: 'invalid' }).lineAngleOrigin, 'x');
   assert.equal(sanitizeToolbarSettingsForCloud({ smoothingAlgorithm: 'invalid' }).smoothingAlgorithm, 'auto');
   assert.equal(sanitizeToolbarSettingsForCloud({ smoothingAlgorithm: 'auto' }).smoothingAlgorithm, 'auto');
+  assert.equal(sanitizeToolbarSettingsForCloud({ lazyString: 1 }).tools.pencil.lazyString, true);
   assert.equal(cleaned.showMargins, true);
   assert.equal(sanitizeToolbarSettingsForCloud({ showMargins: false }).showMargins, false);
 

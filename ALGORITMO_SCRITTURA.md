@@ -1,6 +1,6 @@
-# Algoritmo di scrittura in InkNote Studio (`v0.5.4`)
+# Algoritmo di scrittura in InkNote Studio (`v0.5.5`)
 
-Questo documento descrive in dettaglio l'intera pipeline di scrittura a mano libera in InkNote Studio: dalla cattura dell'evento grezzo del puntatore fino al rendering finale su pagina e all'offload in Web Worker, passando per la **deduplica a centroide indipendente dallo zoom**, il filtro live **One Euro Filter 2D isotropico**, i **3 filtri post-tratto separati per scopo** (**Automatico (Ibrido)**, **Scrittura**, **Disegno (Fluido)**) con adattamento alla velocità, la **protezione geometrica totale di forme e frecce (`smoothing: 0`)**, la modalità **bypass puro a `0%`**, l'opzione **Auto-range pressione stilo** e i profili dedicati per **Windows/Surface**, **iPadOS/iOS** e **Android**.
+Questo documento descrive in dettaglio l'intera pipeline di scrittura a mano libera in InkNote Studio: dalla cattura dell'evento grezzo del puntatore fino al rendering finale su pagina e all'offload in Web Worker, passando per la **deduplica a centroide indipendente dallo zoom**, il filtro live continuo **One Euro Filter 2D isotropico** con **Effetto cordino (Lazy String) opzionale**, i **3 filtri post-tratto separati per scopo** (**Automatico (Ibrido)**, **Scrittura**, **Disegno (Fluido)**) con adattamento alla velocità, la **protezione geometrica totale di forme e frecce (`smoothing: 0`)**, la modalità **bypass puro a `0%`**, l'opzione **Auto-range pressione stilo** e i profili dedicati per **Windows/Surface**, **iPadOS/iOS** e **Android**.
 
 ---
 
@@ -79,12 +79,11 @@ $$f_c = f_{\min} + \beta \cdot \|\vec{v}_{\text{filt}}\|_2 + k_{\text{fast}} \cd
   - **Quando si accelera o si affronta una cuspide veloce** (`> 140 px/s`), $f_c$ sale istantaneamente con $(\beta + k_{\text{fast}}) \cdot v$, mantenendo il lag sub-pixel (`< 1 px`) senza tagliare gli angoli;
   - **Discretizzazione FOH e isotropia 2D**: nessuna differenza di risposta tra `60 Hz` (Surface) e `120/240 Hz` (iPadOS/Android) e nessuna asimmetria tra X, Y e diagonali a 45°; la cuspide di una `L` resta nitida.
 
-| Fascia | Valore slider | Modalità (`mode`) | $f_{\min}$ base (`minCutoff`) | $\beta$ base | $k_{\text{fast}}$ (`>140 px/s`) | $d_{\text{cutoff}}$ | Note comportamentali |
+| Valore slider | Modalità (`mode`) | $f_{\min}$ base (`minCutoff`) | $\beta$ base | $k_{\text{fast}}$ (`>140 px/s`) | $d_{\text{cutoff}}$ | Cordino (`lazyRadius`) | Note comportamentali |
 |---|---|---|---|---|---|---|---|
-| **0%** | `0` (`< 0.5%`) | `bypass` | $\infty$ | `0` | `0` | `1.0 Hz` | **Bypass puro 1:1**: zero filtro One Euro, zero smorzatore lento, zero lag. |
-| **1–30%** | `1..30` | `precision` | `12.0 → 3.2 Hz` | `0.42 → 0.068` | `0.28 → 0.20` | `4.2 → 3.0 Hz` | Riduce micro-tremolii fini mantenendo latenza quasi zero. |
-| **31–65%** | `31..65` | `balanced` | `3.2 → 1.75 Hz` | `0.068 → 0.032` | `0.20 → 0.11` | `3.0 → 2.2 Hz` | Taglia le oscillazioni lente MPP su diagonali e corsivo mantenendo angoli nitidi. |
-| **66–100%** | `66..100` | `calligraphic` | `1.75 → 0.75 Hz` | `0.032 → 0.010` | `0.11 → 0.00` | `2.2 → 1.4 Hz` | Massima stabilità calligrafica e linee lunghe ultra-ferme. |
+| **0%** (`< 0.5%`) | `bypass` | $\infty$ | `0` | `0` | `1.0 Hz` | `0` | **Bypass puro 1:1**: zero filtro One Euro, zero cordino, zero lag. |
+| **1–100%** *(default off)* | `one-euro` | `12.0 → 0.75 Hz` *(curva continua $C^\infty$)* | `0.42 → 0.010` | `0.28 → 0.00` | `4.2 → 1.4 Hz` | `0` | Curva unica fluida senza scaglioni artificiali, ideale per scrittura naturale e reattiva. |
+| **1–100%** *(con **Effetto cordino** attivo)* | `lazy-string` | `12.0 → 0.75 Hz` | `0.42 → 0.010` | `0.28 → 0.00` | `4.2 → 1.4 Hz` | `1.8..16.0 px / zoom` | Modalità tavoletta grafica O(1): blocca i tremolii dentro il raggio `R` e completa dolcemente la coda al rilascio (`flushTail`) in base alla velocità (`> 35 px/s`), sospendendo la prediction davanti alla punta. |
 
 *(Su `iosProfile`, $f_{\min}$, $\beta$ e $k_{\text{fast}}$ sono moltiplicati per `cutoffScale = 1.35` per la reattività Apple Pencil sul vetro 120/240 Hz; `androidProfile` usa `1.08`; `desktopProfile` usa `1.0`.)*
 

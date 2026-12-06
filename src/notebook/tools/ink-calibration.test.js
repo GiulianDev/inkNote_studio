@@ -180,28 +180,37 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     assert.ok(lag1 <= lag15 && lag15 <= lag50 && lag50 <= lag90, 'lag/damping progression must be monotonic across tiers');
   });
 
-  it('exposes 4 distinct O(1) stabilizer tiers (bypass, precision, balanced, calligraphic) with monotonic lag progression', () => {
-    const tBypass = getStabilizerParams(0, 1.0);
-    const tLow1 = getStabilizerParams(0.01, 1.0);
-    const tLow30 = getStabilizerParams(0.30, 1.0);
-    const tMid31 = getStabilizerParams(0.31, 1.0);
-    const tMid65 = getStabilizerParams(0.65, 1.0);
-    const tCall66 = getStabilizerParams(0.66, 1.0);
-    const tMax100 = getStabilizerParams(1.0, 1.0);
+  it('exposes continuous O(1) One Euro curve (bypass + one-euro) and optional lazy-string cord mode', () => {
+    const tBypass = getStabilizerParams(0, 1.0, 'desktop', false);
+    const tLow1 = getStabilizerParams(0.01, 1.0, 'desktop', false);
+    const tLow30 = getStabilizerParams(0.30, 1.0, 'desktop', false);
+    const tMid31 = getStabilizerParams(0.31, 1.0, 'desktop', false);
+    const tMid65 = getStabilizerParams(0.65, 1.0, 'desktop', false);
+    const tCall66 = getStabilizerParams(0.66, 1.0, 'desktop', false);
+    const tMax100 = getStabilizerParams(1.0, 1.0, 'desktop', false);
+    const tLazy70 = getStabilizerParams(0.70, 1.0, 'desktop', true);
+    const tLazyZoom2 = getStabilizerParams(0.70, 2.0, 'desktop', true);
 
     assert.equal(tBypass.mode, 'bypass');
-    assert.equal(tLow1.mode, 'precision');
-    assert.equal(tLow30.mode, 'precision');
-    assert.equal(tMid31.mode, 'balanced');
-    assert.equal(tMid65.mode, 'balanced');
-    assert.equal(tCall66.mode, 'calligraphic');
-    assert.equal(tMax100.mode, 'calligraphic');
+    assert.equal(tLow1.mode, 'one-euro');
+    assert.equal(tLow30.mode, 'one-euro');
+    assert.equal(tMid31.mode, 'one-euro');
+    assert.equal(tMid65.mode, 'one-euro');
+    assert.equal(tCall66.mode, 'one-euro');
+    assert.equal(tMax100.mode, 'one-euro');
+    assert.equal(tLazy70.mode, 'lazy-string');
+
+    assert.equal(tLow1.lazyRadius, 0);
+    assert.equal(tMax100.lazyRadius, 0);
+    assert.ok(tLazy70.lazyRadius >= 8 && tLazy70.lazyRadius <= 15);
+    assert.ok(Math.abs(tLazyZoom2.lazyRadius - tLazy70.lazyRadius * 0.5) < 1e-6, 'lazyRadius scales inversely with viewport scale');
 
     assert.ok(tLow1.deadzone < 0.05, 'slider=1 deadzone must start near zero instead of jumping');
-    assert.ok(tLow1.liveBlend < tLow30.liveBlend && tLow30.liveBlend < tMid65.liveBlend && tMid65.liveBlend < tMax100.liveBlend);
-    assert.ok(tLow1.maxLiveShift < tLow30.maxLiveShift && tLow30.maxLiveShift < tMid65.maxLiveShift && tMid65.maxLiveShift < tMax100.maxLiveShift);
-    assert.ok(tMid65.maxLiveShift <= 1.5, `balanced tier maxLiveShift stays low-lag <= 1.5px (got ${tMid65.maxLiveShift}px)`);
-    assert.ok(tMax100.emaPull > 0.35 && tMax100.maxLiveShift > 3.5, 'calligraphic tier unlocks intentional lazy-string pull near 100%');
+    assert.ok(tLow1.minCutoff > tLow30.minCutoff && tLow30.minCutoff > tMid31.minCutoff && tMid31.minCutoff > tMid65.minCutoff && tMid65.minCutoff > tCall66.minCutoff && tCall66.minCutoff > tMax100.minCutoff);
+    assert.ok(tLow1.beta > tLow30.beta && tLow30.beta > tMid65.beta && tMid65.beta > tMax100.beta);
+    // Verifica continuità ai vecchi confini 30%/65%
+    assert.ok(tLow30.minCutoff - tMid31.minCutoff < 0.25);
+    assert.ok(tMid65.minCutoff - tCall66.minCutoff < 0.15);
 
     const stabBal = createStrokeStabilizer({ x: 100, y: 100, pressure: 0.5, timeStamp: 1000 }, { platform: 'desktop' });
     const p1 = stabBal.filterPoint({ x: 112, y: 100, pressure: 0.5, timeStamp: 1016 }, { stabilization: 0.60, smoothing: 0, scale: 1 });
@@ -852,6 +861,74 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     const errBalanced = runTier(0.45);
     const errCalligraphic = runTier(0.95);
     assert.ok(errCalligraphic < errBalanced * 0.65, `calligraphic 95% must smooth heavy wobble much stronger than balanced 45% (${errCalligraphic} vs ${errBalanced})`);
+  });
+
+  it('holds jitter inside lazy-string radius and completes release tail smoothly based on exit speed', () => {
+    const cfg = getStabilizerParams(0.80, 1.0, 'desktop', true);
+    const R = cfg.lazyRadius;
+    assert.ok(R > 10);
+
+    // 1. Movimenti dentro R restano bloccati (zero tremolio sul posto)
+    const lazyStab = createStrokeStabilizer({ x: 100, y: 100, pressure: 0.6, timeStamp: 1000 }, { platform: 'desktop' });
+    const inside = lazyStab.filterPoint({ x: 100 + R * 0.5, y: 100 + 3, pressure: 0.6, timeStamp: 1016 }, {
+      stabilization: 0.80, scale: 1.0, lazyString: true
+    });
+    assert.equal(inside.accepted, false);
+
+    // 2. Uscita rapida (> 35 px/s): tira il cordino e flushTail completa dolcemente verso la punta reale
+    let lastAccepted = { x: 100, y: 100 };
+    let prevAccepted = null;
+    for (let i = 1; i <= 8; i++) {
+      const res = lazyStab.filterPoint({
+        x: 100 + i * 14,
+        y: 100,
+        pressure: 0.6,
+        timeStamp: 1016 + i * 16.67
+      }, { stabilization: 0.80, scale: 1.0, lazyString: true });
+      if (res.accepted) {
+        prevAccepted = lastAccepted;
+        lastAccepted = { x: res.x, y: res.y };
+      }
+    }
+    const rawTipX = 100 + 8 * 14; // 212
+    assert.ok(lastAccepted.x < rawTipX - 3, `Cord must trail behind pen tip while drawing (${lastAccepted.x} < ${rawTipX})`);
+
+    const fastTail = lazyStab.flushTail({
+      lazyString: true,
+      stabilization: 0.80,
+      scale: 1.0,
+      speedPx: 14,
+      prevPoint: prevAccepted
+    });
+    assert.ok(fastTail.length >= 2, 'Fast lift-off must emit smooth quadratic catch-up points');
+    assert.ok(fastTail[fastTail.length - 1].x > rawTipX - 1.5, 'Fast catch-up must reach pen tip cleanly');
+    assert.ok(fastTail[fastTail.length - 1].pressure < 0.6, 'Release tail gently tapers exit pressure');
+
+    // 3. Stacco lento da fermo: non scatta in avanti
+    const slowStab = createStrokeStabilizer({ x: 100, y: 100, pressure: 0.6, timeStamp: 1000 }, { platform: 'desktop' });
+    let slowLast = { x: 100, y: 100 };
+    let slowPrev = null;
+    for (let i = 1; i <= 4; i++) {
+      const r = slowStab.filterPoint({ x: 100 + i * 12, y: 100, pressure: 0.6, timeStamp: 1000 + i * 400 }, {
+        stabilization: 0.80, scale: 1.0, lazyString: true
+      });
+      if (r.accepted) {
+        slowPrev = slowLast;
+        slowLast = { x: r.x, y: r.y };
+      }
+    }
+    // Pausa lunga con micro-spostamento dentro R prima dello stacco
+    slowStab.filterPoint({ x: 100 + 48 + 3, y: 100, pressure: 0.6, timeStamp: 3000 }, {
+      stabilization: 0.80, scale: 1.0, lazyString: true
+    });
+    const slowTail = slowStab.flushTail({
+      lazyString: true,
+      stabilization: 0.80,
+      scale: 1.0,
+      speedPx: 0.2,
+      prevPoint: slowPrev
+    });
+    assert.equal(slowTail.length, 0, 'Stationary slow lift-off must not jump across cord radius');
   });
 });
 

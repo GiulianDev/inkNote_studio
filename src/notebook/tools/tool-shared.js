@@ -152,7 +152,8 @@ function _processPointerPoint(rawPoint, pageData) {
 
   const filt = stroke._stabilizer.filterPoint(rawPoint, {
     stabilization: state.stabilization,
-    scale: viewport.scale
+    scale: viewport.scale,
+    lazyString: stroke.lazyString !== undefined ? !!stroke.lazyString : !!state.lazyString
   });
   if (!filt.accepted) return;
 

@@ -2,23 +2,30 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.4",
-  "builtAt": "2026-12-06T15:14:48.978Z",
+  "version": "0.5.5",
+  "builtAt": "2026-12-06T15:30:53.074Z",
   "date": "2026-12-06",
   "currentNotes": [
-    "**Filtri post-tratto separati per scopo (`auto` / `hybrid` / `polynomial`) & rilevamento automatico scrittura/disegno (`post-smoothing.js`, `stroke-geometry.js`, `toolbar.html`, `toolbar-settings.js`, `state.js`, `ink.js`, `render.worker.js`, `serialization*.js`, `sync-helpers.js`)**:",
-    "Riorganizzato il selettore `#smoothingAlgoSelect` su tre strategie orientate all'uso reale con nuovo default **Automatico (Ibrido)** (`'auto'`):",
-    "**`auto` — Automatico (Ibrido)** *(default)*: classificatore geometrico O(n) a zero allocazioni (`classifyStrokeIntent`) che instrada automaticamente i tratti compatti/articolati (scrittura e corsivo) al filtro morbido **Scrittura** e gli archi/linee ampie e sinuose al filtro **Disegno (Fluido)**.",
-    "**`hybrid` — Scrittura**: filtro delicato e fedele per lettere ed occhielli stretti (tolleranza Bézier contenuta fino a `~1.93 px` invece di `4.55 px`, protezione cuspidi su `5 px` e pre-pulizia calibrata sulla velocità). Migrazione automatica trasparente dal valore legacy `'gaussian'` a `'hybrid'` in toolbar, mantenendo compatibilità di deserializzazione/Cloud Sync.",
-    "**`polynomial` — Disegno (Fluido)**: interpolazione polinomiale ortogonale di Chebyshev (`deg 3..5`) stile vettoriale per curve da tavoletta grafica con protezione spigoli e split ricorsivo di sicurezza.",
-    "Eliminate le discontinuità a scaglioni (`0.35 / 0.65`) in `computeRelaxWeight`, `buildGaussianSmoothedPoints` e `post-smoothing.js`, sostituite con curve matematiche continue su tutto l'intervallo `0..100`.",
-    "Aggiunta gestione adattiva della velocità reale (`pt.speed`): densificazione con raccordo curvo *Centripetal Catmull-Rom* sui segmenti radi e veloci (`60 Hz`, nessuna corda piatta) e micro-pulizia adattata sui tratti lenti tremolanti.",
-    "**Documentazione & Release `v0.5.4` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
-    "Aggiornata la documentazione tecnica in `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.4` su Web e Desktop Tauri."
+    "**Stabilizzatore live continuo (`1..100`) & nuovo toggle opzionale «Effetto cordino (Disegno)» (`ink-calibration.js`, `tool-shared.js`, `ink.js`, `toolbar.html`, `toolbar.js`, `toolbar-settings.js`, `ui-bindings.js`, `editor.js`, `state.js`, `sync-helpers.js`)**:",
+    "Sostituite nel filtro live **One Euro Filter 2D** le 3 fasce artificiali (`precision` / `balanced` / `calligraphic`) con un'unica **curva continua $C^\\infty$ su `1..100`** (mantenendo il **bypass puro 1:1 a `0%`**) e rimossi i parametri morti residui, per garantire scrittura sempre naturale senza tagli di lettere né scatti.",
+    "Aggiunto nel popover strumento il toggle per-strumento **Effetto cordino (Disegno)** (`#lazyStringToggle`, disattivato di default e sincronizzato via Cloud Sync): quando abilitato attiva un vero cordino virtuale O(1) (`lazyRadius` scalato con lo slider e lo zoom), sospende la preview predittiva davanti alla punta per evitare sfarfallii e completa dolcemente la coda residua al sollevamento dello stilo (`flushTail`) in base alla velocità reale d'uscita (raccordo curvo tangente ad arco sugli stacchi rapidi, nessuna chiusura su pause o micro-uncini da fermo).",
+    "**Documentazione & Release `v0.5.5` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Aggiornato `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.5` su Web e Desktop Tauri."
   ],
-  "notesSourceVersion": "0.5.4",
+  "notesSourceVersion": "0.5.5",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.5",
+      "date": "2026-12-06",
+      "items": [
+        "**Stabilizzatore live continuo (`1..100`) & nuovo toggle opzionale «Effetto cordino (Disegno)» (`ink-calibration.js`, `tool-shared.js`, `ink.js`, `toolbar.html`, `toolbar.js`, `toolbar-settings.js`, `ui-bindings.js`, `editor.js`, `state.js`, `sync-helpers.js`)**:",
+        "Sostituite nel filtro live **One Euro Filter 2D** le 3 fasce artificiali (`precision` / `balanced` / `calligraphic`) con un'unica **curva continua $C^\\infty$ su `1..100`** (mantenendo il **bypass puro 1:1 a `0%`**) e rimossi i parametri morti residui, per garantire scrittura sempre naturale senza tagli di lettere né scatti.",
+        "Aggiunto nel popover strumento il toggle per-strumento **Effetto cordino (Disegno)** (`#lazyStringToggle`, disattivato di default e sincronizzato via Cloud Sync): quando abilitato attiva un vero cordino virtuale O(1) (`lazyRadius` scalato con lo slider e lo zoom), sospende la preview predittiva davanti alla punta per evitare sfarfallii e completa dolcemente la coda residua al sollevamento dello stilo (`flushTail`) in base alla velocità reale d'uscita (raccordo curvo tangente ad arco sugli stacchi rapidi, nessuna chiusura su pause o micro-uncini da fermo).",
+        "**Documentazione & Release `v0.5.5` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornato `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.5` su Web e Desktop Tauri."
+      ]
+    },
     {
       "version": "0.5.4",
       "date": "2026-12-06",

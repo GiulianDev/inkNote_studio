@@ -30,10 +30,10 @@ export function normalizeSmoothingAlgorithm(v) {
 export const DEFAULT_TOOLBAR_SETTINGS = {
   activeTool: 'marker',
   tools: {
-    pen:         { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
-    pencil:      { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
-    marker:      { color: '#000000', width: 3, opacity: 0.9, style: 'solid', stabilization: 30, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
-    highlighter: { color: HIGHLIGHTER_DEFAULT_COLOR, width: 3, opacity: 0.35, style: 'solid', stabilization: 30, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM }
+    pen:         { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, lazyString: false, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
+    pencil:      { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, lazyString: false, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
+    marker:      { color: '#000000', width: 3, opacity: 0.9, style: 'solid', stabilization: 30, lazyString: false, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
+    highlighter: { color: HIGHLIGHTER_DEFAULT_COLOR, width: 3, opacity: 0.35, style: 'solid', stabilization: 30, lazyString: false, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM }
   },
   eraserSize: 3,
   eraserMode: 'stroke',
@@ -50,6 +50,7 @@ export const DEFAULT_TOOLBAR_SETTINGS = {
   snapMathSymbols: true,
   snapGreekLetters: true,
   stabilization: 30,
+  lazyString: false,
   smoothing: 50,
   smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM,
   compactMode: false,
@@ -138,9 +139,13 @@ function _syncRuntime() {
   const resolvedAlgorithm = (conf && typeof conf.smoothingAlgorithm === 'string')
     ? conf.smoothingAlgorithm
     : (_current.smoothingAlgorithm ?? DEFAULT_SMOOTHING_ALGORITHM);
+  const resolvedLazy = (conf && typeof conf.lazyString === 'boolean')
+    ? conf.lazyString
+    : !!_current.lazyString;
   state.smoothing          = resolvedSmoothing / 100;
   state.smoothingAlgorithm = normalizeSmoothingAlgorithm(resolvedAlgorithm);
   state.stabilization      = resolvedStabilization / 100;
+  state.lazyString         = !!resolvedLazy;
   state.compactMode   = !!_current.compactMode;
   state.eraserSize   = _current.eraserSize;
   state.eraserMode   = _current.eraserMode;
@@ -206,6 +211,7 @@ function _normalize(raw) {
   const legacyAlgo = normalizeSmoothingAlgorithm(raw?.smoothingAlgorithm);
   const legacyStabFallback = raw?.smoothing === 0 ? 0 : DEFAULT_TOOLBAR_SETTINGS.stabilization;
   const legacyStabilization = _clampSmoothing(raw?.stabilization, legacyStabFallback);
+  const legacyLazyString = !!raw?.lazyString;
 
   for (const name of ['pen', 'pencil', 'marker']) {
     const rawTool = (raw && raw.tools && raw.tools[name]) || null;
@@ -219,6 +225,7 @@ function _normalize(raw) {
         : _defaultOpacityFor(name),
       style: _normalizeStyle(t.style),
       stabilization: _clampSmoothing(rawTool?.stabilization, toolStabFallback),
+      lazyString: typeof rawTool?.lazyString === 'boolean' ? rawTool.lazyString : legacyLazyString,
       smoothing: _clampSmoothing(rawTool?.smoothing, legacySmoothing),
       smoothingAlgorithm: rawTool?.smoothingAlgorithm !== undefined
         ? normalizeSmoothingAlgorithm(rawTool.smoothingAlgorithm)
@@ -237,6 +244,7 @@ function _normalize(raw) {
       : _defaultOpacityFor('highlighter'),
     style: _normalizeStyle(hl.style),
     stabilization: _clampSmoothing(rawHl?.stabilization, hlStabFallback),
+    lazyString: typeof rawHl?.lazyString === 'boolean' ? rawHl.lazyString : legacyLazyString,
     smoothing: _clampSmoothing(rawHl?.smoothing, legacySmoothing),
     smoothingAlgorithm: rawHl?.smoothingAlgorithm !== undefined
       ? normalizeSmoothingAlgorithm(rawHl.smoothingAlgorithm)
@@ -301,6 +309,9 @@ function _normalize(raw) {
   merged.stabilization   = activeConfForSmoothing
     ? activeConfForSmoothing.stabilization
     : legacyStabilization;
+  merged.lazyString      = activeConfForSmoothing
+    ? !!activeConfForSmoothing.lazyString
+    : legacyLazyString;
   merged.recentColors = Array.isArray(merged.recentColors) ? merged.recentColors.slice() : [];
 
   merged.paperColor   = _normalizeHexOrNull(merged.paperColor);
@@ -387,6 +398,7 @@ export function getToolbarSettingsForSave() {
     snapMathSymbols:  _current.snapMathSymbols,
     snapGreekLetters: _current.snapGreekLetters,
     stabilization:      _current.stabilization,
+    lazyString:         !!_current.lazyString,
     smoothing:          _current.smoothing,
     smoothingAlgorithm: _current.smoothingAlgorithm,
     compactMode:        _current.compactMode,
@@ -476,6 +488,24 @@ export function updateToolbarSettings(partial, opts = {}) {
     }
   }
 
+  if (typeof patch.lazyString === 'boolean') {
+    const nextLazy = patch.lazyString;
+    const prevToolLazy = !!_current.tools?.[_activeTool]?.lazyString;
+    const passedToolConf = patch.tools && patch.tools[_activeTool];
+    const activeToolConf = passedToolConf || _current.tools?.[_activeTool];
+    const toolLazyExplicitlyChanged =
+      passedToolConf &&
+      typeof passedToolConf.lazyString === 'boolean' &&
+      passedToolConf.lazyString !== prevToolLazy;
+    if (activeToolConf && !toolLazyExplicitlyChanged) {
+      patch.tools = {
+        ..._current.tools,
+        ...(patch.tools || {}),
+        [_activeTool]: { ...activeToolConf, lazyString: nextLazy }
+      };
+    }
+  }
+
   const changedKeys = Object.keys(patch);
   if (changedKeys.length > 0) {
     _current = _normalize({ ..._current, ...patch, activeTool: _activeTool });
@@ -490,6 +520,9 @@ export function updateToolbarSettings(partial, opts = {}) {
     }
     if (activeConf && typeof activeConf.stabilization === 'number') {
       _current.stabilization = activeConf.stabilization;
+    }
+    if (activeConf && typeof activeConf.lazyString === 'boolean') {
+      _current.lazyString = activeConf.lazyString;
     }
   }
 

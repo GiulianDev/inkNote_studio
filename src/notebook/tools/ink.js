@@ -74,6 +74,7 @@ export function beginInkStroke(point, pageData = null) {
     opacity: state.currentOpacity != null ? state.currentOpacity : 1.0,
     style: state.currentStyle || 'solid',
     stabilization: state.stabilization,
+    lazyString: !!state.lazyString,
     smoothing: state.smoothing,
     smoothingAlgorithm: state.smoothingAlgorithm || 'auto',
     captureScale: viewport.scale || 1.0,
@@ -222,7 +223,7 @@ export function moveInkStroke(pageData, e) {
   pushPointsToBatch(points);
   scheduleFlush(pageData);
 
-  if (e.pointerType === 'pen' && !state.scribbleMode) {
+  if (e.pointerType === 'pen' && !state.scribbleMode && !(state.lazyString && state.stabilization >= 0.005)) {
     const predicted = isPredictionSupported(e) ? e.getPredictedEvents() : null;
     const pending = getPendingBatchPoints();
     const latestStrokePt = state.currentStroke?.points?.length
@@ -264,6 +265,19 @@ export function endInkStroke(pageData) {
 
   const stroke = state.currentStroke;
   const pts = stroke.points;
+
+  if (stroke.lazyString && pts.length >= 2 && stroke._stabilizer && typeof stroke._stabilizer.flushTail === 'function') {
+    const tailPts = stroke._stabilizer.flushTail({
+      lazyString: true,
+      stabilization: stroke.stabilization != null ? stroke.stabilization : state.stabilization,
+      scale: viewport.scale,
+      speedPx: stroke._emaSpeed || pts[pts.length - 1].speed || 0,
+      prevPoint: pts[pts.length - 2]
+    });
+    for (let i = 0; i < tailPts.length; i++) {
+      pts.push(tailPts[i]);
+    }
+  }
 
   const extraStrokes = [];
   let snapped = false;

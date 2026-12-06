@@ -115,6 +115,7 @@ export function sanitizeToolbarSettingsForCloud(raw) {
     : 'auto';
   const topStabFallback = src.smoothing === 0 ? 0 : 30;
   const topStabilization = _clampInt(src.stabilization, 0, 100, topStabFallback);
+  const topLazyString = !!src.lazyString;
 
   const sanitizeTool = (name, defaultColor, defaultOpacity) => {
     const t = (rawTools[name] && typeof rawTools[name] === 'object') ? rawTools[name] : {};
@@ -123,12 +124,14 @@ export function sanitizeToolbarSettingsForCloud(raw) {
       ? t.smoothingAlgorithm
       : topSmoothingAlgorithm;
     const toolStabFallback = (t.smoothing === 0 && src.stabilization === undefined) ? 0 : topStabilization;
+    const toolLazyString = typeof t.lazyString === 'boolean' ? t.lazyString : topLazyString;
     return {
       color: normalizeHexColor(t.color, defaultColor),
       width: _clampFloat(t.width, 1, 25, 3),
       opacity: _clampFloat(t.opacity, 0.1, 1.0, defaultOpacity),
       style: SYNC_VALID_STYLES.includes(t.style) ? t.style : 'solid',
       stabilization: _clampInt(t.stabilization, 0, 100, toolStabFallback),
+      lazyString: toolLazyString,
       smoothing: toolSmoothing,
       smoothingAlgorithm: toolSmoothingAlgorithm
     };
@@ -186,6 +189,7 @@ export function sanitizeToolbarSettingsForCloud(raw) {
     snapMathSymbols,
     snapGreekLetters,
     stabilization: topStabilization,
+    lazyString: topLazyString,
     smoothing: topSmoothing,
     smoothingAlgorithm: topSmoothingAlgorithm,
     compactMode: false,

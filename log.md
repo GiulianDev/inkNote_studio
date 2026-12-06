@@ -1,5 +1,12 @@
 # InkNote Studio — Changelog
 
+## v0.5.5 — 2026-12-06
+- **Stabilizzatore live continuo (`1..100`) & nuovo toggle opzionale «Effetto cordino (Disegno)» (`ink-calibration.js`, `tool-shared.js`, `ink.js`, `toolbar.html`, `toolbar.js`, `toolbar-settings.js`, `ui-bindings.js`, `editor.js`, `state.js`, `sync-helpers.js`)**:
+  - Sostituite nel filtro live **One Euro Filter 2D** le 3 fasce artificiali (`precision` / `balanced` / `calligraphic`) con un'unica **curva continua $C^\infty$ su `1..100`** (mantenendo il **bypass puro 1:1 a `0%`**) e rimossi i parametri morti residui, per garantire scrittura sempre naturale senza tagli di lettere né scatti.
+  - Aggiunto nel popover strumento il toggle per-strumento **Effetto cordino (Disegno)** (`#lazyStringToggle`, disattivato di default e sincronizzato via Cloud Sync): quando abilitato attiva un vero cordino virtuale O(1) (`lazyRadius` scalato con lo slider e lo zoom), sospende la preview predittiva davanti alla punta per evitare sfarfallii e completa dolcemente la coda residua al sollevamento dello stilo (`flushTail`) in base alla velocità reale d'uscita (raccordo curvo tangente ad arco sugli stacchi rapidi, nessuna chiusura su pause o micro-uncini da fermo).
+- **Documentazione & Release `v0.5.5` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:
+  - Aggiornato `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.5` su Web e Desktop Tauri.
+
 ## v0.5.4 — 2026-12-06
 - **Filtri post-tratto separati per scopo (`auto` / `hybrid` / `polynomial`) & rilevamento automatico scrittura/disegno (`post-smoothing.js`, `stroke-geometry.js`, `toolbar.html`, `toolbar-settings.js`, `state.js`, `ink.js`, `render.worker.js`, `serialization*.js`, `sync-helpers.js`)**:
   - Riorganizzato il selettore `#smoothingAlgoSelect` su tre strategie orientate all'uso reale con nuovo default **Automatico (Ibrido)** (`'auto'`):

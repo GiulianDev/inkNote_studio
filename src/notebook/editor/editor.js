@@ -533,6 +533,13 @@ function applyToolbarControlsToUI() {
   if (stabSlider) stabSlider.value = activeStabilization;
   if (stabLabel)  stabLabel.innerText = activeStabilization;
 
+  const lazyToggle = document.getElementById('lazyStringToggle');
+  if (lazyToggle) {
+    lazyToggle.checked = (conf && typeof conf.lazyString === 'boolean')
+      ? conf.lazyString
+      : !!s.lazyString;
+  }
+
   const activeSmoothing = (conf && typeof conf.smoothing === 'number')
     ? conf.smoothing
     : s.smoothing;

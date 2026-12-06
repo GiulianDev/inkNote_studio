@@ -142,6 +142,8 @@ export const state = {
   snapShapes: true,
   /** @type {number} 0..1 (frazione dello slider 0..100 stabilizzazione live anti-tremolio) */
   stabilization: 0.30,
+  /** @type {boolean} effetto cordino / lazy string opzionale sullo stabilizzatore live */
+  lazyString: false,
   /** @type {number} 0..1 (frazione dello slider 0..100 arrotondamento post-tratto) */
   smoothing: 0.5,
   /** @type {'auto'|'hybrid'|'polynomial'} algoritmo di arrotondamento post-tratto */

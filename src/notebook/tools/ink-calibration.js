@@ -408,14 +408,14 @@ export function samplePressureCurve(params, steps = 28) {
 }
 
 // ============================================================
-// STABILIZZATORE LIVE 2D ONE EURO FILTER A 4 SCAGLIONI O(1)
-//   - 0          (`bypass`):       puro 1:1 senza alcun filtro né smorzatore lento
-//   - 0.01..0.30 (`precision`):    One Euro reattivo (minCutoff alto, beta alto) -> micro-tremolii ridotti senza lag
-//   - 0.31..0.65 (`balanced`):     One Euro bilanciato -> taglia oscillazioni lente MPP mantenendo angoli L nitidi
-//   - 0.66..1.00 (`calligraphic`): One Euro morbido (minCutoff basso, beta basso) -> curve fluide ultra-stabili
+// STABILIZZATORE LIVE 2D ONE EURO FILTER CONTINUO O(1) + LAZY STRING OPZIONALE
+//   - 0% (`bypass`):         tracciamento puro 1:1 senza alcun filtro né lag
+//   - 1..100% (`one-euro`):   curva unica continua senza scaglioni per scrittura naturale
+//   - `lazyString=true`:      aggiunge un vero cordino virtuale O(1) di raggio R (2..16 px
+//                             scalati con lo zoom) con completamento dolce al rilascio
 // ============================================================
 
-export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform = 'desktop') {
+export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform = 'desktop', lazyString = false) {
   const s = _clamp01(stabilization == null ? 0.30 : stabilization);
   const vpScale = Math.max(0.25, Number.isFinite(scale) ? scale : 1.0);
   const profile = getDeviceProfile(platform);
@@ -432,10 +432,8 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
       fastSlope: 0,
       dCutoff: 1.0,
       cutoffScale: 1.0,
-      liveBlend: 0,
-      maxLiveShift: 0,
-      emaPull: 0,
-      slowMaxShift: 0,
+      lazyString: false,
+      lazyRadius: 0,
       deadzone: 0.01,
       restDeadzone: 0.01,
       pressureNewWeight: 0.80,
@@ -445,49 +443,18 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
 
   // iOS Apple Pencil 120/240Hz è leggermente più reattivo per lag percettivo minimo sul vetro
   const cutoffScale = plat === 'ios' ? 1.35 : (plat === 'android' ? 1.08 : 1.0);
-  const platBlendScale = stabCfg.gaussianBlendScale;
-  const platShiftScale = stabCfg.gaussianShiftScale;
+  const t = _clamp01((s - 0.005) / 0.995);
 
-  let mode;
-  let minCutoff;
-  let beta;
-  let fastSlope;
-  let dCutoff;
-  let liveBlend;
-  let maxLiveShift;
-  let emaPull;
+  // Curva unica C-infinito su 1..100 senza salti artificiali alle vecchie soglie 30%/65%
+  const minCutoff = 12.0 * Math.pow(0.45 / 12.0, Math.pow(t, 0.95));
+  const beta = 0.44 * Math.pow(0.0048 / 0.44, Math.pow(t, 1.25));
+  const fastSlope = 0.28 * Math.pow(Math.max(0, 1 - t * t), 1.5);
+  const dCutoff = 4.2 - t * 2.8;
 
-  if (s <= 0.30) {
-    mode = 'precision';
-    const t = _clamp01((s - 0.005) / 0.295);
-    minCutoff = 12.0 * Math.pow(3.2 / 12.0, t); // 12.0 Hz -> 3.2 Hz
-    beta = 0.42 * Math.pow(0.068 / 0.42, t);     // 0.42 -> 0.068
-    fastSlope = 0.28 - t * 0.08;                 // reattività su tratti rapidi (>140 px/s) senza aprire tremolio lento
-    dCutoff = 4.2 - t * 1.2;                     // 4.2 -> 3.0 Hz
-    liveBlend = (0.04 + t * 0.18) * platBlendScale;
-    maxLiveShift = ((0.24 + t * 0.42) * platShiftScale) / vpScale;
-    emaPull = 0;
-  } else if (s <= 0.65) {
-    mode = 'balanced';
-    const t = _clamp01((s - 0.30) / 0.35);
-    minCutoff = 3.2 * Math.pow(1.75 / 3.2, t);   // 3.2 Hz -> 1.75 Hz
-    beta = 0.068 * Math.pow(0.032 / 0.068, t);   // 0.068 -> 0.032
-    fastSlope = 0.20 * Math.pow(0.11 / 0.20, t);
-    dCutoff = 3.0 - t * 0.8;                     // 3.0 -> 2.2 Hz
-    liveBlend = (0.22 + t * 0.24) * platBlendScale;
-    maxLiveShift = ((0.66 + t * 0.69) * platShiftScale) / vpScale;
-    emaPull = 0;
-  } else {
-    mode = 'calligraphic';
-    const t = _clamp01((s - 0.65) / 0.35);
-    minCutoff = 1.75 * Math.pow(0.75 / 1.75, t); // 1.75 Hz -> 0.75 Hz
-    beta = 0.032 * Math.pow(0.010 / 0.032, t);   // 0.032 -> 0.010
-    fastSlope = 0.11 * (1 - t);
-    dCutoff = 2.2 - t * 0.8;                     // 2.2 -> 1.4 Hz
-    liveBlend = (0.46 + t * 0.26) * platBlendScale;
-    maxLiveShift = ((1.35 + t * 2.85) * platShiftScale) / vpScale;
-    emaPull = 0.08 + t * 0.38;
-  }
+  const isLazy = !!lazyString;
+  const lazyRadius = isLazy
+    ? ((1.8 + Math.pow(s, 0.90) * 14.2) / vpScale)
+    : 0;
 
   const baseDeadzone = 0.02 + s * 0.44;
   const profileMinDeadzone = typeof stabCfg.minDeadzonePx === 'function'
@@ -498,7 +465,7 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
   const restDeadzone = Math.min(2.4, Math.max(deadzone, (stabCfg.restDeadzoneMinPx || 1.38) / vpScale));
 
   return {
-    mode,
+    mode: isLazy ? 'lazy-string' : 'one-euro',
     platform: plat,
     s,
     minCutoff: minCutoff * cutoffScale,
@@ -506,10 +473,8 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
     fastSlope: fastSlope * cutoffScale,
     dCutoff,
     cutoffScale,
-    liveBlend,
-    maxLiveShift,
-    emaPull,
-    slowMaxShift: 0,
+    lazyString: isLazy,
+    lazyRadius,
     deadzone,
     restDeadzone,
     pressureNewWeight: 0.78 - s * 0.24,
@@ -520,10 +485,8 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
 /**
  * Crea uno stabilizzatore stateful per un singolo tratto, indipendente dallo strumento.
  * Implementa un **One Euro Filter 2D isotropico** O(1) con discretizzazione continua esatta
- * First-Order Hold (FOH) su rampa lineare `[prevRaw, currRaw]` e derivata vettoriale `(edx, edy)`:
- *   - A 0% (`bypass`): tracciamento puro 1:1 senza alcun ritardo o smorzatore nascosto.
- *   - Con filtro attivo: azzera lo sfasamento tra 60Hz, 120Hz e 240Hz (lag continuo `v * τ` identico)
- *     e abbatte il micro-tremolio ondulatorio preservando gli angoli netti (`L`, `V`).
+ * First-Order Hold (FOH) su rampa lineare `[prevInput, currInput]`, più cordino virtuale
+ * opzionale (`lazyString`) con chiusura dolce guidata dalla velocità (`flushTail`).
  */
 export function createStrokeStabilizer(initialPoint = null, {
   platform = 'desktop',
@@ -546,6 +509,11 @@ export function createStrokeStabilizer(initialPoint = null, {
   let moveCount = 0;
   let lastRawX = 0;
   let lastRawY = 0;
+  let lastInputX = 0;
+  let lastInputY = 0;
+  let anchorX = 0;
+  let anchorY = 0;
+  let hasLazyUsed = false;
   let lastFilteredX = 0;
   let lastFilteredY = 0;
   let edx = 0;
@@ -553,6 +521,9 @@ export function createStrokeStabilizer(initialPoint = null, {
   let lastAcceptX = 0;
   let lastAcceptY = 0;
   let lastPressure = 0.5;
+  let lastTiltX = 0;
+  let lastTiltY = 0;
+  let lastPointerType = 'pen';
   let lastRawTs = 0;
   let observedDtMs = (Number.isFinite(dtMsHint) && dtMsHint >= 3 && dtMsHint <= 34)
     ? dtMsHint
@@ -575,6 +546,10 @@ export function createStrokeStabilizer(initialPoint = null, {
     moveCount = 0;
     lastRawX = initialPoint.x;
     lastRawY = initialPoint.y;
+    lastInputX = initialPoint.x;
+    lastInputY = initialPoint.y;
+    anchorX = initialPoint.x;
+    anchorY = initialPoint.y;
     lastFilteredX = initialPoint.x;
     lastFilteredY = initialPoint.y;
     edx = 0;
@@ -582,6 +557,9 @@ export function createStrokeStabilizer(initialPoint = null, {
     lastAcceptX = initialPoint.x;
     lastAcceptY = initialPoint.y;
     lastPressure = initialPoint.pressure != null ? initialPoint.pressure : 0.5;
+    lastTiltX = initialPoint.tiltX || 0;
+    lastTiltY = initialPoint.tiltY || 0;
+    lastPointerType = initialPoint.pointerType || 'pen';
     lastRawTs = initTs;
     _pushRing(initialPoint.x, initialPoint.y, 0);
   }
@@ -610,12 +588,12 @@ export function createStrokeStabilizer(initialPoint = null, {
       }
     },
 
-    filterPoint(rawPoint, { stabilization, smoothing, scale = 1.0, platform: overridePlat = null } = {}) {
+    filterPoint(rawPoint, { stabilization, smoothing, scale = 1.0, platform: overridePlat = null, lazyString = false } = {}) {
       const level = stabilization !== undefined
         ? stabilization
         : (smoothing !== undefined ? smoothing : 0.30);
       const vpScale = Math.max(0.25, Number.isFinite(scale) ? scale : 1.0);
-      const cfg = getStabilizerParams(level, vpScale, overridePlat || defaultPlatform);
+      const cfg = getStabilizerParams(level, vpScale, overridePlat || defaultPlatform, lazyString);
       const ts = Number.isFinite(rawPoint.timeStamp) ? rawPoint.timeStamp : 0;
 
       if (!hasInit) {
@@ -624,6 +602,10 @@ export function createStrokeStabilizer(initialPoint = null, {
         moveCount = 0;
         lastRawX = rawPoint.x;
         lastRawY = rawPoint.y;
+        lastInputX = rawPoint.x;
+        lastInputY = rawPoint.y;
+        anchorX = rawPoint.x;
+        anchorY = rawPoint.y;
         lastFilteredX = rawPoint.x;
         lastFilteredY = rawPoint.y;
         edx = 0;
@@ -631,6 +613,9 @@ export function createStrokeStabilizer(initialPoint = null, {
         lastAcceptX = rawPoint.x;
         lastAcceptY = rawPoint.y;
         lastPressure = rawPoint.pressure != null ? rawPoint.pressure : 0.5;
+        lastTiltX = rawPoint.tiltX || 0;
+        lastTiltY = rawPoint.tiltY || 0;
+        lastPointerType = rawPoint.pointerType || 'pen';
         lastRawTs = ts > 0 ? ts : 0;
         _pushRing(rawPoint.x, rawPoint.y, 0);
         return {
@@ -659,19 +644,18 @@ export function createStrokeStabilizer(initialPoint = null, {
         lastRawTs = ts;
       }
 
-      const prevRawX = lastRawX;
-      const prevRawY = lastRawY;
-      const rawDx = rawPoint.x - prevRawX;
-      const rawDy = rawPoint.y - prevRawY;
-      const stepRaw = Math.hypot(rawDx, rawDy);
-      cumArc += stepRaw;
       lastRawX = rawPoint.x;
       lastRawY = rawPoint.y;
-      _pushRing(rawPoint.x, rawPoint.y, cumArc);
-      moveCount++;
+      if (Number.isFinite(rawPoint.tiltX)) lastTiltX = rawPoint.tiltX;
+      if (Number.isFinite(rawPoint.tiltY)) lastTiltY = rawPoint.tiltY;
+      if (rawPoint.pointerType) lastPointerType = rawPoint.pointerType;
 
       // Fascia 0 (stabilization=0): tracciamento puro 1:1 senza alcun filtro né smorzatore lento
       if (cfg.mode === 'bypass') {
+        lastInputX = rawPoint.x;
+        lastInputY = rawPoint.y;
+        anchorX = rawPoint.x;
+        anchorY = rawPoint.y;
         _blendPressure(rawPoint, cfg, effectiveDtMs);
         const outX = rawPoint.x;
         const outY = rawPoint.y;
@@ -701,6 +685,48 @@ export function createStrokeStabilizer(initialPoint = null, {
         };
       }
 
+      // Effetto cordino (Lazy String) opzionale: trattiene la traccia finché la penna
+      // resta dentro il cerchio di raggio `lazyRadius`, poi tira il capo lungo la corda tesa.
+      let inputX = rawPoint.x;
+      let inputY = rawPoint.y;
+      if (cfg.lazyRadius > 0) {
+        hasLazyUsed = true;
+        const adx = rawPoint.x - anchorX;
+        const ady = rawPoint.y - anchorY;
+        const ad = Math.hypot(adx, ady);
+        if (ad <= cfg.lazyRadius) {
+          // La punta si muove dentro il cerchio del cordino o è in pausa: smorza la velocità filtrata verso 0
+          const slackDtSec = _clamp((Number.isFinite(rawDtMs) ? rawDtMs : effectiveDtMs) * 0.001, 0.002, 1.0);
+          const alphaDecay = 1 - Math.exp(-slackDtSec * 2 * Math.PI * cfg.dCutoff);
+          edx *= (1 - alphaDecay);
+          edy *= (1 - alphaDecay);
+          _blendPressure(rawPoint, cfg, effectiveDtMs);
+          return {
+            accepted: false,
+            x: lastAcceptX,
+            y: lastAcceptY,
+            pressure: lastPressure,
+            distFromAccepted: 0,
+            dtMs: effectiveDtMs
+          };
+        }
+        inputX = rawPoint.x - (adx / ad) * cfg.lazyRadius;
+        inputY = rawPoint.y - (ady / ad) * cfg.lazyRadius;
+        anchorX = inputX;
+        anchorY = inputY;
+      }
+
+      const prevInputX = lastInputX;
+      const prevInputY = lastInputY;
+      const inputDx = inputX - prevInputX;
+      const inputDy = inputY - prevInputY;
+      const stepInput = Math.hypot(inputDx, inputDy);
+      cumArc += stepInput;
+      lastInputX = inputX;
+      lastInputY = inputY;
+      _pushRing(inputX, inputY, cumArc);
+      moveCount++;
+
       // Valuta progressione curva su span fisico minimo (indipendente dagli Hz del digitizer)
       const minLegArc = Math.max(0.45, cfg.deadzone * 0.9);
       let midSlot = -1;
@@ -719,29 +745,33 @@ export function createStrokeStabilizer(initialPoint = null, {
       if (midSlot < 0 && ringLen >= 2) midSlot = (ringHead - 1 + RING_CAP) % RING_CAP;
       if (farSlot < 0 && ringLen >= 3) farSlot = (ringHead - 2 + RING_CAP) % RING_CAP;
 
-      const distRaw = Math.hypot(rawPoint.x - lastAcceptX, rawPoint.y - lastAcceptY);
+      const distInput = Math.hypot(inputX - lastAcceptX, inputY - lastAcceptY);
       let isProgressiveCurve = false;
       if (midSlot >= 0 && farSlot >= 0 && midSlot !== farSlot) {
         const v1x = ringX[midSlot] - ringX[farSlot];
         const v1y = ringY[midSlot] - ringY[farSlot];
-        const v2x = rawPoint.x - ringX[midSlot];
-        const v2y = rawPoint.y - ringY[midSlot];
-        const span2 = Math.hypot(rawPoint.x - ringX[farSlot], rawPoint.y - ringY[farSlot]);
+        const v2x = inputX - ringX[midSlot];
+        const v2y = inputY - ringY[midSlot];
+        const span2 = Math.hypot(inputX - ringX[farSlot], inputY - ringY[farSlot]);
         isProgressiveCurve = (v1x * v2x + v1y * v2y > 0) &&
           span2 >= Math.max(0.75, cfg.deadzone * 1.8);
       }
-      const isResting = !isProgressiveCurve && distRaw < cfg.restDeadzone;
+      // Con il cordino attivo il blocco stazionario è già garantito dal raggio R
+      const isResting = cfg.lazyRadius > 0
+        ? false
+        : (!isProgressiveCurve && distInput < cfg.restDeadzone);
 
       const dtSec = Math.max(0.002, effectiveDtMs * 0.001);
-      // Velocità istantanea in pixel schermo / sec (invariante rispetto a zoom e refresh Hz)
-      const vx = (rawDx * vpScale) / dtSec;
-      const vy = (rawDy * vpScale) / dtSec;
+      const velDtSec = rawDtMs > 50 ? _clamp(rawDtMs * 0.001, dtSec, 1.0) : dtSec;
+      // Velocità istantanea in pixel schermo / sec (invariante rispetto a zoom e refresh Hz, fedele anche dopo pause)
+      const vx = (inputDx * vpScale) / velDtSec;
+      const vy = (inputDy * vpScale) / velDtSec;
 
       if (moveCount === 1) {
         edx = vx;
         edy = vy;
       } else {
-        const alphaD = 1 - Math.exp(-dtSec * 2 * Math.PI * cfg.dCutoff);
+        const alphaD = 1 - Math.exp(-velDtSec * 2 * Math.PI * cfg.dCutoff);
         edx += (vx - edx) * alphaD;
         edy += (vy - edy) * alphaD;
       }
@@ -753,8 +783,8 @@ export function createStrokeStabilizer(initialPoint = null, {
       const phi = a < 1e-4 ? (1 - 0.5 * a + (a * a) / 6) : ((1 - e) / a);
 
       // Soluzione analitica First-Order Hold: convessa (e, 1-phi, phi-e > 0) con lag continuo v*tau invariante agli Hz
-      const filteredX = e * lastFilteredX + (1 - phi) * rawPoint.x + (phi - e) * prevRawX;
-      const filteredY = e * lastFilteredY + (1 - phi) * rawPoint.y + (phi - e) * prevRawY;
+      const filteredX = e * lastFilteredX + (1 - phi) * inputX + (phi - e) * prevInputX;
+      const filteredY = e * lastFilteredY + (1 - phi) * inputY + (phi - e) * prevInputY;
 
       _blendPressure(rawPoint, cfg, effectiveDtMs);
 
@@ -766,7 +796,7 @@ export function createStrokeStabilizer(initialPoint = null, {
           x: filteredX,
           y: filteredY,
           pressure: lastPressure,
-          distFromAccepted: distRaw,
+          distFromAccepted: distInput,
           dtMs: effectiveDtMs
         };
       }
@@ -797,6 +827,75 @@ export function createStrokeStabilizer(initialPoint = null, {
         distFromAccepted: dist,
         dtMs: effectiveDtMs
       };
+    },
+
+    /**
+     * Completa dolcemente al sollevamento dello stilo (`pointerup`) l'eventuale coda residua
+     * lasciata dal cordino (`lazyString`), modulando il recupero sulla velocità d'uscita:
+     *   - stacco lento/fermo (<= 35 px/s) -> nessuno scatto sulla punta
+     *   - stacco fluido/veloce -> arco quadratico tangente in 2–5 punti verso `lastRaw`
+     */
+    flushTail({ lazyString = false, stabilization = 0.30, scale = 1.0, speedPx = 0, prevPoint = null } = {}) {
+      if (!hasInit || !hasLazyUsed || !lazyString || stabilization < 0.005) return [];
+      const gx = lastRawX - lastAcceptX;
+      const gy = lastRawY - lastAcceptY;
+      const gapLen = Math.hypot(gx, gy);
+      if (gapLen < 1.25) return [];
+
+      const vpScale = Math.max(0.25, Number.isFinite(scale) ? scale : 1.0);
+      const speedFromCord = Math.hypot(edx, edy);
+      const speedFromEma = (Number.isFinite(speedPx) ? speedPx : 0) * 60 * vpScale;
+      const vScreen = moveCount >= 2 ? speedFromCord : Math.max(speedFromCord, speedFromEma);
+      if (vScreen <= 35) return [];
+
+      // Guardia anti-uncino: se lo stilo è tornato indietro allo stacco rispetto alla tangente, non chiudere
+      let tx = gx / gapLen;
+      let ty = gy / gapLen;
+      if (prevPoint) {
+        const dx = lastAcceptX - prevPoint.x;
+        const dy = lastAcceptY - prevPoint.y;
+        const tLen = Math.hypot(dx, dy);
+        if (tLen > 0.5) {
+          const ux = dx / tLen;
+          const uy = dy / tLen;
+          const dot = ux * tx + uy * ty;
+          if (dot < -0.15) return [];
+          tx = ux * 0.65 + tx * 0.35;
+          ty = uy * 0.65 + ty * 0.35;
+          const blendLen = Math.hypot(tx, ty) || 1;
+          tx /= blendLen;
+          ty /= blendLen;
+        }
+      }
+
+      const catchRatio = _clamp((vScreen - 35) / 280, 0.15, 1.0);
+      const reach = gapLen * catchRatio;
+      const p0x = lastAcceptX;
+      const p0y = lastAcceptY;
+      const p2x = p0x + (gx / gapLen) * reach;
+      const p2y = p0y + (gy / gapLen) * reach;
+      const p1x = p0x + tx * (reach * 0.45);
+      const p1y = p0y + ty * (reach * 0.45);
+
+      const steps = Math.max(2, Math.min(5, Math.ceil(reach / 3.5)));
+      const out = [];
+      const baseSpeed = Number.isFinite(speedPx) ? speedPx : (vScreen / (60 * vpScale));
+      for (let k = 1; k <= steps; k++) {
+        const u = k / steps;
+        const inv = 1 - u;
+        out.push({
+          x: inv * inv * p0x + 2 * inv * u * p1x + u * u * p2x,
+          y: inv * inv * p0y + 2 * inv * u * p1y + u * u * p2y,
+          pressure: _clamp(lastPressure * (1 - 0.14 * catchRatio * u), 0.005, 1.0),
+          tiltX: lastTiltX,
+          tiltY: lastTiltY,
+          speed: baseSpeed * (1 - 0.12 * u),
+          pointerType: lastPointerType
+        });
+      }
+      lastAcceptX = p2x;
+      lastAcceptY = p2y;
+      return out;
     }
   };
 }

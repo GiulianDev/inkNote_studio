@@ -261,4 +261,22 @@ describe('toolbar-settings: activeTool & last-saved persistence', () => {
     assert.equal(invalidFallback.smoothingAlgorithm, 'auto');
     assert.equal(state.smoothingAlgorithm, 'auto');
   });
+
+  it('stores lazyString (Effetto cordino) independently per writing tool with false default', () => {
+    const def = initToolbarSettings(null);
+    assert.equal(def.lazyString, false);
+    assert.equal(state.lazyString, false);
+    assert.equal(def.tools.pen.lazyString, false);
+
+    updateToolbarSettings({ activeTool: 'pen', lazyString: true });
+    assert.equal(state.lazyString, true);
+    assert.equal(getToolbarSettingsForSave().tools.pen.lazyString, true);
+    assert.equal(getToolbarSettingsForSave().tools.marker.lazyString, false);
+
+    updateToolbarSettings({ activeTool: 'marker' });
+    assert.equal(state.lazyString, false);
+
+    updateToolbarSettings({ activeTool: 'pen' });
+    assert.equal(state.lazyString, true);
+  });
 });

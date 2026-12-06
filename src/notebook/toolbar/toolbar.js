@@ -1172,6 +1172,10 @@ function _syncToolConfigPopoverControls(toolName) {
   if (stabilizationSlider) stabilizationSlider.value = String(stabilizationVal);
   if (stabilizationLabel)  stabilizationLabel.innerText = String(stabilizationVal);
 
+  const lazyVal = typeof conf.lazyString === 'boolean' ? conf.lazyString : !!settings.lazyString;
+  const lazyToggle = document.getElementById('lazyStringToggle');
+  if (lazyToggle) lazyToggle.checked = !!lazyVal;
+
   const smoothingVal = typeof conf.smoothing === 'number'
     ? conf.smoothing
     : (settings.smoothing ?? 50);
@@ -1590,6 +1594,24 @@ export function updateStabilization(val) {
   _activateToolFromConfigPopover();
   const label = document.getElementById('stabilizationValue');
   if (label) label.innerText = intVal;
+}
+
+export function updateLazyString(enabled) {
+  const nextLazy = !!enabled;
+  const current = getToolbarSettings();
+  const toolName = _getToolForConfigUpdate();
+  const tool = current.tools?.[toolName];
+  if (tool) {
+    updateToolbarSettings({
+      lazyString: nextLazy,
+      tools: { ...current.tools, [toolName]: { ...tool, lazyString: nextLazy } }
+    });
+  } else {
+    updateToolbarSettings({ lazyString: nextLazy });
+  }
+  _activateToolFromConfigPopover();
+  const toggle = document.getElementById('lazyStringToggle');
+  if (toggle) toggle.checked = nextLazy;
 }
 
 export function updateSmoothing(val) {
