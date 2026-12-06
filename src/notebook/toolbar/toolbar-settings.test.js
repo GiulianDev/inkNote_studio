@@ -230,13 +230,13 @@ describe('toolbar-settings: activeTool & last-saved persistence', () => {
     assert.equal(state.showMargins, false);
   });
 
-  it('stores smoothingAlgorithm independently per writing tool with hybrid default and migration', () => {
+  it('stores smoothingAlgorithm independently per writing tool with auto default and legacy gaussian migration', () => {
     const def = initToolbarSettings(null);
-    assert.equal(def.smoothingAlgorithm, 'hybrid');
-    assert.equal(state.smoothingAlgorithm, 'hybrid');
-    assert.equal(def.tools.pen.smoothingAlgorithm, 'hybrid');
+    assert.equal(def.smoothingAlgorithm, 'auto');
+    assert.equal(state.smoothingAlgorithm, 'auto');
+    assert.equal(def.tools.pen.smoothingAlgorithm, 'auto');
 
-    // Migrazione da quaderno legacy con top-level smoothingAlgorithm ma senza campo per-tool
+    // Migrazione da quaderno legacy con top-level smoothingAlgorithm 'gaussian' -> 'hybrid' (Scrittura)
     const migrated = initToolbarSettings({
       activeTool: 'pen',
       smoothingAlgorithm: 'gaussian',
@@ -244,21 +244,21 @@ describe('toolbar-settings: activeTool & last-saved persistence', () => {
         pen: { color: '#000000', width: 3, opacity: 1, style: 'solid' }
       }
     });
-    assert.equal(migrated.tools.pen.smoothingAlgorithm, 'gaussian');
-    assert.equal(migrated.tools.marker.smoothingAlgorithm, 'gaussian');
-    assert.equal(state.smoothingAlgorithm, 'gaussian');
+    assert.equal(migrated.tools.pen.smoothingAlgorithm, 'hybrid');
+    assert.equal(migrated.tools.marker.smoothingAlgorithm, 'hybrid');
+    assert.equal(state.smoothingAlgorithm, 'hybrid');
 
-    // Aggiornamento indipendente su marker vs pencil + fallback per valore invalido
+    // Aggiornamento indipendente su marker vs pen + fallback per valore invalido
     updateToolbarSettings({ activeTool: 'marker', smoothingAlgorithm: 'polynomial' });
     assert.equal(state.smoothingAlgorithm, 'polynomial');
     assert.equal(getToolbarSettingsForSave().tools.marker.smoothingAlgorithm, 'polynomial');
-    assert.equal(getToolbarSettingsForSave().tools.pen.smoothingAlgorithm, 'gaussian');
+    assert.equal(getToolbarSettingsForSave().tools.pen.smoothingAlgorithm, 'hybrid');
 
     updateToolbarSettings({ activeTool: 'pen' });
-    assert.equal(state.smoothingAlgorithm, 'gaussian');
+    assert.equal(state.smoothingAlgorithm, 'hybrid');
 
     const invalidFallback = initToolbarSettings({ smoothingAlgorithm: 'unknown-algo' });
-    assert.equal(invalidFallback.smoothingAlgorithm, 'hybrid');
-    assert.equal(state.smoothingAlgorithm, 'hybrid');
+    assert.equal(invalidFallback.smoothingAlgorithm, 'auto');
+    assert.equal(state.smoothingAlgorithm, 'auto');
   });
 });

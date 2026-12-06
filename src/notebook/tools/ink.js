@@ -75,7 +75,7 @@ export function beginInkStroke(point, pageData = null) {
     style: state.currentStyle || 'solid',
     stabilization: state.stabilization,
     smoothing: state.smoothing,
-    smoothingAlgorithm: state.smoothingAlgorithm || 'hybrid',
+    smoothingAlgorithm: state.smoothingAlgorithm || 'auto',
     captureScale: viewport.scale || 1.0,
     inkParams: cloneInkParams(getPressureParams()),
     startTime: now,

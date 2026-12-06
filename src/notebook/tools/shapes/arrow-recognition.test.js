@@ -330,3 +330,61 @@ test('recognizes compact/fast arrows and U-curved 1-stroke arrows', () => {
   assert.equal(resU.isStraight, false);
   assert.ok(resU.dirY < -0.7, `Expected upward exit tangent, got dirY=${resU.dirY}`);
 });
+
+test('aligns 2-stroke and 3-stroke arrowheads with rendered _postSmoothCache curve instead of raw jittered points', () => {
+  const rawShaft = [];
+  const smoothedVisible = [];
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16;
+    const angle = Math.PI - t * (Math.PI * 0.5);
+    const jitter = (i > 0 && i < 16) ? (i % 2 === 0 ? 2.5 : -2.5) : 0;
+    rawShaft.push({
+      x: 240 + Math.cos(angle) * 100,
+      y: 100 + Math.sin(angle) * 100 + jitter,
+      pressure: 0.5
+    });
+  }
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24;
+    const angle = Math.PI - t * (Math.PI * 0.5);
+    smoothedVisible.push({
+      x: 240 + Math.cos(angle) * 100,
+      y: 100 + Math.sin(angle) * 100,
+      pressure: 0.5
+    });
+  }
+
+  const shaftStroke = {
+    points: rawShaft,
+    smoothing: 0.7,
+    _postSmoothCache: {
+      key: `${rawShaft.length}|70|polynomial|desktop|100`,
+      points: smoothedVisible
+    }
+  };
+
+  const tipPts = sampleVShape(
+    { x: 224, y: 188 },
+    { x: 240, y: 200 },
+    { x: 224, y: 212 }
+  );
+  const match2 = findArrowTipTarget(tipPts, [shaftStroke]);
+  assert.ok(match2, 'Expected 2-stroke match against _postSmoothCache curve');
+  assert.equal(match2.isStraight, false);
+  assert.ok(match2.target.dirX > 0.90, `Expected horizontal tangent from _postSmoothCache, got dirX=${match2.target.dirX}`);
+  assert.equal(match2.target.smoothedPoints.length, smoothedVisible.length);
+  assert.equal(match2.target.smoothedPoints[12].y, smoothedVisible[12].y);
+
+  // Stessa verifica per 3 tratti con wing1
+  const wing1 = { points: sampleLine(240, 200, 224, 186, 4) };
+  const wing2 = sampleLine(240, 200, 224, 214, 4);
+  const match3 = findThreeStrokeArrowTarget(wing2, [shaftStroke, wing1]);
+  assert.ok(match3, 'Expected 3-stroke match against _postSmoothCache curve');
+  assert.ok(match3.target.dirX > 0.90);
+
+  // Se la lunghezza grezza non combacia con la cache (_postSmoothCache stantia), deve fare fallback su points grezzi
+  shaftStroke._postSmoothCache.key = '99|70|polynomial|desktop|100';
+  const matchFallback = findArrowTipTarget(tipPts, [shaftStroke]);
+  assert.ok(matchFallback, 'Expected fallback match against raw shaft when cache key is stale');
+  assert.notEqual(matchFallback.target.smoothedPoints.length, smoothedVisible.length);
+});

@@ -7,6 +7,21 @@
  *   2. Freccia in 1 tratto continuo: asta dritta + doppia aletta finale.
  */
 
+function _getVisibleStrokePoints(stroke) {
+  if (!stroke || !Array.isArray(stroke.points)) return { points: null, isPreSmoothed: false };
+  const rawPts = stroke.points;
+  if (Number.isFinite(stroke.smoothing) && stroke.smoothing <= 0.005) {
+    return { points: rawPts, isPreSmoothed: false };
+  }
+  const cached = stroke._postSmoothCache;
+  if (cached && Array.isArray(cached.points) && cached.points.length >= 2) {
+    if (!cached.key || cached.key.startsWith(`${rawPts.length}|`)) {
+      return { points: cached.points, isPreSmoothed: cached.points !== rawPts };
+    }
+  }
+  return { points: rawPts, isPreSmoothed: false };
+}
+
 export function distSqPointToSegment(px, py, ax, ay, bx, by) {
   const dx = bx - ax;
   const dy = by - ay;
@@ -282,7 +297,8 @@ export function analyzeArrowShaftCandidate(points, {
   maxRmsBase = 4.5,
   maxRmsFactor = 0.038,
   minPathRatio = 0.92,
-  allowCurved = false
+  allowCurved = false,
+  preSmoothed = false
 } = {}) {
   if (!Array.isArray(points) || points.length < 2) return null;
   const first = points[0];
@@ -328,7 +344,9 @@ export function analyzeArrowShaftCandidate(points, {
   if (chordLen < 26 || chordRatio < 0.55) return null;
   if (!_isSmoothCurvedShaft(points)) return null;
 
-  const smoothed = smoothArrowShaftPoints(points, 4);
+  const smoothed = (preSmoothed && points.length >= 10)
+    ? points.map(p => ({ ...p }))
+    : (preSmoothed ? smoothArrowShaftPoints(points, 0) : smoothArrowShaftPoints(points, 4));
   const sFirst = smoothed[0];
   const sLast = smoothed[smoothed.length - 1];
   const endTan = computeShaftEndpointTangent(smoothed, false);
@@ -486,7 +504,7 @@ export function findArrowTipTarget(tipPoints, existingStrokes) {
 
   for (let i = existingStrokes.length - 1; i >= 0; i--) {
     const s = existingStrokes[i];
-    const pts = s && s.points;
+    const { points: pts, isPreSmoothed } = _getVisibleStrokePoints(s);
     if (!Array.isArray(pts) || pts.length < 2) continue;
 
     // Filtro O(1) senza scansione punti: distanza punta dagli estremi e corda minima
@@ -509,7 +527,8 @@ export function findArrowTipTarget(tipPoints, existingStrokes) {
       maxRmsBase: 5.0,
       maxRmsFactor: 0.045,
       minPathRatio: 0.88,
-      allowCurved: true
+      allowCurved: true,
+      preSmoothed: isPreSmoothed
     });
     if (!shaft) continue;
     if (shaft.pathLen < avgWing * 1.25 || shaft.chordLen < avgWing * 0.95) continue;
@@ -609,7 +628,7 @@ export function findThreeStrokeArrowTarget(newWingPoints, existingStrokes) {
   };
 
   for (let sIdx = existingStrokes.length - 1; sIdx >= startScan; sIdx--) {
-    const shaftPts = existingStrokes[sIdx]?.points;
+    const { points: shaftPts, isPreSmoothed } = _getVisibleStrokePoints(existingStrokes[sIdx]);
     if (!Array.isArray(shaftPts) || shaftPts.length < 2) continue;
 
     const shaft = analyzeArrowShaftCandidate(shaftPts, {
@@ -617,7 +636,8 @@ export function findThreeStrokeArrowTarget(newWingPoints, existingStrokes) {
       maxRmsBase: 5.0,
       maxRmsFactor: 0.045,
       minPathRatio: 0.88,
-      allowCurved: true
+      allowCurved: true,
+      preSmoothed: isPreSmoothed
     });
     if (!shaft) continue;
 
@@ -635,7 +655,8 @@ export function findThreeStrokeArrowTarget(newWingPoints, existingStrokes) {
 
       for (let wIdx = existingStrokes.length - 1; wIdx >= startScan; wIdx--) {
         if (wIdx === sIdx) continue;
-        const wingOld = _parseSingleWingBar(existingStrokes[wIdx]?.points);
+        const { points: oldWingPts } = _getVisibleStrokePoints(existingStrokes[wIdx]);
+        const wingOld = _parseSingleWingBar(oldWingPts);
         if (!wingOld) continue;
 
         const lenRatio = Math.min(wingOld.len, wingNew.len) / Math.max(wingOld.len, wingNew.len);
@@ -705,7 +726,7 @@ export function findImplicationArrowTarget(tipPoints, existingStrokes) {
   const startScan = Math.max(0, existingStrokes.length - 30);
   for (let i = existingStrokes.length - 1; i >= startScan; i--) {
     const s = existingStrokes[i];
-    const pts = s && s.points;
+    const { points: pts } = _getVisibleStrokePoints(s);
     if (!Array.isArray(pts) || pts.length < 2) continue;
     const cdx = pts[pts.length - 1].x - pts[0].x;
     const cdy = pts[pts.length - 1].y - pts[0].y;

@@ -143,6 +143,7 @@ export function trySnapToLine(stroke, cleanPts = null) {
   const cand = evaluateUltraStraightLineCandidate(cleanPts || stroke.points, { platform });
   if (!cand) return false;
   stroke.points = buildStraightLinePoints(cand.start, cand.end);
+  stroke.smoothing = 0;
   _invalidateStrokeCaches(stroke);
   return true;
 }
@@ -193,6 +194,7 @@ export function finalizePendingShape() {
         size: ps.size,
         opacity: ps.opacity != null ? ps.opacity : 1.0,
         style: ps.style || 'solid',
+        smoothing: 0,
         points: finalPts
       };
       if (ps.inkParams) newStroke.inkParams = ps.inkParams;
@@ -277,10 +279,12 @@ function detectImplicationArrow(stroke, pageData, cleanPts) {
   const barBStroke = pageData.strokes[match.barBIndex];
   if (barAStroke) {
     barAStroke.points = buildOpenPolylineStrokePoints(geom.barAEndpoints, 4);
+    barAStroke.smoothing = 0;
     _invalidateStrokeCaches(barAStroke);
   }
   if (barBStroke) {
     barBStroke.points = buildOpenPolylineStrokePoints(geom.barBEndpoints, 4);
+    barBStroke.smoothing = 0;
     _invalidateStrokeCaches(barBStroke);
   }
   if (pageData.canvas && pageData.ctx) {
@@ -294,6 +298,7 @@ function detectImplicationArrow(stroke, pageData, cleanPts) {
     geom.wingLen,
     geom.halfAngleDeg
   );
+  stroke.smoothing = 0;
   _invalidateStrokeCaches(stroke);
   showToast('Forma: Di conseguenza (⇒)', '⇒');
   triggerSnapAnimation(pageData);
@@ -325,12 +330,14 @@ function detectArrowTipOnLine(stroke, pageData, cleanPts) {
         dirY = dy / len;
       }
       shaftStroke.points = buildOpenPolylineStrokePoints([{ x: tail.x, y: tail.y }, finalEnd], 4);
+      shaftStroke.smoothing = 0;
       _invalidateStrokeCaches(shaftStroke);
       if (pageData.canvas && pageData.ctx) {
         redrawPageCanvas(pageData);
       }
     } else if (Array.isArray(match.target.smoothedPoints) && match.target.smoothedPoints.length >= 2) {
       shaftStroke.points = match.target.smoothedPoints;
+      shaftStroke.smoothing = 0;
       _invalidateStrokeCaches(shaftStroke);
       if (pageData.canvas && pageData.ctx) {
         redrawPageCanvas(pageData);
@@ -344,6 +351,7 @@ function detectArrowTipOnLine(stroke, pageData, cleanPts) {
     dirY,
     match.wingLen
   );
+  stroke.smoothing = 0;
   _invalidateStrokeCaches(stroke);
   showToast('Forma: Punta freccia', '➡️');
   triggerSnapAnimation(pageData);
@@ -376,9 +384,11 @@ function detectThreeStrokeArrow(stroke, pageData, cleanPts) {
         dirY = dy / len;
       }
       shaftStroke.points = buildOpenPolylineStrokePoints([{ x: tail.x, y: tail.y }, finalEnd], 4);
+      shaftStroke.smoothing = 0;
       _invalidateStrokeCaches(shaftStroke);
     } else if (Array.isArray(match.target.smoothedPoints) && match.target.smoothedPoints.length >= 2) {
       shaftStroke.points = match.target.smoothedPoints;
+      shaftStroke.smoothing = 0;
       _invalidateStrokeCaches(shaftStroke);
     }
   }
@@ -386,9 +396,11 @@ function detectThreeStrokeArrow(stroke, pageData, cleanPts) {
   const { w1, w2 } = _computeSymmetricArrowWingTips(finalEnd, dirX, dirY, match.wingLen);
   if (wing1Stroke) {
     wing1Stroke.points = buildOpenPolylineStrokePoints([w1, finalEnd], 6);
+    wing1Stroke.smoothing = 0;
     _invalidateStrokeCaches(wing1Stroke);
   }
   stroke.points = buildOpenPolylineStrokePoints([finalEnd, w2], 6);
+  stroke.smoothing = 0;
   _invalidateStrokeCaches(stroke);
 
   if (pageData.canvas && pageData.ctx) {
@@ -422,6 +434,7 @@ function detectSingleStrokeArrow(stroke, pageData, extraStrokes, cleanPts) {
     const wingLen = Math.max(10, Math.min(48, finalLen * 0.42, rawWingLen * 0.95));
 
     stroke.points = buildOpenPolylineStrokePoints([{ x: tail.x, y: tail.y }, finalTip], 4);
+    stroke.smoothing = 0;
     _invalidateStrokeCaches(stroke);
     const headStroke = {
       tool: stroke.tool,
@@ -429,6 +442,7 @@ function detectSingleStrokeArrow(stroke, pageData, extraStrokes, cleanPts) {
       size: stroke.size,
       opacity: stroke.opacity != null ? stroke.opacity : 1.0,
       style: stroke.style || 'solid',
+      smoothing: 0,
       points: buildSymmetricArrowHeadPoints(finalTip, fux, fuy, wingLen)
     };
     if (stroke.inkParams) headStroke.inkParams = cloneInkParams(stroke.inkParams);
@@ -438,6 +452,7 @@ function detectSingleStrokeArrow(stroke, pageData, extraStrokes, cleanPts) {
     const wingLen = Math.max(10, Math.min(48, rawWingLen * 0.95));
 
     stroke.points = smoothedShaft;
+    stroke.smoothing = 0;
     _invalidateStrokeCaches(stroke);
     const headStroke = {
       tool: stroke.tool,
@@ -445,6 +460,7 @@ function detectSingleStrokeArrow(stroke, pageData, extraStrokes, cleanPts) {
       size: stroke.size,
       opacity: stroke.opacity != null ? stroke.opacity : 1.0,
       style: stroke.style || 'solid',
+      smoothing: 0,
       points: buildSymmetricArrowHeadPoints(finalTip, dirX, dirY, wingLen)
     };
     if (stroke.inkParams) headStroke.inkParams = cloneInkParams(stroke.inkParams);
@@ -504,6 +520,7 @@ export function detectReleaseShapeOrSymbol(stroke, pageData, extraStrokes = []) 
           const targetStroke = pageData.strokes[upd.strokeIndex];
           if (targetStroke && Array.isArray(upd.points)) {
             targetStroke.points = upd.points;
+            targetStroke.smoothing = 0;
             _invalidateStrokeCaches(targetStroke);
           }
         }
@@ -512,6 +529,7 @@ export function detectReleaseShapeOrSymbol(stroke, pageData, extraStrokes = []) 
         }
       }
       stroke.points = greekMulti.points;
+      stroke.smoothing = 0;
       _invalidateStrokeCaches(stroke);
       showToast(greekMulti.label, greekMulti.icon);
       triggerSnapAnimation(pageData);
@@ -550,6 +568,7 @@ export function detectReleaseShapeOrSymbol(stroke, pageData, extraStrokes = []) 
     const mathMatch = recognizeMathSymbolSingleStroke(pts);
     if (mathMatch) {
       stroke.points = mathMatch.points;
+      stroke.smoothing = 0;
       _invalidateStrokeCaches(stroke);
       showToast(`Simbolo: ${mathMatch.label}`, mathMatch.icon);
       triggerSnapAnimation(pageData);
@@ -562,6 +581,7 @@ export function detectReleaseShapeOrSymbol(stroke, pageData, extraStrokes = []) 
     const upperSigma = !allowMath ? matchSummationOrUpperSigma(pts) : null;
     if (upperSigma) {
       stroke.points = upperSigma.points;
+      stroke.smoothing = 0;
       _invalidateStrokeCaches(stroke);
       showToast('Lettera greca: Σ', 'Σ');
       triggerSnapAnimation(pageData);
@@ -570,6 +590,7 @@ export function detectReleaseShapeOrSymbol(stroke, pageData, extraStrokes = []) 
     const greekMatch = recognizeGreekSingleStroke(pts);
     if (greekMatch) {
       stroke.points = greekMatch.points;
+      stroke.smoothing = 0;
       _invalidateStrokeCaches(stroke);
       showToast(greekMatch.label, greekMatch.icon);
       triggerSnapAnimation(pageData);
@@ -598,6 +619,7 @@ export function trySnapHighlighter(stroke) {
   const cand = evaluateLineHoldCandidate(stroke.points, { platform });
   if (!cand || cand.chordLen < 80) return false;
   stroke.points = buildStraightLinePoints(cand.start, cand.end);
+  stroke.smoothing = 0;
   _invalidateStrokeCaches(stroke);
   return true;
 }

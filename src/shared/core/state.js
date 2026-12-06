@@ -144,8 +144,8 @@ export const state = {
   stabilization: 0.30,
   /** @type {number} 0..1 (frazione dello slider 0..100 arrotondamento post-tratto) */
   smoothing: 0.5,
-  /** @type {'hybrid'|'gaussian'|'polynomial'} algoritmo di arrotondamento post-tratto */
-  smoothingAlgorithm: 'hybrid',
+  /** @type {'auto'|'hybrid'|'polynomial'} algoritmo di arrotondamento post-tratto */
+  smoothingAlgorithm: 'auto',
   /** @type {'ruled'|'grid'|'dots'|'blank'} */
   bgPattern: 'ruled',
   /**

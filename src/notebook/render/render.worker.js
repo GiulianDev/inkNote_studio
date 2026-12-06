@@ -43,7 +43,7 @@ self.onmessage = async (e) => {
       const {
         points = [],
         smoothness = 0.5,
-        algorithm = 'hybrid',
+        algorithm = 'auto',
         platform = 'desktop',
         captureScale = 1.0
       } = e.data;

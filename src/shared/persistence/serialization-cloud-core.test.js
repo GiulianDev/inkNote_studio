@@ -345,14 +345,30 @@ test('compressPageData and decompressPageData roundtrip optional per-stroke smoo
     ]
   }));
 
-  const compressed = await compressPageData([sWithSmooth, sWithoutSmooth]);
+  const sAutoSmooth = prepareCloudStrokePayload(packStroke({
+    tool: 'pencil',
+    color: '#0f172a',
+    size: 3,
+    opacity: 1,
+    style: 'solid',
+    smoothing: 0.45,
+    smoothingAlgorithm: 'auto',
+    points: [
+      { x: 15, y: 25, pressure: 0.4, tiltX: 0, tiltY: 0, speed: 1, pointerType: 'pen' },
+      { x: 45, y: 65, pressure: 0.6, tiltX: 0, tiltY: 0, speed: 1.5, pointerType: 'pen' }
+    ]
+  }));
+
+  const compressed = await compressPageData([sWithSmooth, sWithoutSmooth, sAutoSmooth]);
   const restored = await decompressPageData(compressed.buffer);
-  assert.equal(restored.length, 2);
+  assert.equal(restored.length, 3);
   assert.equal(restored[0].smoothing, 0.72);
   assert.equal(restored[0].smoothingAlgorithm, 'polynomial');
   assert.equal(restored[0].captureScale, 0.5);
   assert.equal(restored[1].smoothing, undefined);
   assert.equal(restored[1].smoothingAlgorithm, undefined);
+  assert.equal(restored[2].smoothing, 0.45);
+  assert.equal(restored[2].smoothingAlgorithm, 'auto');
 });
 
 test('measureFirestorePagePayload flags near-limit and single-doc overflow for bytes and base64', () => {

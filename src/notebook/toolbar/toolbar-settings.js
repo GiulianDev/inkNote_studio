@@ -17,11 +17,14 @@ export const HIGHLIGHTER_DEFAULT_COLOR = HIGHLIGHTER_COLORS[0];
 
 export const LAST_TOOLBAR_STORAGE_KEY = 'inknote_last_toolbar_settings';
 export const VALID_TOOLS = ['pen', 'pencil', 'marker', 'highlighter', 'eraser', 'lasso', 'text'];
-export const VALID_SMOOTHING_ALGORITHMS = ['hybrid', 'gaussian', 'polynomial'];
-export const DEFAULT_SMOOTHING_ALGORITHM = 'hybrid';
+export const VALID_SMOOTHING_ALGORITHMS = ['auto', 'hybrid', 'polynomial'];
+export const DEFAULT_SMOOTHING_ALGORITHM = 'auto';
 
 export function normalizeSmoothingAlgorithm(v) {
-  return VALID_SMOOTHING_ALGORITHMS.includes(v) ? v : DEFAULT_SMOOTHING_ALGORITHM;
+  if (v === 'auto') return 'auto';
+  if (v === 'hybrid' || v === 'writing' || v === 'gaussian') return 'hybrid';
+  if (v === 'polynomial' || v === 'drawing') return 'polynomial';
+  return DEFAULT_SMOOTHING_ALGORITHM;
 }
 
 export const DEFAULT_TOOLBAR_SETTINGS = {

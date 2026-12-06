@@ -66,7 +66,7 @@ function _sameInkParams(a, b) {
 }
 
 function _normalizeStrokeSmoothingAlgo(algo) {
-  return (algo === 'hybrid' || algo === 'gaussian' || algo === 'polynomial') ? algo : undefined;
+  return (algo === 'auto' || algo === 'hybrid' || algo === 'gaussian' || algo === 'polynomial') ? algo : undefined;
 }
 
 export function packStroke(s) {

@@ -1,6 +1,6 @@
-# Algoritmo di scrittura in InkNote Studio (`v0.5.2`)
+# Algoritmo di scrittura in InkNote Studio (`v0.5.4`)
 
-Questo documento descrive in dettaglio l'intera pipeline di scrittura a mano libera in InkNote Studio: dalla cattura dell'evento grezzo del puntatore fino al rendering finale su pagina e all'offload in Web Worker, passando per la **deduplica a centroide indipendente dallo zoom**, il filtro live **One Euro Filter 2D isotropico**, i **3 algoritmi di arrotondamento post-tratto** (**Scrittura (Ibrido)**, **Tratto naturale**, **Disegno (Fluido)**), la modalità **bypass puro a `0%`**, l'opzione **Auto-range pressione stilo** e i profili dedicati per **Windows/Surface**, **iPadOS/iOS** e **Android**.
+Questo documento descrive in dettaglio l'intera pipeline di scrittura a mano libera in InkNote Studio: dalla cattura dell'evento grezzo del puntatore fino al rendering finale su pagina e all'offload in Web Worker, passando per la **deduplica a centroide indipendente dallo zoom**, il filtro live **One Euro Filter 2D isotropico**, i **3 filtri post-tratto separati per scopo** (**Automatico (Ibrido)**, **Scrittura**, **Disegno (Fluido)**) con adattamento alla velocità, la **protezione geometrica totale di forme e frecce (`smoothing: 0`)**, la modalità **bypass puro a `0%`**, l'opzione **Auto-range pressione stilo** e i profili dedicati per **Windows/Surface**, **iPadOS/iOS** e **Android**.
 
 ---
 
@@ -19,8 +19,8 @@ Ogni tratto attraversa 4 fasi ordinate e 3 livelli grafici separati:
    - Disegno immediato su `predictionCanvas` (solo per `pointerType === 'pen'`) usando `getPredictedEvents()` o estrapolazione cinematica adattata agli Hz del monitor.
    - Al tick di `requestAnimationFrame`, i punti accumulati passano nello stabilizzatore causale O(1) (`createStrokeStabilizer` — **One Euro Filter 2D isotropico**) e vengono disegnati sull'`overlayCanvas` (o su `.hd-live-canvas` oltre il `150%` di zoom).
 4. **Rilascio, fitting post-tratto off-thread e commit finale** (`ink.js`, `post-smoothing.js`, `render.worker.js`, `stroke-renderer.js`, `ink-ribbon.js`)
-   - Pulizia conservativa delle code di stacco e riconoscimento opzionale di linee/forme geometriche.
-   - Disegno immediato a bassa latenza (`_postSmoothPending`) + invio non bloccante al Web Worker (`render.worker.js`, azione `smoothStroke`) per il fitting non distruttivo (`hybrid`, `gaussian` o `polynomial`) e aggiornamento silenzioso sul dirty-bbox (e layer HD se attivo).
+   - Pulizia conservativa delle code di stacco e riconoscimento opzionale di linee/forme/frecce/simboli (le forme riconosciute salvano `smoothing: 0` esplicito e mantengono geometria matematica esatta).
+   - Disegno immediato a bassa latenza (`_postSmoothPending`) + invio non bloccante al Web Worker (`render.worker.js`, azione `smoothStroke`) per il fitting non distruttivo (`auto`, `hybrid` o `polynomial`) e aggiornamento silenzioso sul dirty-bbox (e layer HD se attivo).
 
 ---
 
@@ -104,13 +104,18 @@ Quando **Arrotondamento post-tratto = `0%`** (`smoothness <= 0.005`):
 - **`computeCurveWeight(0) === 0`** e **`computeSegmentSteps(segLen, 0) === 1`**: vengono disattivate anche le suddivisioni *Centripetal Catmull-Rom*, disegnando esattamente la poligonale del segnale grezzo (al netto della sola compattazione a centroide in cattura) per il minimo costo computazionale e massima fedeltà diagnostica.
 - Con qualsiasi valore `> 0%`, torna attiva la continuità *Centripetal Catmull-Rom* ($\alpha = 0.5$, peso `0.86..1.00`, `2..8` step per segmento) sopra il nastro continuo `fillContinuousInkRibbon`.
 
-### 5.2 I 3 algoritmi di arrotondamento (`src/notebook/render/post-smoothing.js`)
+### 5.2 I 3 filtri separati per scopo (`src/notebook/render/post-smoothing.js`)
 
-| Valore / Voce UI | Strategia matematica | Comportamento su scrittura vs curve grandi |
+Tutte le curve dei parametri lungo lo slider `0..100` sono **continue** (nessuno scaglione artificiale a `35%`/`65%`) e integrano il segnale di **velocità reale (`pt.speed`)**:
+- I segmenti **veloci e radi** (`speed > 1.8`, tipici a `60 Hz`) vengono densificati con raccordo curvo **Centripetal Catmull-Rom** anziché corde rette;
+- I tratti **lenti** con micro-tremorio ricevono una leggera pre-pulizia gaussiana calibrata prima del fitting geometrico;
+- Tutte le **forme riconosciute, frecce e simboli** (`shapes.js`) salvano esplicitamente `smoothing: 0`, bypassando completamente il post-smoothing per preservare cerchi (`96–128` punti adattivi), spigoli retti e allineamento preciso della punta freccia sulla curva visibile (`_postSmoothCache`).
+
+| Valore / Voce UI | Strategia matematica | Comportamento su scrittura vs disegno |
 |---|---|---|
-| **`hybrid`** — **Scrittura (Ibrido)** *(default)* | **Corner/cusp detection + Philip Schneider least-squares Cubic Bézier fitting** | Ideale per appunti e corsivo quotidiano: divide il tratto ai soli vertici/cuspidi netti (es. punta della `L`, `V`, `M`, `7` via angolo su corda fisica `7 px`), adatta una o più cubiche di Bézier ai minimi quadrati con ricorsione sull'errore massimo ammissibile e ricampiona i punti preservando pressione/tilt/speed per arco normalizzato. Curve armoniche prive di oscillazioni al 400% di zoom senza smussare gli spigoli voluti. |
-| **`gaussian`** — **Tratto naturale** | **Densificazione segmenti radi + Gaussiana spazio-temporale bidirezionale** (`buildGaussianSmoothedPoints`) | Ideale per calligrafia spontanea e schizzi a mano libera: integra localmente su lunghezza d'arco fisica e timestamp con protezione angoli su corda `12 px`. Include **compensazione `captureScale` in zoom-out** (`scaleComp = clamp(1 / clamp(captureScale, 0.35, 1.0), 1.0, 2.2)`): un tratto scritto piccolo da lontano viene smussato proporzionalmente per apparire pulito anche al successivo zoom-in. |
-| **`polynomial`** — **Disegno (Fluido)** | **Polinomi parametrici ortogonali (Chebyshev deg `2–5`) con vincolo agli estremi + split ricorsivo di sicurezza** | Ideale per disegno, grafici e linee/curve lunghe: modella ogni span tra cuspidi come unica curva polinomiale liscia continua $P(t)$ con estremi inchiodati ($1 - t^2$ bubble basis + matrice di Gram ortogonale). Se la scritta è stretta/intricata e l'errore di picco supera `maxErrThreshold`, suddivide automaticamente nel punto di errore massimo: linee/curve ampie diventano perfettamente fluide stile vettoriale, mentre eventuali lettere piccole non vengono distorte. |
+| **`auto`** — **Automatico (Ibrido)** *(default)* | **Classificatore geometrico O(n) (`classifyStrokeIntent`) + routing adattivo** | Analizza lunghezza d'arco, diagonale del riquadro, tortuosità e cambi di direzione con zero allocazioni (`< 0.02 ms`): i tratti brevi o articolati (`'writing'`) vengono instradati al filtro morbido **Scrittura**, mentre gli archi e le linee ampie e sinuose (`'drawing'`) ricevono l'interpolazione fluida **Disegno**. |
+| **`hybrid`** — **Scrittura** | **Pre-pulizia speed-aware + Corner/cusp detection (`5 px`) + Cubiche di Bézier a tolleranza contenuta (`<= 1.93 px`)** | Calibrato su appunti, corsivo e simboli minuti: protegge cuspidi e occhielli stretti (anche ad alti valori dello slider) eliminando il tremolio senza deformare le lettere. I valori legacy salvati come `'gaussian'` vengono migrati automaticamente a `'hybrid'` in toolbar mantenendo compatibilità di lettura. |
+| **`polynomial`** — **Disegno (Fluido)** | **Densificazione Catmull-Rom + Polinomi parametrici ortogonali di Chebyshev (`deg 3..5`) con split ricorsivo** | Pensato per disegno a mano libera, schemi e tavoletta grafica: trasforma archi e linee sinuose in curve vettoriali continue stile illustrazione, mantenendo comunque uno split ricorsivo di sicurezza sugli spigoli netti e compensando `captureScale` in zoom-out. |
 
 ### 5.3 Elaborazione off-thread in Web Worker (`render.worker.js`)
 Per garantire che algoritmi più costosi (Bézier iterativi o Chebyshev ad alta intensità) non introducano mai micro-scatti durante il sollevamento rapido della penna:
@@ -157,7 +162,7 @@ La piattaforma è rilevata all'avvio in `core/platform.js` (`ios`, `android`, `d
 | **Scale cutoff One Euro live** | `1.00x` | `1.35x` | `1.08x` |
 | **Stabilizzazione atterraggio** | Disattiva (`0`) | `2.6 px` | `2.0 px` |
 | **Ridisegno intero tratto live su overlay** | Attivo su dirty-bbox (`<= 220 pt` e `<= 1.2M px`) | Attivo su dirty-bbox (`<= 480 pt` e `<= 2.4M px`) | Incrementale puro |
-| **Post-smoothing Worker** | Attivo (`hybrid` / `gaussian` / `polynomial`) | Attivo (`hybrid` / `gaussian` / `polynomial`) | Attivo (`hybrid` / `gaussian` / `polynomial`) |
+| **Post-smoothing Worker** | Attivo (`auto` / `hybrid` / `polynomial`) | Attivo (`auto` / `hybrid` / `polynomial`) | Attivo (`auto` / `hybrid` / `polynomial`) |
 | **DPR massimo Overlay / Zoom / Prediction** | Overlay `2.0x`, Zoom `1.5x`, Pred `2.0x` | Overlay `3.0x`, Zoom `1.85x` (cap `3.8x`), Pred `2.0x` | Overlay `2.5x`, Zoom `1.65x` (cap `3.6x`), Pred `1x/2x` |
 
 ### Protezioni anti-lag integrate

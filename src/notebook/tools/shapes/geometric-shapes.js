@@ -41,6 +41,47 @@ export function buildPolygonStrokePoints(vertices, step = 8) {
   return out;
 }
 
+/**
+ * Calcola il numero adattivo di segmenti (96..128) per cerchi ed ellissi riconosciuti,
+ * proporzionale al perimetro così la curva resta perfettamente circolare anche in zoom-in.
+ */
+export function computeCircleCurveSteps(rx, ry = rx) {
+  const a = Math.max(1, Math.abs(rx));
+  const b = Math.max(1, Math.abs(ry));
+  const perim = Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
+  return Math.max(96, Math.min(128, Math.round(perim / 3.5)));
+}
+
+function _buildCirclePoints(cx, cy, radius) {
+  const steps = computeCircleCurveSteps(radius, radius);
+  const pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    pts.push({
+      x: cx + Math.cos(a) * radius,
+      y: cy + Math.sin(a) * radius,
+      pressure: 0.5
+    });
+  }
+  return pts;
+}
+
+function _buildEllipsePoints(cx, cy, rx, ry, ux = 1, uy = 0, vx = 0, vy = 1) {
+  const steps = computeCircleCurveSteps(rx, ry);
+  const pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    const lu = Math.cos(a) * rx;
+    const lv = Math.sin(a) * ry;
+    pts.push({
+      x: cx + lu * ux + lv * vx,
+      y: cy + lu * uy + lv * vy,
+      pressure: 0.5
+    });
+  }
+  return pts;
+}
+
 export function detectTriangleVertices(pts, pathLen, bboxDiag) {
   const n = pts.length;
   if (n < 9) return null;
@@ -520,11 +561,7 @@ function _detectGeometricShapeIos(rawPoints, {
 
   // Cerchio netto immediato (esteso fino a 0.105 se anche la circolarità isoperimetrica è alta)
   if (circleMatch && (circleMatch.cvR < 0.095 || (circleMatch.cvR < 0.115 && iso.isoQuotient >= 0.86))) {
-    const circlePts = [];
-    for (let i = 0; i <= 48; i++) {
-      const a = (i / 48) * Math.PI * 2;
-      circlePts.push({ x: cx + Math.cos(a) * circleMatch.avgR, y: cy + Math.sin(a) * circleMatch.avgR, pressure: 0.5 });
-    }
+    const circlePts = _buildCirclePoints(cx, cy, circleMatch.avgR);
     return { kind: 'circle', label: 'Forma: Cerchio', icon: '⭕', center: { x: cx, y: cy }, points: circlePts };
   }
 
@@ -685,17 +722,7 @@ function _detectGeometricShapeIos(rawPoints, {
       const ellipsePerim = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
       const ellRatio = pathLen / Math.max(ellipsePerim, 1);
       if (rmsEll < 0.145 && ellRatio > 0.78 && ellRatio < 1.26) {
-        const ellPts = [];
-        for (let i = 0; i <= 48; i++) {
-          const a = (i / 48) * Math.PI * 2;
-          const lu = Math.cos(a) * rx;
-          const lv = Math.sin(a) * ry;
-          ellPts.push({
-            x: ecx + lu * ux + lv * vx,
-            y: ecy + lu * uy + lv * vy,
-            pressure: 0.5
-          });
-        }
+        const ellPts = _buildEllipsePoints(ecx, ecy, rx, ry, ux, uy, vx, vy);
         ellipseMatch = {
           kind: 'ellipse',
           label: 'Forma: Ellisse',
@@ -711,22 +738,14 @@ function _detectGeometricShapeIos(rawPoints, {
 
   // Arbitrato finale: Cerchio vs Ellisse vs Rettangolo vs Triangolo
   if (circleMatch && !rectMatch && !triMatch) {
-    const circlePts = [];
-    for (let i = 0; i <= 48; i++) {
-      const a = (i / 48) * Math.PI * 2;
-      circlePts.push({ x: cx + Math.cos(a) * circleMatch.avgR, y: cy + Math.sin(a) * circleMatch.avgR, pressure: 0.5 });
-    }
+    const circlePts = _buildCirclePoints(cx, cy, circleMatch.avgR);
     return { kind: 'circle', label: 'Forma: Cerchio', icon: '⭕', center: { x: cx, y: cy }, points: circlePts };
   }
   if (circleMatch && rectMatch) {
     const rectNormRms = rectMatch.fit.rmsDist / Math.max(bboxDiag, 1);
     const strongCircularity = iso.isoQuotient >= 0.855 && rectMatch.cornerCheck.avgRatio > 0.10;
     if (strongCircularity || circleMatch.cvR * 0.58 < rectNormRms) {
-      const circlePts = [];
-      for (let i = 0; i <= 48; i++) {
-        const a = (i / 48) * Math.PI * 2;
-        circlePts.push({ x: cx + Math.cos(a) * circleMatch.avgR, y: cy + Math.sin(a) * circleMatch.avgR, pressure: 0.5 });
-      }
+      const circlePts = _buildCirclePoints(cx, cy, circleMatch.avgR);
       return { kind: 'circle', label: 'Forma: Cerchio', icon: '⭕', center: { x: cx, y: cy }, points: circlePts };
     }
   }
@@ -735,11 +754,7 @@ function _detectGeometricShapeIos(rawPoints, {
     // Se l'ellisse aderisce bene e gli spigoli del rettangolo non sono netti, vince ellisse (o cerchio se quasi 1:1)
     if (ellipseMatch.rmsEll < 0.085 && rectMatch.cornerCheck.avgRatio > 0.115 && ellipseMatch.rmsEll * 0.52 < rectNormRms) {
       if (ellipseMatch.aspect <= 1.18 && circleMatch) {
-        const circlePts = [];
-        for (let i = 0; i <= 48; i++) {
-          const a = (i / 48) * Math.PI * 2;
-          circlePts.push({ x: cx + Math.cos(a) * circleMatch.avgR, y: cy + Math.sin(a) * circleMatch.avgR, pressure: 0.5 });
-        }
+        const circlePts = _buildCirclePoints(cx, cy, circleMatch.avgR);
         return { kind: 'circle', label: 'Forma: Cerchio', icon: '⭕', center: { x: cx, y: cy }, points: circlePts };
       }
       return { kind: ellipseMatch.kind, label: ellipseMatch.label, icon: ellipseMatch.icon, center: ellipseMatch.center, points: ellipseMatch.points };
@@ -867,16 +882,7 @@ export function detectGeometricShape(rawPoints, {
   }
 
   if (isCircle && (!isRect || (iso.isoQuotient >= 0.855 && rectCornerAvgRatio > 0.10) || radiusCv * 0.58 < rectRmsNorm)) {
-    const circlePts = [];
-    const steps = 48;
-    for (let i = 0; i <= steps; i++) {
-      const a = (i / steps) * Math.PI * 2;
-      circlePts.push({
-        x: cx + Math.cos(a) * avgRadius,
-        y: cy + Math.sin(a) * avgRadius,
-        pressure: 0.5
-      });
-    }
+    const circlePts = _buildCirclePoints(cx, cy, avgRadius);
     return {
       kind: 'circle',
       label: 'Forma: Cerchio',
@@ -900,16 +906,7 @@ export function detectGeometricShape(rawPoints, {
     const ellipsePerim = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
     const ellRatio = pathLen / Math.max(ellipsePerim, 1);
     if (rmsEll < 0.14 && ellRatio > 0.80 && ellRatio < 1.24) {
-      const ellPts = [];
-      const steps = 48;
-      for (let i = 0; i <= steps; i++) {
-        const a = (i / steps) * Math.PI * 2;
-        ellPts.push({
-          x: cx + Math.cos(a) * rx,
-          y: cy + Math.sin(a) * ry,
-          pressure: 0.5
-        });
-      }
+      const ellPts = _buildEllipsePoints(cx, cy, rx, ry);
       ellipseMatch = {
         kind: 'ellipse',
         label: 'Forma: Ellisse',

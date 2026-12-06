@@ -68,4 +68,42 @@ describe('dynamic exit taper on fountain pen strokes', () => {
     const flickLastW = flickRes.widths[flickRes.widths.length - 1];
     assert.ok(flickLastW < firmLastW * 0.65, `expected flick tip width (${flickLastW}) < 65% of firm stop (${firmLastW})`);
   });
+
+  it('bypasses post-smoothing completely for snapped shapes/arrowheads with smoothing=0 even under polynomial 90%', () => {
+    const circlePts = [];
+    for (let i = 0; i <= 96; i++) {
+      const a = (i / 96) * Math.PI * 2;
+      circlePts.push({ x: 300 + Math.cos(a) * 80, y: 300 + Math.sin(a) * 80, pressure: 0.5 });
+    }
+    const circleStroke = {
+      tool: 'pen',
+      color: '#111111',
+      size: 4,
+      smoothing: 0,
+      points: circlePts
+    };
+    const circleRes = computeFullStrokePointsAndWidths(circleStroke, 'desktop', 0.9, {
+      defaultSmoothingAlgorithm: 'polynomial'
+    });
+    assert.equal(circleRes.smoothness, 0);
+    assert.equal(circleRes.renderPts, circlePts, 'Recognized circle with smoothing=0 must bypass post-smoothing 1:1');
+
+    const chevronPts = [
+      { x: 200, y: 185, pressure: 0.5 },
+      { x: 220, y: 200, pressure: 0.5 },
+      { x: 200, y: 215, pressure: 0.5 }
+    ];
+    const arrowRes = computeFullStrokePointsAndWidths({
+      tool: 'pen',
+      color: '#111111',
+      size: 4,
+      smoothing: 0,
+      points: chevronPts
+    }, 'desktop', 0.9, {
+      defaultSmoothingAlgorithm: 'polynomial'
+    });
+    assert.equal(arrowRes.smoothness, 0);
+    assert.equal(arrowRes.renderPts, chevronPts);
+    assert.deepEqual(arrowRes.renderPts[1], { x: 220, y: 200, pressure: 0.5 });
+  });
 });

@@ -5,6 +5,7 @@ import {
   SMOOTHING_ALGORITHMS,
   DEFAULT_SMOOTHING_ALGORITHM,
   normalizeSmoothingAlgorithm,
+  classifyStrokeIntent,
   fitHybridGoodNotesStroke,
   fitNaturalOneNoteStroke,
   fitPolynomialStroke,
@@ -33,13 +34,15 @@ function makeZigzagCurve(count = 24, amp = 2.0) {
   return pts;
 }
 
-describe('post-smoothing: Hybrid (GoodNotes), Natural (OneNote), and Fluid Polynomial', () => {
+describe('post-smoothing: Automatico (Ibrido), Scrittura, e Disegno (Fluido)', () => {
   it('validates smoothing algorithm normalization and performs true 1:1 raw bypass at smoothness=0', () => {
-    assert.deepEqual(SMOOTHING_ALGORITHMS, ['hybrid', 'gaussian', 'polynomial']);
-    assert.equal(DEFAULT_SMOOTHING_ALGORITHM, 'hybrid');
-    assert.equal(normalizeSmoothingAlgorithm('gaussian'), 'gaussian');
+    assert.deepEqual(SMOOTHING_ALGORITHMS, ['auto', 'hybrid', 'polynomial']);
+    assert.equal(DEFAULT_SMOOTHING_ALGORITHM, 'auto');
+    assert.equal(normalizeSmoothingAlgorithm('auto'), 'auto');
+    assert.equal(normalizeSmoothingAlgorithm('hybrid'), 'hybrid');
+    assert.equal(normalizeSmoothingAlgorithm('gaussian'), 'hybrid');
     assert.equal(normalizeSmoothingAlgorithm('polynomial'), 'polynomial');
-    assert.equal(normalizeSmoothingAlgorithm('unknown'), 'hybrid');
+    assert.equal(normalizeSmoothingAlgorithm('unknown'), 'auto');
 
     const raw = makeZigzagCurve();
     for (const algorithm of SMOOTHING_ALGORITHMS) {
@@ -165,5 +168,74 @@ describe('post-smoothing: Hybrid (GoodNotes), Natural (OneNote), and Fluid Polyn
     stroke.smoothingAlgorithm = 'polynomial';
     const p2 = getPostSmoothedStrokePoints(stroke, 0.55, 'desktop', 'hybrid');
     assert.notEqual(p2, p1, 'changing smoothingAlgorithm must invalidate cache');
+  });
+
+  it('classifies writing vs drawing strokes in O(n) and dispatches appropriately in auto mode', () => {
+    // 1. Scrittura articolata compatta (lettera/corsivo con inversione direzione) -> 'writing'
+    const cursive = [];
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24;
+      cursive.push({
+        x: 40 + t * 55 + Math.sin(t * Math.PI * 4) * 8,
+        y: 120 - Math.sin(t * Math.PI * 4) * 14,
+        pressure: 0.5,
+        speed: 0.8,
+        pointerType: 'pen'
+      });
+    }
+    assert.equal(classifyStrokeIntent(cursive), 'writing');
+
+    // 2. Arco ampio e sinuoso da disegno / diagramma -> 'drawing'
+    const wideArc = [];
+    for (let i = 0; i <= 28; i++) {
+      const t = i / 28;
+      wideArc.push({
+        x: 30 + t * 280,
+        y: 220 - Math.sin(t * Math.PI) * 55,
+        pressure: 0.5,
+        speed: 2.2,
+        pointerType: 'pen'
+      });
+    }
+    assert.equal(classifyStrokeIntent(wideArc), 'drawing');
+
+    // In modalità 'auto', un arco lungo con lieve tremore viene instradato a 'polynomial'
+    const noisyWideArc = wideArc.map((p, i) => ({
+      ...p,
+      y: p.y + (i > 0 && i < wideArc.length - 1 ? Math.sin(i * 2.1) * 2.4 : 0)
+    }));
+    const autoDrawing = computePostSmoothedPoints(noisyWideArc, { smoothness: 0.65, algorithm: 'auto', platform: 'desktop' });
+    const polyDrawing = fitPolynomialStroke(noisyWideArc, 0.65, 1.0, 'desktop');
+    assert.equal(autoDrawing.length, polyDrawing.length);
+    assert.equal(autoDrawing[Math.floor(autoDrawing.length / 2)].y, polyDrawing[Math.floor(polyDrawing.length / 2)].y);
+  });
+
+  it('preserves tight handwriting loops at high smoothness (hybrid) and curves sparse fast 60Hz segments', () => {
+    // Occhielli stretti stile 'e' / 'l' in corsivo anche con smoothness alto = 0.85
+    const tightLoops = [];
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40;
+      tightLoops.push({
+        x: 40 + t * 52 + Math.cos(t * Math.PI * 6) * 4,
+        y: 110 + Math.sin(t * Math.PI * 6) * 11,
+        pressure: 0.5,
+        speed: 0.7,
+        pointerType: 'pen'
+      });
+    }
+    const writingOut = fitHybridGoodNotesStroke(tightLoops, 0.85, 'desktop', 1.0);
+    const maxLoopAmplitude = writingOut.reduce((mx, p) => Math.max(mx, Math.abs(p.y - 110)), 0);
+    assert.ok(maxLoopAmplitude > 8.5, `Writing filter must preserve tight letter loops even at smoothness=0.85 (got ${maxLoopAmplitude})`);
+
+    // Segmenti radi e veloci (speed > 2.0) su curva: la densificazione Catmull-Rom evita corde piatte
+    const fastSparseArc = [
+      { x: 0, y: 120, pressure: 0.5, speed: 3.2, pointerType: 'pen', timeStamp: 0 },
+      { x: 24, y: 102, pressure: 0.5, speed: 3.2, pointerType: 'pen', timeStamp: 16 },
+      { x: 48, y: 102, pressure: 0.5, speed: 3.2, pointerType: 'pen', timeStamp: 32 },
+      { x: 72, y: 120, pressure: 0.5, speed: 3.2, pointerType: 'pen', timeStamp: 48 }
+    ];
+    const polyFast = fitPolynomialStroke(fastSparseArc, 0.5, 1.0, 'desktop');
+    const midY = polyFast[Math.floor(polyFast.length / 2)].y;
+    assert.ok(midY < 101.2, `Centripetal Catmull-Rom densification should curve above flat chord y=102 (got ${midY})`);
   });
 });

@@ -483,9 +483,7 @@ export function evalSegmentCurveInto(out, p1, p2, curve, t) {
 export function computeRelaxWeight(smoothness) {
   const s = smoothness == null ? 0.5 : (smoothness < 0 ? 0 : (smoothness > 1 ? 1 : smoothness));
   if (s <= 0.005) return 0;
-  if (s <= 0.35) return 0.18 + (s / 0.35) * 0.52;
-  if (s <= 0.65) return 0.70 + ((s - 0.35) / 0.30) * 0.25;
-  return 0.95;
+  return 0.15 + 0.83 * Math.pow(s, 0.72);
 }
 
 let _gaussBufCap = 2048;
@@ -520,42 +518,13 @@ export function buildGaussianSmoothedPoints(pts, smoothness, platform = null) {
   const n = pts.length;
   _ensureGaussBuf(n);
 
-  let passes = 1;
-  let sigmaArc = 3.2;
-  let sigmaTimeMs = 10.0;
-  let blend = 0;
-  let maxShift = 0.45;
-  let cornerCosLimit = 0.25;
-  let cornerMinFactor = 0.10;
-
-  if (s <= 0.35) {
-    const u = s / 0.35;
-    passes = isSmoothPressure && s >= 0.18 ? 2 : 1;
-    sigmaArc = 3.2 + u * 3.2;
-    sigmaTimeMs = 10.0 + u * 5.0;
-    blend = 0.32 + u * 0.53;
-    maxShift = 0.70 + u * 0.90;
-    cornerCosLimit = 0.08;
-    cornerMinFactor = 0.06;
-  } else if (s <= 0.65) {
-    const u = (s - 0.35) / 0.30;
-    passes = isSmoothPressure ? 2 : 1;
-    sigmaArc = 6.4 + u * 3.4;
-    sigmaTimeMs = 15.0 + u * 6.0;
-    blend = 0.85 + u * 0.10;
-    maxShift = 1.60 + u * 0.65;
-    cornerCosLimit = -0.05;
-    cornerMinFactor = 0.10;
-  } else {
-    const u = (s - 0.65) / 0.35;
-    passes = 2;
-    sigmaArc = 9.8 + u * 4.7;
-    sigmaTimeMs = 21.0 + u * 7.0;
-    blend = 0.95;
-    maxShift = 2.25 + u * 3.75;
-    cornerCosLimit = -0.35;
-    cornerMinFactor = 0.30;
-  }
+  const passes = (s >= 0.55 || (isSmoothPressure && s >= 0.20)) ? 2 : 1;
+  const sigmaArc = 3.0 + Math.pow(s, 0.92) * 11.5;
+  const sigmaTimeMs = 10.0 + s * 18.0;
+  const blend = 0.28 + 0.68 * Math.pow(s, 0.65);
+  const maxShift = 0.60 + Math.pow(s, 1.45) * 5.20;
+  const cornerCosLimit = 0.36 - s * 0.30;
+  const cornerMinFactor = 0.05 + Math.pow(s, 1.6) * 0.25;
 
   let hasTimestamps = true;
   let prevTs = Number.isFinite(pts[0].timeStamp) && pts[0].timeStamp > 0 ? pts[0].timeStamp : 0;
@@ -674,7 +643,7 @@ export function buildGaussianSmoothedPoints(pts, smoothness, platform = null) {
         const cosAng = (vx1 * vx2 + vy1 * vy2) / (len1 * len2);
         if (cosAng < cornerCosLimit) {
           const cornerScale = Math.min(1, (minLeg - 6.5) / 5.0);
-          const minTurnCos = Math.min(0.02, cornerCosLimit - 0.06);
+          const minTurnCos = Math.min(0.05, cornerCosLimit - 0.12);
           const t = Math.max(0, Math.min(1, (cosAng - minTurnCos) / Math.max(0.05, cornerCosLimit - minTurnCos)));
           const factor = cornerMinFactor + (1 - cornerMinFactor) * t;
           localBlend *= 1 - (1 - factor) * cornerScale;

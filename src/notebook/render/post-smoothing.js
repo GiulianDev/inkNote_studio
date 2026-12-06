@@ -2,25 +2,26 @@
  * @module notebook/render/post-smoothing
  *
  * Algoritmi puri (zero DOM / zero store globale) di adattamento e smussamento curve post-tratto:
- *   - `'hybrid'`     ("Scrittura (Ibrido)"): rileva vertici/cuspidi (es. L, V) +
- *                                           fitting Cubiche di Bézier ai minimi quadrati
- *                                           (algoritmo Philip Schneider) con ricampionamento adattivo.
- *   - `'gaussian'`   ("Tratto naturale"):    ricampionamento locale uniforme + filtro gaussiano
- *                                           spazio-temporale bidirezionale tarato anche su zoom-out.
- *   - `'polynomial'` ("Disegno (Fluido)"):   fitting polinomiale parametrico ortogonale (Chebyshev deg 2..5)
- *                                           con split ricorsivo se errore residuo supera la soglia
- *                                           (curve fluide su disegni/linee ampie, nessuna deformazione su scrittura minuta).
+ *   - `'auto'`       ("Automatico (Ibrido)"): classificatore geometrico O(n) che applica il filtro
+ *                                           morbido "Scrittura" a tratti brevi/articolati e il filtro
+ *                                           interpolante "Disegno" ad archi/linee ampie e sinuose.
+ *   - `'hybrid'`     ("Scrittura"):           filtro morbido e fedele: pulizia leggera tarata su velocità,
+ *                                           rilevazione cuspidi (es. L, V, occhielli) e Cubiche di Bézier.
+ *   - `'polynomial'` ("Disegno (Fluido)"):    interpolazione polinomiale ortogonale (Chebyshev deg 3..5)
+ *                                           stile Illustrator per archi e linee da tavoletta grafica.
  *
  * A `smoothness <= 0.005` tutti gli algoritmi eseguono bypass puro 1:1 sui punti grezzi.
  */
 
 import { setNonEnumerable, buildGaussianSmoothedPoints } from './stroke-geometry.js';
 
-export const SMOOTHING_ALGORITHMS = Object.freeze(['hybrid', 'gaussian', 'polynomial']);
-export const DEFAULT_SMOOTHING_ALGORITHM = 'hybrid';
+export const SMOOTHING_ALGORITHMS = Object.freeze(['auto', 'hybrid', 'polynomial']);
+export const DEFAULT_SMOOTHING_ALGORITHM = 'auto';
 
 export function normalizeSmoothingAlgorithm(algo) {
-  if (algo === 'gaussian' || algo === 'polynomial' || algo === 'hybrid') return algo;
+  if (algo === 'auto') return 'auto';
+  if (algo === 'hybrid' || algo === 'writing' || algo === 'gaussian') return 'hybrid';
+  if (algo === 'polynomial' || algo === 'drawing') return 'polynomial';
   return DEFAULT_SMOOTHING_ALGORITHM;
 }
 
@@ -86,15 +87,20 @@ function _sampleAttributesAtArc(srcPts, srcArc, outArcRatio, fallbackPt) {
 }
 
 /**
- * Se `pts` è molto rado su tratti lunghi (es. movimento veloce a 60Hz), inserisce punti intermedi
- * lineari solo per l'input dei filtri post-tratto così Gaussiana/Bézier hanno densità minima adeguata.
+ * Densifica i segmenti radi (tipici dei tratti veloci a 60Hz) sfruttando anche `pt.speed`:
+ * inserisce punti intermedi con raccordo Centripetal Catmull-Rom (senza creare corde piatte
+ * su curve veloci) solo dove il passo supera la soglia adattiva alla velocità.
  */
-function _densifySparseSegments(pts, maxStepPx = 10) {
+function _densifySparseSegments(pts, maxStepPx = 9) {
   const n = pts.length;
   if (n < 2) return pts;
+
   let needsDensify = false;
   for (let i = 1; i < n; i++) {
-    if (Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) > maxStepPx) {
+    const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    const segSpeed = ((pts[i - 1].speed || 0) + (pts[i].speed || 0)) * 0.5;
+    const threshold = segSpeed > 1.8 ? Math.max(5.5, maxStepPx * 0.72) : maxStepPx;
+    if (d > threshold) {
       needsDensify = true;
       break;
     }
@@ -103,30 +109,152 @@ function _densifySparseSegments(pts, maxStepPx = 10) {
 
   const out = [pts[0]];
   for (let i = 1; i < n; i++) {
-    const a = pts[i - 1];
-    const b = pts[i];
-    const d = Math.hypot(b.x - a.x, b.y - a.y);
-    if (d > maxStepPx) {
-      const steps = Math.min(12, Math.ceil(d / maxStepPx));
+    const p0 = pts[i >= 2 ? i - 2 : 0];
+    const p1 = pts[i - 1];
+    const p2 = pts[i];
+    const p3 = pts[i + 1 < n ? i + 1 : n - 1];
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const d = Math.hypot(dx, dy);
+    const segSpeed = ((p1.speed || 0) + (p2.speed || 0)) * 0.5;
+    const threshold = segSpeed > 1.8 ? Math.max(5.5, maxStepPx * 0.72) : maxStepPx;
+
+    if (d > threshold && d > 1e-4) {
+      const steps = Math.min(8, Math.ceil(d / threshold));
+      const l01 = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+      const l23 = Math.hypot(p3.x - p2.x, p3.y - p2.y);
+      const d12 = Math.sqrt(d);
+
+      let m1x = dx;
+      let m1y = dy;
+      if (l01 > 1e-3) {
+        const d01 = Math.sqrt(l01);
+        m1x = d12 * ((p1.x - p0.x) / d01 - (p2.x - p0.x) / (d01 + d12) + dx / d12);
+        m1y = d12 * ((p1.y - p0.y) / d01 - (p2.y - p0.y) / (d01 + d12) + dy / d12);
+      }
+      let m2x = dx;
+      let m2y = dy;
+      if (l23 > 1e-3) {
+        const d23 = Math.sqrt(l23);
+        m2x = d12 * ((p3.x - p2.x) / d23 - (p3.x - p1.x) / (d12 + d23) + dx / d12);
+        m2y = d12 * ((p3.y - p2.y) / d23 - (p3.y - p1.y) / (d12 + d23) + dy / d12);
+      }
+
+      const maxMag = Math.max(0.5, d * 0.92);
+      const m1Len = Math.hypot(m1x, m1y);
+      if (m1Len > maxMag) { const sc = maxMag / m1Len; m1x *= sc; m1y *= sc; }
+      const m2Len = Math.hypot(m2x, m2y);
+      if (m2Len > maxMag) { const sc = maxMag / m2Len; m2x *= sc; m2y *= sc; }
+
+      const hasTs = Number.isFinite(p1.timeStamp) && Number.isFinite(p2.timeStamp) && p1.timeStamp > 0 && p2.timeStamp > p1.timeStamp;
+
       for (let k = 1; k < steps; k++) {
         const t = k / steps;
+        const t2 = t * t;
+        const t3 = t2 * t;
+        const h00 = 2 * t3 - 3 * t2 + 1;
+        const h10 = t3 - 2 * t2 + t;
+        const h01 = -2 * t3 + 3 * t2;
+        const h11 = t3 - t2;
         out.push({
-          x: a.x + (b.x - a.x) * t,
-          y: a.y + (b.y - a.y) * t,
-          pressure: (a.pressure != null && b.pressure != null) ? a.pressure + (b.pressure - a.pressure) * t : (a.pressure ?? 0.5),
-          tiltX: (a.tiltX || 0) + ((b.tiltX || 0) - (a.tiltX || 0)) * t,
-          tiltY: (a.tiltY || 0) + ((b.tiltY || 0) - (a.tiltY || 0)) * t,
-          speed: (a.speed || 0) + ((b.speed || 0) - (a.speed || 0)) * t,
-          pointerType: a.pointerType || 'pen',
-          timeStamp: (Number.isFinite(a.timeStamp) && Number.isFinite(b.timeStamp) && a.timeStamp > 0 && b.timeStamp > a.timeStamp)
-            ? a.timeStamp + (b.timeStamp - a.timeStamp) * t
-            : a.timeStamp
+          x: h00 * p1.x + h10 * m1x + h01 * p2.x + h11 * m2x,
+          y: h00 * p1.y + h10 * m1y + h01 * p2.y + h11 * m2y,
+          pressure: (p1.pressure != null && p2.pressure != null) ? p1.pressure + (p2.pressure - p1.pressure) * t : (p1.pressure ?? 0.5),
+          tiltX: (p1.tiltX || 0) + ((p2.tiltX || 0) - (p1.tiltX || 0)) * t,
+          tiltY: (p1.tiltY || 0) + ((p2.tiltY || 0) - (p1.tiltY || 0)) * t,
+          speed: (p1.speed || 0) + ((p2.speed || 0) - (p1.speed || 0)) * t,
+          pointerType: p1.pointerType || 'pen',
+          timeStamp: hasTs ? p1.timeStamp + (p2.timeStamp - p1.timeStamp) * t : p1.timeStamp
         });
       }
     }
-    out.push(b);
+    out.push(p2);
   }
   return out;
+}
+
+/**
+ * Calcola la velocità media dei campioni validi nello stroke (unità logiche/ms).
+ */
+function _computeMeanSpeed(pts) {
+  let sum = 0;
+  let count = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const sp = pts[i].speed;
+    if (Number.isFinite(sp) && sp > 0) {
+      sum += sp;
+      count++;
+    }
+  }
+  return count > 0 ? sum / count : null;
+}
+
+/**
+ * Classificatore O(n) leggero (zero allocazioni extra, adatto a Surface Go 1) che distingue
+ * tratti di scrittura ('writing': brevi, compatti o con cambi di direzione frequenti/cuspidi)
+ * da tratti di disegno ('drawing': archi/linee ampie, scorrevoli e sinuose).
+ */
+export function classifyStrokeIntent(pts) {
+  if (!Array.isArray(pts) || pts.length < 5) return 'writing';
+  const n = pts.length;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let totalArc = 0;
+
+  for (let i = 0; i < n; i++) {
+    const p = pts[i];
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+    if (i > 0) {
+      totalArc += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y);
+    }
+  }
+
+  const diag = Math.hypot(maxX - minX, maxY - minY);
+  if (totalArc < 55 || diag < 72) return 'writing';
+
+  let turnCount = 0;
+  let sharpTurnCount = 0;
+  let anchorIdx = 0;
+  let prevUx = 0;
+  let prevUy = 0;
+  let hasDir = false;
+
+  for (let i = 1; i < n; i++) {
+    const dx = pts[i].x - pts[anchorIdx].x;
+    const dy = pts[i].y - pts[anchorIdx].y;
+    const segLen = Math.hypot(dx, dy);
+    if (segLen < 6.0) continue;
+    const ux = dx / segLen;
+    const uy = dy / segLen;
+    if (hasDir) {
+      const dot = prevUx * ux + prevUy * uy;
+      if (dot < 0.0) {
+        sharpTurnCount++;
+        turnCount++;
+      } else if (dot < 0.65) {
+        turnCount++;
+      }
+    }
+    prevUx = ux;
+    prevUy = uy;
+    hasDir = true;
+    anchorIdx = i;
+  }
+
+  if (sharpTurnCount >= 1) return 'writing';
+
+  const turnsPer100Px = (turnCount * 100) / Math.max(totalArc, 1);
+  if (turnsPer100Px >= 2.2) return 'writing';
+
+  const tortuosity = totalArc / Math.max(diag, 1);
+  if (tortuosity >= 2.25 && turnsPer100Px >= 1.5) return 'writing';
+
+  return 'drawing';
 }
 
 /**
@@ -503,21 +631,27 @@ export function fitHybridGoodNotesStroke(pts, smoothness, platform = null, captu
   const s = _clamp01(smoothness == null ? 0.5 : smoothness);
   if (s <= 0.005) return pts;
 
+  const workPts = _densifySparseSegments(pts, 9);
   const origArc = _computeCumArc(pts);
   const scaleComp = _clamp(1 / Math.sqrt(Math.max(0.35, captureScale || 1.0)), 0.85, 1.35);
 
-  // Fase 1: lieve pulizia preliminare dei micro-tremolii prima del fitting Schneider
-  const preSmoothLevel = _clamp(s * 0.42 * scaleComp, 0.05, 0.48);
-  const prePts = buildGaussianSmoothedPoints(pts, preSmoothLevel, platform);
+  // Calibrazione adattiva alla velocità: tratti lenti (più soggetti a tremolio) ricevono
+  // una lieve pulizia preliminare maggiore; tratti veloci restano reattivi e fedeli.
+  const meanSpeed = _computeMeanSpeed(pts);
+  const speedAdj = meanSpeed == null ? 0 : (meanSpeed < 1.1 ? 0.055 : (meanSpeed > 3.0 ? -0.04 : 0));
+
+  // Fase 1: pulizia morbida continua (senza scaglioni) prima del fitting Schneider
+  const preSmoothLevel = _clamp((0.05 + s * 0.28 + speedAdj) * scaleComp, 0.04, 0.36);
+  const prePts = buildGaussianSmoothedPoints(workPts, preSmoothLevel, platform);
   const preArc = _computeCumArc(prePts);
 
-  // Fase 2: individuazione vertici intenzionali (es. L, V, punte angolari) per spezzare le sub-catene
-  const cornerCos = s <= 0.35 ? 0.12 : (s <= 0.65 ? -0.04 : -0.24);
-  const corners = _findCornerIndices(prePts, preArc, cornerCos, 6.0);
+  // Fase 2: rilevazione continua di vertici/occhielli stretti (minLegPx = 5px per proteggere lettere minute)
+  const cornerCos = 0.22 - s * 0.34;
+  const corners = _findCornerIndices(prePts, preArc, cornerCos, 5.0);
   const boundaries = [0, ...corners, prePts.length - 1];
 
-  // Tolleranza di fitting (px^2): cresce progressivamente con lo slider di smussamento
-  const maxErrorPx = (0.35 + Math.pow(s, 1.35) * 4.2) * scaleComp;
+  // Tolleranza di fitting contenuta per non deformare occhielli e caratteri anche ad alti valori dello slider
+  const maxErrorPx = (0.28 + Math.pow(s, 1.25) * 1.65) * scaleComp;
   const errorSq = maxErrorPx * maxErrorPx;
 
   const allCurves = [];
@@ -706,34 +840,43 @@ function _fitPolyRecursive(pts, arc, first, last, deg, maxErrThreshold, outSpans
   _fitPolyRecursive(pts, arc, mid, last, deg, maxErrThreshold, outSpans, depth + 1);
 }
 
-export function fitPolynomialStroke(pts, smoothness, captureScale = 1.0) {
+export function fitPolynomialStroke(pts, smoothness, captureScale = 1.0, platform = null) {
   if (!Array.isArray(pts) || pts.length < 4) return pts;
   const s = _clamp01(smoothness == null ? 0.5 : smoothness);
   if (s <= 0.005) return pts;
 
-  const arc = _computeCumArc(pts);
+  const densePts = _densifySparseSegments(pts, 10);
   const scaleComp = _clamp(1 / Math.sqrt(Math.max(0.35, captureScale || 1.0)), 0.85, 1.35);
 
-  // Scaglionamento grado + errore tollerato: curve ampie e veloci diventano un polinomio singolo ultra-armonico,
-  // mentre scrittura minuta/complessa si divide automaticamente per non deformare le lettere.
-  const deg = s <= 0.35 ? 5 : (s <= 0.65 ? 4 : 3);
-  const maxErrThreshold = (1.6 + Math.pow(s, 1.25) * 6.4) * scaleComp;
+  // Leggera pulizia preliminare tarata su velocità per evitare che il tremolio lento
+  // sbilanci i bordi dei polinomi ampi stile tavoletta grafica / Illustrator.
+  const meanSpeed = _computeMeanSpeed(pts);
+  const speedAdj = (meanSpeed != null && meanSpeed < 1.1) ? 0.05 : 0;
+  const preSmooth = _clamp((0.04 + s * 0.22 + speedAdj) * scaleComp, 0.03, 0.28);
+  const workPts = buildGaussianSmoothedPoints(densePts, preSmooth, platform);
+  const arc = _computeCumArc(workPts);
 
-  const cornerCos = s <= 0.35 ? 0.10 : (s <= 0.65 ? -0.10 : -0.32);
-  const corners = _findCornerIndices(pts, arc, cornerCos, 7.0);
-  const boundaries = [0, ...corners, pts.length - 1];
+  // Curva continua 0..100 senza scaglioni artificiali: curve e tratti da disegno diventano
+  // archi polinomiali lisci stile vettoriale con split ricorsivo di sicurezza sugli spigoli/loop.
+  const deg = s < 0.35 ? 5 : (s < 0.70 ? 4 : 3);
+  const maxErrThreshold = (1.5 + Math.pow(s, 1.2) * 7.5) * scaleComp;
+
+  const cornerCos = 0.12 - s * 0.46;
+  const corners = _findCornerIndices(workPts, arc, cornerCos, 7.0);
+  const boundaries = [0, ...corners, workPts.length - 1];
 
   const spans = [];
   for (let b = 0; b < boundaries.length - 1; b++) {
     const startIdx = boundaries[b];
     const endIdx = boundaries[b + 1];
     if (endIdx <= startIdx) continue;
-    _fitPolyRecursive(pts, arc, startIdx, endIdx, deg, maxErrThreshold, spans, 0);
+    _fitPolyRecursive(workPts, arc, startIdx, endIdx, deg, maxErrThreshold, spans, 0);
   }
 
   if (spans.length === 0) return pts;
 
-  const totalOrigArc = Math.max(1e-6, arc[pts.length - 1]);
+  const origArc = _computeCumArc(pts);
+  const totalOrigArc = Math.max(1e-6, origArc[pts.length - 1]);
   const out = [{
     x: pts[0].x,
     y: pts[0].y,
@@ -770,7 +913,7 @@ export function fitPolynomialStroke(pts, smoothness, captureScale = 1.0) {
       }
 
       const ratio = _clamp01((accArc + spanLen * u) / totalOrigArc);
-      const attr = _sampleAttributesAtArc(pts, arc, ratio, pts[pts.length - 1]);
+      const attr = _sampleAttributesAtArc(pts, origArc, ratio, pts[pts.length - 1]);
       out.push({
         x: qx,
         y: qy,
@@ -810,11 +953,15 @@ export function computePostSmoothedPoints(pts, {
   if (s <= 0.005) return pts;
 
   const algo = normalizeSmoothingAlgorithm(algorithm);
-  if (algo === 'gaussian') {
-    return fitNaturalOneNoteStroke(pts, s, platform, captureScale);
+  if (algo === 'auto') {
+    const intent = classifyStrokeIntent(pts);
+    if (intent === 'drawing') {
+      return fitPolynomialStroke(pts, s, captureScale, platform);
+    }
+    return fitHybridGoodNotesStroke(pts, s, platform, captureScale);
   }
   if (algo === 'polynomial') {
-    return fitPolynomialStroke(pts, s, captureScale);
+    return fitPolynomialStroke(pts, s, captureScale, platform);
   }
   return fitHybridGoodNotesStroke(pts, s, platform, captureScale);
 }

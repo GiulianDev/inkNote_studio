@@ -170,4 +170,19 @@ describe('geometric-shapes: hold-to-snap detection with iPad tail jitter', () =>
     assert.ok(desktopRes, 'hand-drawn circle on desktop should be recognized');
     assert.ok(desktopRes.kind === 'circle' || desktopRes.kind === 'ellipse', `Expected circle/ellipse on desktop, got ${desktopRes.kind}`);
   });
+
+  it('emits 96..128 adaptive perimeter points on recognized circles and ellipses for crisp high-zoom geometry', () => {
+    const cx = 320, cy = 320, r = 90;
+    const circlePts = [];
+    for (let i = 0; i <= 40; i++) {
+      const a = (i / 40) * Math.PI * 2;
+      circlePts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, pressure: 0.5 });
+    }
+    const res = detectGeometricShape(circlePts, { platform: 'desktop' });
+    assert.ok(res && res.kind === 'circle');
+    assert.ok(res.points.length >= 97 && res.points.length <= 129, `Expected 97..129 points, got ${res.points.length}`);
+    const radii = res.points.map(p => Math.hypot(p.x - res.center.x, p.y - res.center.y));
+    const maxDev = Math.max(...radii) - Math.min(...radii);
+    assert.ok(maxDev < 1e-6, `Expected uniform circular radius, got dev=${maxDev}`);
+  });
 });

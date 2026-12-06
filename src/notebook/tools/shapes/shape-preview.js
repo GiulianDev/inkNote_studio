@@ -24,6 +24,7 @@ export function drawPendingShape(ctx, forceTargetDark) {
       size: ps.size,
       opacity: ps.opacity != null ? ps.opacity : 1.0,
       style: ps.style || 'solid',
+      smoothing: 0,
       inkParams: ps.inkParams,
       points: ps.points
     }, forceTargetDark);

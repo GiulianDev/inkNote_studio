@@ -2,20 +2,46 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.3",
-  "builtAt": "2026-12-06T12:56:10.367Z",
+  "version": "0.5.4",
+  "builtAt": "2026-12-06T15:14:48.978Z",
   "date": "2026-12-06",
   "currentNotes": [
-    "**Allineamento automatico versioni prima dei test e build CI (`.github/workflows/desktop-release.yml`, `.github/workflows/release.yml`, `tauri-ipc-contract.test.js`)**:",
-    "Aggiunto lo step `npm run version:sync` (`scripts/sync-release.mjs`) subito dopo `npm ci` in entrambi i workflow GitHub, così `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `src/shared/release/release-info.js` risultano sempre allineati alla versione di `package.json` prima dei test unitari e della build."
+    "**Filtri post-tratto separati per scopo (`auto` / `hybrid` / `polynomial`) & rilevamento automatico scrittura/disegno (`post-smoothing.js`, `stroke-geometry.js`, `toolbar.html`, `toolbar-settings.js`, `state.js`, `ink.js`, `render.worker.js`, `serialization*.js`, `sync-helpers.js`)**:",
+    "Riorganizzato il selettore `#smoothingAlgoSelect` su tre strategie orientate all'uso reale con nuovo default **Automatico (Ibrido)** (`'auto'`):",
+    "**`auto` — Automatico (Ibrido)** *(default)*: classificatore geometrico O(n) a zero allocazioni (`classifyStrokeIntent`) che instrada automaticamente i tratti compatti/articolati (scrittura e corsivo) al filtro morbido **Scrittura** e gli archi/linee ampie e sinuose al filtro **Disegno (Fluido)**.",
+    "**`hybrid` — Scrittura**: filtro delicato e fedele per lettere ed occhielli stretti (tolleranza Bézier contenuta fino a `~1.93 px` invece di `4.55 px`, protezione cuspidi su `5 px` e pre-pulizia calibrata sulla velocità). Migrazione automatica trasparente dal valore legacy `'gaussian'` a `'hybrid'` in toolbar, mantenendo compatibilità di deserializzazione/Cloud Sync.",
+    "**`polynomial` — Disegno (Fluido)**: interpolazione polinomiale ortogonale di Chebyshev (`deg 3..5`) stile vettoriale per curve da tavoletta grafica con protezione spigoli e split ricorsivo di sicurezza.",
+    "Eliminate le discontinuità a scaglioni (`0.35 / 0.65`) in `computeRelaxWeight`, `buildGaussianSmoothedPoints` e `post-smoothing.js`, sostituite con curve matematiche continue su tutto l'intervallo `0..100`.",
+    "Aggiunta gestione adattiva della velocità reale (`pt.speed`): densificazione con raccordo curvo *Centripetal Catmull-Rom* sui segmenti radi e veloci (`60 Hz`, nessuna corda piatta) e micro-pulizia adattata sui tratti lenti tremolanti.",
+    "**Documentazione & Release `v0.5.4` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Aggiornata la documentazione tecnica in `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.4` su Web e Desktop Tauri."
   ],
-  "notesSourceVersion": "0.5.3",
+  "notesSourceVersion": "0.5.4",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.4",
+      "date": "2026-12-06",
+      "items": [
+        "**Filtri post-tratto separati per scopo (`auto` / `hybrid` / `polynomial`) & rilevamento automatico scrittura/disegno (`post-smoothing.js`, `stroke-geometry.js`, `toolbar.html`, `toolbar-settings.js`, `state.js`, `ink.js`, `render.worker.js`, `serialization*.js`, `sync-helpers.js`)**:",
+        "Riorganizzato il selettore `#smoothingAlgoSelect` su tre strategie orientate all'uso reale con nuovo default **Automatico (Ibrido)** (`'auto'`):",
+        "**`auto` — Automatico (Ibrido)** *(default)*: classificatore geometrico O(n) a zero allocazioni (`classifyStrokeIntent`) che instrada automaticamente i tratti compatti/articolati (scrittura e corsivo) al filtro morbido **Scrittura** e gli archi/linee ampie e sinuose al filtro **Disegno (Fluido)**.",
+        "**`hybrid` — Scrittura**: filtro delicato e fedele per lettere ed occhielli stretti (tolleranza Bézier contenuta fino a `~1.93 px` invece di `4.55 px`, protezione cuspidi su `5 px` e pre-pulizia calibrata sulla velocità). Migrazione automatica trasparente dal valore legacy `'gaussian'` a `'hybrid'` in toolbar, mantenendo compatibilità di deserializzazione/Cloud Sync.",
+        "**`polynomial` — Disegno (Fluido)**: interpolazione polinomiale ortogonale di Chebyshev (`deg 3..5`) stile vettoriale per curve da tavoletta grafica con protezione spigoli e split ricorsivo di sicurezza.",
+        "Eliminate le discontinuità a scaglioni (`0.35 / 0.65`) in `computeRelaxWeight`, `buildGaussianSmoothedPoints` e `post-smoothing.js`, sostituite con curve matematiche continue su tutto l'intervallo `0..100`.",
+        "Aggiunta gestione adattiva della velocità reale (`pt.speed`): densificazione con raccordo curvo *Centripetal Catmull-Rom* sui segmenti radi e veloci (`60 Hz`, nessuna corda piatta) e micro-pulizia adattata sui tratti lenti tremolanti.",
+        "**Documentazione & Release `v0.5.4` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornata la documentazione tecnica in `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.4` su Web e Desktop Tauri."
+      ]
+    },
     {
       "version": "0.5.3",
       "date": "2026-12-06",
       "items": [
+        "**Protezione totale di forme geometriche, frecce e simboli da deformazioni post-tratto (`shapes.js`, `shape-preview.js`, `geometric-shapes.js`, `arrow-recognition.js`)**:",
+        "Impostato esplicitamente `smoothing: 0` (con invalidazione cache) su tutte le forme e simboli agganciati/riconosciuti (cerchi, ellissi, rettangoli, triangoli, linee raddrizzate, evidenziatore, simboli matematici/lettere greche e tutte le varianti di frecce a 1/2/3 tratti e `⇒`), nonché sull'anteprima live `shape-preview.js`, bypassando completamente i filtri post-tratto e le suddivisioni *Catmull-Rom* (addio effetto \"geoide\" sui cerchi, spigoli arrotondati o punte freccia smussate/arretrate).",
+        "Aumentata la densità adattiva di cerchi ed ellissi riconosciuti da `48` a `96–128` punti proporzionali al perimetro (`computeCircleCurveSteps`) per mantenerli perfettamente circolari anche in forte zoom-in.",
+        "Aggiornato `arrow-recognition.js` (`findArrowTipTarget`, `findThreeStrokeArrowTarget`, `findImplicationArrowTarget`) per leggere la curva visibile effettiva da `_postSmoothCache` ed evitare doppie passate gaussiane su aste già smussate, centrando con precisione la punta `>` sull'estremità e tangente d'uscita dell'asta.",
         "**Allineamento automatico versioni prima dei test e build CI (`.github/workflows/desktop-release.yml`, `.github/workflows/release.yml`, `tauri-ipc-contract.test.js`)**:",
         "Aggiunto lo step `npm run version:sync` (`scripts/sync-release.mjs`) subito dopo `npm ci` in entrambi i workflow GitHub, così `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `src/shared/release/release-info.js` risultano sempre allineati alla versione di `package.json` prima dei test unitari e della build."
       ]
