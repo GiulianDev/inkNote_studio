@@ -1,5 +1,14 @@
 # InkNote Studio — Changelog
 
+## v0.4.1 — 2026-12-06
+- **Curve continue sempre attive (addio linee spezzate su Surface / 60Hz) (`stroke-geometry.js`, `ink-ribbon.js`, `ink-calibration.js`, `desktop.js`, `tool-shared.js`)**:
+  - Resa sempre attiva la continuità geometrica *Centripetal Catmull-Rom* ($\alpha = 0.5$) indipendentemente dallo slider **Arrotondamento post-tratto** (`computeCurveWeight` in fascia `0.86–1.00`, `prepareSegmentCurve` sempre curvo oltre `1e-4` e suddivisione `computeSegmentSteps` fino a `2–6` step per segmento), così anche con filtri a `0` i micro-tremori naturali vengono collegati da raccordi curvi anziché spezzate poligonali.
+  - Abilitato sul profilo Windows/Surface (`desktopProfile`) il ridisegno live del nastro continuo su dirty-bbox (`redrawActiveStrokeOnOverlay: true`, limitato a `redrawActiveMaxPoints: 550` per proteggere la CPU del Surface Go 1), `nibTangentMinSpanPx: 5` e la rimozione del cap a 3 suddivisioni, abbassando la soglia spine in `ink-ribbon.js` a `0.40 px`.
+  - Affinato il filtro di pausa stazionaria nello stabilizzatore (`createStrokeStabilizer`) per non scartare i passi progressivi delle curve strette sotto `1.38 px` mantenendo invariato lo zero-tremolio a punta ferma, e reso più selettivo il blocco angoli in `buildGaussianSmoothedPoints` (`minLeg > 6.5 px`, `cornerCosLimit` ristretto) per armonizzare senza spigoli i tratti corsivi lasciando nitidi gli angoli reali (`L`, `V`).
+- **Ottimizzazione anti-lag e zero-GC per Surface Go 1 (`ink-ribbon.js`, `desktop.js`, `stroke-geometry.js`, `tool-shared.js`)**:
+  - Convertito `fillContinuousInkRibbon` su buffer tipizzati riutilizzabili (`Float64Array` per spine, tangenti, contorni sinistro/destro e giunti `sharpCaps` + tabelle `cos`/`sin` precalcolate) eliminando le allocazioni di oggetti per ogni frame durante il disegno live e il re-rendering pagina.
+  - Introdotto il limite combinato punti/area sporca per il ridisegno live su profilo desktop/Surface (`redrawActiveMaxPoints: 220`, `redrawActiveMaxPixels: 1_200_000`) tramite `shouldRedrawActiveStrokeOverlay`, con passaggio permanente (`sticky`) al disegno incrementale per tratti molto lunghi o molto ingranditi.
+
 ## v0.4.0 — 2026-12-05
 - **Fix scomparsa forme riconosciute ad alto zoom (`src/notebook/tools/shapes/shapes.js`)**:
   - Aggiornato `finalizePendingShape()` per disegnare la forma confermata (triangolo, rettangolo, cerchio, ellisse o linea hold-to-snap) anche sul layer HD ritagliato `_hdCtx`/`_hdRegion` oltre che sul canvas base, risolvendo correttamente `inkDark` tramite `isPaperDark(...)` ed evitando che la forma sparisca al rilascio fino al successivo zoom in/out.

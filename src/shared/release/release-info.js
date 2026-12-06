@@ -3,22 +3,33 @@
 
 export const RELEASE_INFO = Object.freeze({
   "version": "0.4.1",
-  "builtAt": "2026-12-05T16:34:52.923Z",
-  "date": "2026-12-05",
+  "builtAt": "2026-12-06T08:39:59.326Z",
+  "date": "2026-12-06",
   "currentNotes": [
-    "**Fix scomparsa forme riconosciute ad alto zoom (`src/notebook/tools/shapes/shapes.js`)**:",
-    "Aggiornato `finalizePendingShape()` per disegnare la forma confermata (triangolo, rettangolo, cerchio, ellisse o linea hold-to-snap) anche sul layer HD ritagliato `_hdCtx`/`_hdRegion` oltre che sul canvas base, risolvendo correttamente `inkDark` tramite `isPaperDark(...)` ed evitando che la forma sparisca al rilascio fino al successivo zoom in/out.",
-    "**Maniglie laterali sul riquadro Lazo per allungare e schiacciare (`selection-shape-edit.js`, `lasso-overlay.js`, `lazo.js`, `selection-shape-edit.test.js`)**:",
-    "Aggiunte le 4 maniglie centrali sui lati (`n`, `s`, `e`, `w`) lungo il riquadro di selezione del Lazo (con cursori direzionali `ns-resize` / `ew-resize` e indicatori a barra orientata distinti da angoli, vertici e rotazione).",
-    "Introdotto lo stiramento/schiacciamento mono-asse `computeAxisScaleFromEdge` rispetto al lato opposto con clamping di sicurezza ai bordi pagina e dimensione minima, più test unitari dedicati.",
-    "**Gestione unificata della versione tra build Web e Desktop (`package.json`, `scripts/sync-release.mjs`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package-lock.json`, `.github/workflows/desktop-release.yml`)**:",
-    "Reso `package.json` l'unico punto di verità per la versione dell'intera app e rimosso `--bump` automatico da `npm run build` (mantenendo i comandi espliciti `npm run version:sync` e `npm run version:bump`), così le build locali per Firebase non avanzano la versione ad ogni compilazione.",
-    "Esteso `scripts/sync-release.mjs` per propagare automaticamente la versione corrente in `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `src/shared/release/release-info.js`, allineando tutti i manifest alla nuova base pulita **`v0.4.0`**.",
-    "Aggiornato `.github/workflows/desktop-release.yml` affinché l'avvio manuale senza tag esplicito ricavi automaticamente il tag di release da `package.json` (`v<versione>`), con nuovi test di coerenza in `release-info.test.js` e `tauri-ipc-contract.test.js`."
+    "**Curve continue sempre attive (addio linee spezzate su Surface / 60Hz) (`stroke-geometry.js`, `ink-ribbon.js`, `ink-calibration.js`, `desktop.js`, `tool-shared.js`)**:",
+    "Resa sempre attiva la continuità geometrica *Centripetal Catmull-Rom* ($\\alpha = 0.5$) indipendentemente dallo slider **Arrotondamento post-tratto** (`computeCurveWeight` in fascia `0.86–1.00`, `prepareSegmentCurve` sempre curvo oltre `1e-4` e suddivisione `computeSegmentSteps` fino a `2–6` step per segmento), così anche con filtri a `0` i micro-tremori naturali vengono collegati da raccordi curvi anziché spezzate poligonali.",
+    "Abilitato sul profilo Windows/Surface (`desktopProfile`) il ridisegno live del nastro continuo su dirty-bbox (`redrawActiveStrokeOnOverlay: true`, limitato a `redrawActiveMaxPoints: 550` per proteggere la CPU del Surface Go 1), `nibTangentMinSpanPx: 5` e la rimozione del cap a 3 suddivisioni, abbassando la soglia spine in `ink-ribbon.js` a `0.40 px`.",
+    "Affinato il filtro di pausa stazionaria nello stabilizzatore (`createStrokeStabilizer`) per non scartare i passi progressivi delle curve strette sotto `1.38 px` mantenendo invariato lo zero-tremolio a punta ferma, e reso più selettivo il blocco angoli in `buildGaussianSmoothedPoints` (`minLeg > 6.5 px`, `cornerCosLimit` ristretto) per armonizzare senza spigoli i tratti corsivi lasciando nitidi gli angoli reali (`L`, `V`).",
+    "**Ottimizzazione anti-lag e zero-GC per Surface Go 1 (`ink-ribbon.js`, `desktop.js`, `stroke-geometry.js`, `tool-shared.js`)**:",
+    "Convertito `fillContinuousInkRibbon` su buffer tipizzati riutilizzabili (`Float64Array` per spine, tangenti, contorni sinistro/destro e giunti `sharpCaps` + tabelle `cos`/`sin` precalcolate) eliminando le allocazioni di oggetti per ogni frame durante il disegno live e il re-rendering pagina.",
+    "Introdotto il limite combinato punti/area sporca per il ridisegno live su profilo desktop/Surface (`redrawActiveMaxPoints: 220`, `redrawActiveMaxPixels: 1_200_000`) tramite `shouldRedrawActiveStrokeOverlay`, con passaggio permanente (`sticky`) al disegno incrementale per tratti molto lunghi o molto ingranditi."
   ],
-  "notesSourceVersion": "0.4.0",
-  "hasExactChangelog": false,
+  "notesSourceVersion": "0.4.1",
+  "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.4.1",
+      "date": "2026-12-06",
+      "items": [
+        "**Curve continue sempre attive (addio linee spezzate su Surface / 60Hz) (`stroke-geometry.js`, `ink-ribbon.js`, `ink-calibration.js`, `desktop.js`, `tool-shared.js`)**:",
+        "Resa sempre attiva la continuità geometrica *Centripetal Catmull-Rom* ($\\alpha = 0.5$) indipendentemente dallo slider **Arrotondamento post-tratto** (`computeCurveWeight` in fascia `0.86–1.00`, `prepareSegmentCurve` sempre curvo oltre `1e-4` e suddivisione `computeSegmentSteps` fino a `2–6` step per segmento), così anche con filtri a `0` i micro-tremori naturali vengono collegati da raccordi curvi anziché spezzate poligonali.",
+        "Abilitato sul profilo Windows/Surface (`desktopProfile`) il ridisegno live del nastro continuo su dirty-bbox (`redrawActiveStrokeOnOverlay: true`, limitato a `redrawActiveMaxPoints: 550` per proteggere la CPU del Surface Go 1), `nibTangentMinSpanPx: 5` e la rimozione del cap a 3 suddivisioni, abbassando la soglia spine in `ink-ribbon.js` a `0.40 px`.",
+        "Affinato il filtro di pausa stazionaria nello stabilizzatore (`createStrokeStabilizer`) per non scartare i passi progressivi delle curve strette sotto `1.38 px` mantenendo invariato lo zero-tremolio a punta ferma, e reso più selettivo il blocco angoli in `buildGaussianSmoothedPoints` (`minLeg > 6.5 px`, `cornerCosLimit` ristretto) per armonizzare senza spigoli i tratti corsivi lasciando nitidi gli angoli reali (`L`, `V`).",
+        "**Ottimizzazione anti-lag e zero-GC per Surface Go 1 (`ink-ribbon.js`, `desktop.js`, `stroke-geometry.js`, `tool-shared.js`)**:",
+        "Convertito `fillContinuousInkRibbon` su buffer tipizzati riutilizzabili (`Float64Array` per spine, tangenti, contorni sinistro/destro e giunti `sharpCaps` + tabelle `cos`/`sin` precalcolate) eliminando le allocazioni di oggetti per ogni frame durante il disegno live e il re-rendering pagina.",
+        "Introdotto il limite combinato punti/area sporca per il ridisegno live su profilo desktop/Surface (`redrawActiveMaxPoints: 220`, `redrawActiveMaxPixels: 1_200_000`) tramite `shouldRedrawActiveStrokeOverlay`, con passaggio permanente (`sticky`) al disegno incrementale per tratti molto lunghi o molto ingranditi."
+      ]
+    },
     {
       "version": "0.4.0",
       "date": "2026-12-05",

@@ -8,7 +8,11 @@ import { drawIncrementalBatch, renderFullStroke, renderStrokeDot } from '../rend
 import { clearOverlay } from '../render/canvas-overlay.js';
 import { releaseHdLiveSurface } from '../render/hd-zoom.js';
 import { isPointInsideHdRegion } from '../render/hd-zoom-helpers.js';
-import { getRawStrokeBBox, setNonEnumerable } from '../render/stroke-geometry.js';
+import {
+  getRawStrokeBBox,
+  setNonEnumerable,
+  shouldRedrawActiveStrokeOverlay
+} from '../render/stroke-geometry.js';
 import { state, viewport } from '../../shared/core/state.js';
 import {
   SHAPE_CAPABLE_TOOLS, isPaperDark, sliderToBaseSize
@@ -309,13 +313,9 @@ function _renderBatchTarget(pageData, drawnIdx) {
   }
 
   const profile = getDeviceProfile(state.platform?.family);
-  if (profile.rendering.redrawActiveStrokeOnOverlay &&
-      (stroke.tool === 'pen' || stroke.tool === 'marker') &&
-      (!stroke.style || stroke.style === 'solid') &&
-      stroke.points.length >= 2 &&
-      stroke.points.length <= 1200) {
-    const rawBBox = getRawStrokeBBox(stroke);
-    if (oc && targetCtx && rawBBox) {
+  if (shouldRedrawActiveStrokeOverlay(stroke, profile.rendering, 0)) {
+    const rawBBox = oc && targetCtx ? getRawStrokeBBox(stroke) : null;
+    if (rawBBox) {
       const pad = Math.max(24, sliderToBaseSize(stroke.size) * 3.5 + 16);
       const prevBox = stroke._prevOverlayBBox;
       const cMinX = prevBox ? Math.min(prevBox.minX, rawBBox.minX - pad) : (rawBBox.minX - pad);
@@ -326,25 +326,30 @@ function _renderBatchTarget(pageData, drawnIdx) {
       const py0 = Math.max(0, Math.floor((cMinY - offsetY) * dpr));
       const px1 = Math.min(oc.width, Math.ceil((cMaxX - offsetX) * dpr));
       const py1 = Math.min(oc.height, Math.ceil((cMaxY - offsetY) * dpr));
-      if (px1 > px0 && py1 > py0) {
+      const dirtyW = px1 > px0 ? (px1 - px0) : 0;
+      const dirtyH = py1 > py0 ? (py1 - py0) : 0;
+      const dirtyPixels = dirtyW * dirtyH;
+      if (shouldRedrawActiveStrokeOverlay(stroke, profile.rendering, dirtyPixels)) {
+        if (dirtyW > 0 && dirtyH > 0) {
+          targetCtx.save();
+          targetCtx.setTransform(1, 0, 0, 1, 0, 0);
+          targetCtx.clearRect(px0, py0, dirtyW, dirtyH);
+          targetCtx.restore();
+        }
+        setNonEnumerable(stroke, '_prevOverlayBBox', {
+          minX: rawBBox.minX - pad,
+          minY: rawBBox.minY - pad,
+          maxX: rawBBox.maxX + pad,
+          maxY: rawBBox.maxY + pad
+        });
         targetCtx.save();
-        targetCtx.setTransform(1, 0, 0, 1, 0, 0);
-        targetCtx.clearRect(px0, py0, px1 - px0, py1 - py0);
+        targetCtx.setTransform(dpr, 0, 0, dpr, -offsetX * dpr, -offsetY * dpr);
+        renderFullStroke(targetCtx, stroke, isPaperDark(state.isDarkMode, state.paperColor), null, { opaqueStroke: true });
         targetCtx.restore();
+        stroke._drawnIdx = stroke.points.length;
+        return;
       }
-      setNonEnumerable(stroke, '_prevOverlayBBox', {
-        minX: rawBBox.minX - pad,
-        minY: rawBBox.minY - pad,
-        maxX: rawBBox.maxX + pad,
-        maxY: rawBBox.maxY + pad
-      });
     }
-    targetCtx.save();
-    targetCtx.setTransform(dpr, 0, 0, dpr, -offsetX * dpr, -offsetY * dpr);
-    renderFullStroke(targetCtx, stroke, isPaperDark(state.isDarkMode, state.paperColor), null, { opaqueStroke: true });
-    targetCtx.restore();
-    stroke._drawnIdx = stroke.points.length;
-    return;
   }
   drawIncrementalBatch(targetCtx, stroke, drawnIdx, dpr, offsetX, offsetY);
   stroke._drawnIdx = stroke.points.length;

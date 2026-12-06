@@ -593,7 +593,14 @@ export function createStrokeStabilizer(initialPoint = null, {
       rawCount++;
 
       const distRaw = Math.hypot(rawPoint.x - lastAcceptX, rawPoint.y - lastAcceptY);
-      const isResting = distRaw < cfg.restDeadzone;
+      const v1x = r1x - r2x;
+      const v1y = r1y - r2y;
+      const v2x = r0x - r1x;
+      const v2y = r0y - r1y;
+      const isProgressiveCurve = rawCount >= 3 &&
+        (v1x * v2x + v1y * v2y > 0) &&
+        Math.hypot(r0x - r2x, r0y - r2y) >= Math.max(0.75, cfg.deadzone * 1.8);
+      const isResting = !isProgressiveCurve && distRaw < cfg.restDeadzone;
 
       let outX = rawPoint.x;
       let outY = rawPoint.y;

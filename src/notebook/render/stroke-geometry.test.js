@@ -15,8 +15,13 @@ import {
   computePolygonBBox,
   isPointInPolygon,
   getSelectionBBoxFromItems,
-  computeSegmentSteps
+  computeSegmentSteps,
+  shouldRedrawActiveStrokeOverlay
 } from './stroke-geometry.js';
+import {
+  buildContinuousInkRibbonGeometry,
+  fillContinuousInkRibbon
+} from './ink-ribbon.js';
 
 describe('stroke-geometry: bbox cache & non-enumerability', () => {
   it('computes and caches non-enumerable _bbox, recomputes when points grow', () => {
@@ -147,8 +152,9 @@ describe('stroke-geometry: broad-phase polygon & selection bbox', () => {
 
   it('computes segment interpolation steps within expected bounds', () => {
     assert.equal(computeSegmentSteps(1, 0), 1);
-    assert.equal(computeSegmentSteps(12, 1), 3);
-    assert.ok(computeSegmentSteps(6, 0.5) >= 1);
+    assert.ok(computeSegmentSteps(12, 1) >= 4);
+    assert.ok(computeSegmentSteps(6, 0) >= 3);
+    assert.ok(computeSegmentSteps(6, 0.5) >= 3);
   });
 
   it('invalidates _packedCache on translateStrokeInPlace, invalidateStrokeBBox, and invalidateStrokePacked', () => {
@@ -225,5 +231,133 @@ describe('stroke-geometry: broad-phase polygon & selection bbox', () => {
       height: 80
     });
   });
+
+  it('keeps fillContinuousInkRibbon Canvas2D output identical to buildContinuousInkRibbonGeometry across buffer growth', () => {
+    // 1. Force Float64Array buffer growth beyond initial 1024 spine capacity
+    const hugePts = [];
+    const hugeWidths = [];
+    for (let i = 0; i < 650; i++) {
+      hugePts.push({ x: 10 + i * 8, y: 100 + Math.sin(i * 0.25) * 18 });
+      hugeWidths.push(3.5 + (i % 5) * 0.4);
+    }
+    const noopCtx = {
+      beginPath() {},
+      moveTo() {},
+      lineTo() {},
+      arc() {},
+      closePath() {},
+      fill() {}
+    };
+    fillContinuousInkRibbon(noopCtx, hugePts, hugeWidths, 0.8, 'desktop', 0.22);
+
+    // 2. Smooth curve after large buffer growth: zero stale buffer leakage
+    const smallPts = [
+      { x: 20, y: 20 },
+      { x: 60, y: 24 },
+      { x: 95, y: 45 },
+      { x: 70, y: 95 },
+      { x: 35, y: 115 }
+    ];
+    const smallWidths = [4.0, 4.4, 5.0, 4.2, 3.8];
+
+    const recordedPaths = [];
+    let activePath = null;
+    const mockCtx = {
+      beginPath() {
+        activePath = [];
+      },
+      moveTo(x, y) {
+        activePath.push({ op: 'M', x, y });
+      },
+      lineTo(x, y) {
+        activePath.push({ op: 'L', x, y });
+      },
+      arc(x, y, r) {
+        activePath.push({ op: 'A', x, y, r });
+      },
+      closePath() {
+        activePath.push({ op: 'Z' });
+      },
+      fill() {
+        recordedPaths.push(activePath);
+      }
+    };
+
+    fillContinuousInkRibbon(mockCtx, smallPts, smallWidths, 0.85, 'desktop', 0.22);
+    const geom = buildContinuousInkRibbonGeometry(smallPts, smallWidths, 0.85, 'desktop', 0.22);
+
+    assert.equal(geom.dot, null);
+    assert.ok(geom.outline && geom.outline.length > 10);
+    assert.equal(recordedPaths.length, 1);
+
+    const outlineOps = recordedPaths[0];
+    assert.equal(outlineOps[outlineOps.length - 1].op, 'Z');
+    const tracedOutlinePts = outlineOps.slice(0, -1).map((o) => ({ x: o.x, y: o.y }));
+    assert.deepEqual(tracedOutlinePts, geom.outline);
+
+    // 3. Sharp hairpin reversal emits matching sharpCaps circles + outline
+    recordedPaths.length = 0;
+    const hairpinPts = [
+      { x: 20, y: 40 },
+      { x: 85, y: 40 },
+      { x: 25, y: 44 }
+    ];
+    const hairpinWidths = [5.0, 5.0, 5.0];
+    fillContinuousInkRibbon(mockCtx, hairpinPts, hairpinWidths, 0.2, 'desktop', 0.22);
+    const hairpinGeom = buildContinuousInkRibbonGeometry(hairpinPts, hairpinWidths, 0.2, 'desktop', 0.22);
+    assert.ok(hairpinGeom.sharpCaps.length >= 1, 'expected sharp corner cap on hairpin turn');
+    assert.equal(recordedPaths.length, 2, 'expected outline fill + sharpCaps fill');
+    assert.deepEqual(
+      recordedPaths[0].slice(0, -1).map((o) => ({ x: o.x, y: o.y })),
+      hairpinGeom.outline
+    );
+    assert.deepEqual(
+      recordedPaths[1].filter((o) => o.op === 'A').map((o) => ({ x: o.x, y: o.y, r: o.r })),
+      hairpinGeom.sharpCaps
+    );
+
+    // 4. Collapsed dot case
+    recordedPaths.length = 0;
+    const dotPts = [{ x: 42, y: 84 }, { x: 42.1, y: 84.1 }];
+    const dotWidths = [2.4, 2.4];
+    fillContinuousInkRibbon(mockCtx, dotPts, dotWidths, 0.85, 'desktop', 0.22);
+    const dotGeom = buildContinuousInkRibbonGeometry(dotPts, dotWidths, 0.85, 'desktop', 0.22);
+    assert.ok(dotGeom.dot);
+    assert.equal(recordedPaths.length, 1);
+    assert.deepEqual(recordedPaths[0], [{ op: 'A', x: dotGeom.dot.x, y: dotGeom.dot.y, r: dotGeom.dot.r }]);
+  });
+
+  it('enforces sticky incremental fallback when live redraw exceeds point or dirty-pixel budgets', () => {
+    const config = {
+      redrawActiveStrokeOnOverlay: true,
+      redrawActiveMaxPoints: 220,
+      redrawActiveMaxPixels: 1_200_000
+    };
+
+    const normalStroke = {
+      tool: 'pen',
+      style: 'solid',
+      points: Array.from({ length: 120 }, (_, i) => ({ x: i, y: i }))
+    };
+    assert.equal(shouldRedrawActiveStrokeOverlay(normalStroke, config, 400_000), true);
+    assert.equal(Boolean(normalStroke._useIncrementalLive), false);
+
+    // Exceeding dirty-pixel budget latches sticky _useIncrementalLive=true
+    assert.equal(shouldRedrawActiveStrokeOverlay(normalStroke, config, 1_250_000), false);
+    assert.equal(normalStroke._useIncrementalLive, true);
+    assert.equal(Object.keys(normalStroke).includes('_useIncrementalLive'), false);
+    // Remains incremental even when dirty pixels drop
+    assert.equal(shouldRedrawActiveStrokeOverlay(normalStroke, config, 100_000), false);
+
+    // Exceeding point cap also latches sticky fallback
+    const longStroke = {
+      tool: 'marker',
+      style: 'solid',
+      points: Array.from({ length: 221 }, (_, i) => ({ x: i, y: i }))
+    };
+    assert.equal(shouldRedrawActiveStrokeOverlay(longStroke, config, 200_000), false);
+    assert.equal(longStroke._useIncrementalLive, true);
+  });
 });
+
 

@@ -344,30 +344,28 @@ export function getSelectionBBoxFromItems(strokes, textBoxes, pad = 0) {
 }
 
 /**
- * Calcola il numero di suddivisioni geometriche per segmento riducendo
- * il carico poligonale su CPU lente (Surface Go 1):
- *   - smoothing = 0 o segmenti <= 2.5px -> 1 step lineare
- *   - fascia bassa (0.01..0.30) -> salta suddivisione fino a 10px, max 1..3 step
- *   - fascia medio/alta (> 0.30) -> 1..4 step adattivi alla lunghezza
+ * Calcola il numero di suddivisioni geometriche per segmento per garantire
+ * curve C1 continue anche con filtro di arrotondamento a 0:
+ *   - segmenti <= 1.2px -> 1 step
+ *   - > 1.2px -> 2..6 step adattivi alla lunghezza (max 8 su tratti molto lunghi)
  */
 export function computeSegmentSteps(segLen, smoothness) {
-  const s = smoothness == null ? 0.5 : smoothness;
-  if (s <= 0.005 || segLen <= 2.5) return 1;
-  if (s <= 0.30) {
-    if (segLen <= 4.5) return 1;
-    if (segLen <= 14) return 2;
-    return 3;
+  const s = smoothness == null ? 0.5 : (smoothness < 0 ? 0 : (smoothness > 1 ? 1 : smoothness));
+  if (segLen <= 1.2) return 1;
+  let base;
+  if (segLen <= 3.5) base = 2;
+  else if (segLen <= 9) base = 3;
+  else if (segLen <= 18) base = 4;
+  else if (segLen <= 34) base = 5;
+  else base = Math.min(8, Math.ceil(segLen / 6));
+  if (s > 0.65 && segLen > 9) {
+    return Math.min(8, base + 1);
   }
-  if (segLen <= 4) return 1;
-  if (segLen <= 10) return 2;
-  if (segLen <= 22) return 3;
-  return 4;
+  return base;
 }
 
 /**
- * Varianti ottimizzate per piattaforma di `computeSegmentSteps`:
- * su Surface Go 1 (`'desktop'`) limita a 3 step i segmenti standard per risparmiare CPU/GPU;
- * su iOS/Android consente 5 step sui lanci lunghi ad alto smoothing.
+ * Varianti ottimizzate per piattaforma di `computeSegmentSteps`.
  */
 export function computePlatformSegmentSteps(segLen, smoothness, platform = 'desktop', caps = null) {
   const base = computeSegmentSteps(segLen, smoothness);
@@ -375,17 +373,13 @@ export function computePlatformSegmentSteps(segLen, smoothness, platform = 'desk
 }
 
 /**
- * Peso di arrotondamento geometrico [0..1] in funzione dello smoothing:
- * - fascia bassa (1..30%): arrotondamento lieve (0.03..0.18) senza deformare la forma
- * - fascia media (31..65%): 0.18..0.50
- * - fascia alta (> 65%): 0.50..1.00
+ * Peso di curvatura Centripetal Catmull-Rom [0.86..1.0]:
+ * garantisce sempre raccordi C1 continui attraverso i punti reali (senza spezzate),
+ * lasciando al filtro gaussiano e allo stabilizzatore il controllo dell'attenuazione.
  */
 export function computeCurveWeight(smoothness) {
   const s = smoothness == null ? 0.5 : (smoothness < 0 ? 0 : (smoothness > 1 ? 1 : smoothness));
-  if (s <= 0.005) return 0;
-  if (s <= 0.30) return 0.03 + (s / 0.30) * 0.15;
-  if (s <= 0.65) return 0.18 + ((s - 0.30) / 0.35) * 0.32;
-  return 0.50 + ((s - 0.65) / 0.35) * 0.50;
+  return 0.86 + s * 0.14;
 }
 
 /**
@@ -395,7 +389,7 @@ export function computeCurveWeight(smoothness) {
  */
 export function prepareSegmentCurve(out, p0, p1, p2, p3, segLen, smoothness) {
   const s = smoothness == null ? 0.5 : smoothness;
-  if (s <= 0.005 || segLen <= 1e-4) {
+  if (segLen <= 1e-4) {
     out.linear = true;
     return out;
   }
@@ -514,7 +508,7 @@ export function buildGaussianSmoothedPoints(pts, smoothness, platform = null) {
     useFiveTap = false;
     blend = 0.32 + u * 0.53;
     maxShift = 0.70 + u * 0.90;
-    cornerCosLimit = 0.25;
+    cornerCosLimit = 0.08;
     cornerMinFactor = 0.06;
   } else if (s <= 0.65) {
     const u = (s - 0.35) / 0.30;
@@ -522,7 +516,7 @@ export function buildGaussianSmoothedPoints(pts, smoothness, platform = null) {
     useFiveTap = true;
     blend = 0.85 + u * 0.10;
     maxShift = 1.60 + u * 0.65;
-    cornerCosLimit = 0.15;
+    cornerCosLimit = -0.05;
     cornerMinFactor = 0.10;
   } else {
     const u = (s - 0.65) / 0.35;
@@ -563,11 +557,11 @@ export function buildGaussianSmoothedPoints(pts, smoothness, platform = null) {
       const len1 = Math.hypot(vx1, vy1);
       const len2 = Math.hypot(vx2, vy2);
       const minLeg = Math.min(len1, len2);
-      if (minLeg > 3.5) {
+      if (minLeg > 6.5) {
         const cosAng = (vx1 * vx2 + vy1 * vy2) / (len1 * len2);
         if (cosAng < cornerCosLimit) {
-          const cornerScale = Math.min(1, (minLeg - 3.5) / 5.0);
-          const minTurnCos = Math.min(0.08, cornerCosLimit - 0.05);
+          const cornerScale = Math.min(1, (minLeg - 6.5) / 5.0);
+          const minTurnCos = Math.min(0.02, cornerCosLimit - 0.06);
           const t = Math.max(0, Math.min(1, (cosAng - minTurnCos) / Math.max(0.05, cornerCosLimit - minTurnCos)));
           const factor = cornerMinFactor + (1 - cornerMinFactor) * t;
           localBlend *= 1 - (1 - factor) * cornerScale;
@@ -614,4 +608,25 @@ export function buildGaussianSmoothedPoints(pts, smoothness, platform = null) {
 export function buildRelaxedPoints(pts, smoothness, platform = null) {
   return buildGaussianSmoothedPoints(pts, smoothness, platform);
 }
+
+/**
+ * Decide se ridisegnare l'intero tratto live sull'overlay oppure passare
+ * in modo permanente (sticky per questo tratto) al rendering incrementale.
+ */
+export function shouldRedrawActiveStrokeOverlay(stroke, renderingConfig, dirtyPixels = 0) {
+  if (!renderingConfig || !renderingConfig.redrawActiveStrokeOnOverlay) return false;
+  if (!stroke || stroke._useIncrementalLive) return false;
+  if (stroke.tool !== 'pen' && stroke.tool !== 'marker') return false;
+  if (stroke.style && stroke.style !== 'solid') return false;
+  const ptCount = stroke.points ? stroke.points.length : 0;
+  if (ptCount < 2) return false;
+  const maxPts = renderingConfig.redrawActiveMaxPoints || 1200;
+  const maxPx = renderingConfig.redrawActiveMaxPixels || 0;
+  if (ptCount > maxPts || (maxPx > 0 && dirtyPixels > maxPx)) {
+    setNonEnumerable(stroke, '_useIncrementalLive', true);
+    return false;
+  }
+  return true;
+}
+
 

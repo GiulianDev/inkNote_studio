@@ -206,18 +206,29 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     assert.ok(Math.hypot(124 - p2.x, 108 - p2.y) <= 1.75);
   });
 
-  it('provides Surface Go 1 step budgeting and loop-free clamped Hermite rounding', () => {
-    // Low smoothing / tiny segments use 1 step to minimize CPU/GPU arc+polygon work
-    assert.equal(computeSegmentSteps(12, 0), 1);
-    assert.equal(computeSegmentSteps(2.0, 0.85), 1);
-    assert.equal(computeSegmentSteps(4.0, 0.20), 1);
-    assert.ok(computeSegmentSteps(6.0, 0.20) >= 2, 'low smoothing unlocks gentle rounding on 5-14px handwriting segments');
-    assert.ok(computeSegmentSteps(18, 0.25) >= 2);
-    assert.ok(computeSegmentSteps(25, 0.80) === 4);
+  it('provides always-on C1 Catmull-Rom spline subdivision even at smoothing=0 and loop-free clamped tangents', () => {
+    // Sub-pixel / <= 1.2px segments use 1 step; > 1.2px curves subdivide smoothly even at smoothing=0
+    assert.equal(computeSegmentSteps(1.0, 0), 1);
+    assert.ok(computeSegmentSteps(12, 0) >= 4, 'smoothing=0 must still subdivide curved segments smoothly');
+    assert.ok(computeSegmentSteps(2.0, 0.85) >= 2);
+    assert.ok(computeSegmentSteps(6.0, 0.20) >= 3);
+    assert.ok(computeSegmentSteps(18, 0.25) >= 4);
+    assert.ok(computeSegmentSteps(25, 0.80) >= 5);
 
-    assert.equal(computeCurveWeight(0), 0);
-    assert.ok(computeCurveWeight(0.01) > 0.02 && computeCurveWeight(0.30) >= 0.18 && computeCurveWeight(0.30) < 0.30);
-    assert.ok(computeCurveWeight(0.85) > 0.75 && computeCurveWeight(0.85) < 1);
+    assert.ok(computeCurveWeight(0) >= 0.85 && computeCurveWeight(0) < computeCurveWeight(1));
+    assert.ok(computeCurveWeight(0.50) > 0.90 && computeCurveWeight(1.0) === 1.0);
+
+    // At smoothing=0, non-collinear curve must pass through endpoints and curve smoothly off straight chord
+    const cCurve = {};
+    const cOut = {};
+    const cp0 = { x: 0, y: 20 };
+    const cp1 = { x: 20, y: 0 };
+    const cp2 = { x: 40, y: 0 };
+    const cp3 = { x: 60, y: 20 };
+    prepareSegmentCurve(cCurve, cp0, cp1, cp2, cp3, 20, 0);
+    assert.equal(cCurve.linear, false);
+    evalSegmentCurveInto(cOut, cp1, cp2, cCurve, 0.5);
+    assert.ok(cOut.y < -0.5, `smoothing=0 spline midpoint must arch smoothly (got y=${cOut.y})`);
 
     // Uneven segment lengths (20px followed by 2px) must not loop/overshoot wildly
     const p0 = { x: 0, y: 0 };
@@ -272,6 +283,17 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     ];
     const sharpSmoothed = buildRelaxedPoints(sharpL, 0.20);
     assert.ok(Math.hypot(sharpSmoothed[2].x - 0, sharpSmoothed[2].y - 40) < 0.6, 'authentic L corner with 20px legs must stay sharp at low smoothing');
+
+    // Tight cursive bend (5px legs turning ~70deg) must relax smoothly rather than freezing polyline kinks
+    const cursiveBend = [
+      { x: 0, y: 10, pressure: 0.5 },
+      { x: 3.5, y: 6.5, pressure: 0.5 },
+      { x: 7, y: 3, pressure: 0.5 },
+      { x: 11.8, y: 4.5, pressure: 0.5 },
+      { x: 16.5, y: 6.2, pressure: 0.5 }
+    ];
+    const relaxedBend = buildRelaxedPoints(cursiveBend, 0.35);
+    assert.ok(Math.hypot(relaxedBend[2].x - 7, relaxedBend[2].y - 3) > 0.35, 'tight cursive bend should relax harmoniously instead of staying polygonal');
   });
 
   it('scales hold tolerance inversely with zoom & trims long stationary hold jitter completely', () => {
@@ -481,9 +503,22 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
       prevX = out.x;
     }
 
-    // Platform step budgets: desktop saves polygon vertices on Surface Go 1
-    assert.equal(computePlatformSegmentSteps(28, 0.85, 'desktop'), 3);
+    // Platform step budgets: desktop gets full spline subdivision (no polygonal truncation)
+    assert.equal(computePlatformSegmentSteps(28, 0.85, 'desktop'), 6);
     assert.equal(computePlatformSegmentSteps(40, 0.85, 'ios'), 5);
+
+    // Stabilizer preserves slow small cursive arc steps (< 1.38px) when direction is progressive
+    const slowCurveStab = createStrokeStabilizer({ x: 100, y: 100, pressure: 0.5, timeStamp: 1000 }, { platform: 'desktop' });
+    let slowAccepted = 0;
+    for (let i = 1; i <= 12; i++) {
+      const ang = i * 0.12;
+      const r = slowCurveStab.filterPoint(
+        { x: 100 + Math.sin(ang) * 8, y: 100 + (1 - Math.cos(ang)) * 8, pressure: 0.5, timeStamp: 1000 + i * 16.67 },
+        { stabilization: 0.35, scale: 1.0 }
+      );
+      if (r.accepted) slowAccepted++;
+    }
+    assert.ok(slowAccepted >= 8, `slow cursive arc with ~0.95px steps should preserve points instead of dropping under restDeadzone (got ${slowAccepted})`);
   });
 
   it('gives Stilografica (pen) authentic speed tapering and directional fountain-nib contrast vs uniform marker', () => {

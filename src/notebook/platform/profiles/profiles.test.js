@@ -60,14 +60,17 @@ describe('platform profiles registry & Surface/iPadOS/Android separation', () =>
     assert.equal(desktopProfile.rendering.alwaysJoinThinSegments, true);
     assert.equal(desktopProfile.rendering.jointMinWidthThresholdPx, 0);
     assert.equal(desktopProfile.rendering.useContinuousRibbon, true);
-    assert.equal(Boolean(desktopProfile.rendering.redrawActiveStrokeOnOverlay), false);
+    assert.equal(desktopProfile.rendering.redrawActiveStrokeOnOverlay, true);
+    assert.equal(desktopProfile.rendering.redrawActiveMaxPoints, 220);
+    assert.equal(desktopProfile.rendering.redrawActiveMaxPixels, 1_200_000);
+    assert.equal(desktopProfile.rendering.nibTangentMinSpanPx, 5);
     assert.equal(desktopProfile.rendering.maxOverlayDpr, 2.0);
     assert.equal(desktopProfile.rendering.maxZoomDprBoost, 1.5);
     assert.equal(desktopProfile.input.capturePointerUpEndpoint, false);
     assert.equal(desktopProfile.input.dedupCoalescedMinDistPx, 0.65);
 
-    // Desktop caps segLen <= 34 at 3 even at high smoothness; iOS/Android allow 5 above 34px
-    assert.equal(computePlatformSegmentSteps(34, 0.9, 'desktop'), 3);
+    // Desktop, iOS and Android all provide smooth spline subdivision without polygonal cap
+    assert.equal(computePlatformSegmentSteps(34, 0.9, 'desktop'), 6);
     assert.equal(computePlatformSegmentSteps(48, 0.9, 'ios'), 5);
     assert.equal(computePlatformSegmentSteps(48, 0.9, 'android'), 5);
 

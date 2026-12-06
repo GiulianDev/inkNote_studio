@@ -35,12 +35,15 @@ export const desktopProfile = Object.freeze({
     alwaysJoinThinSegments: true,
     jointMinWidthThresholdPx: 0,
     useContinuousRibbon: true,
+    redrawActiveStrokeOnOverlay: true,
+    redrawActiveMaxPoints: 220,
+    redrawActiveMaxPixels: 1_200_000,
+    nibTangentMinSpanPx: 5,
     scratchMaxDim: 2800,
     maxOverlayDpr: 2.0,
     maxZoomDprBoost: 1.5,
-    adjustSegmentSteps(baseSteps, segLen, _smoothness) {
-      if (baseSteps <= 1) return 1;
-      return segLen <= 34 ? Math.min(baseSteps, 3) : baseSteps;
+    adjustSegmentSteps(baseSteps) {
+      return baseSteps;
     }
   }),
 
