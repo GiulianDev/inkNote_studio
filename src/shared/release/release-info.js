@@ -2,28 +2,26 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.1",
-  "builtAt": "2026-12-06T12:46:24.370Z",
+  "version": "0.5.2",
+  "builtAt": "2026-12-06T12:48:33.710Z",
   "date": "2026-12-06",
   "currentNotes": [
-    "**Nuovo stabilizzatore live One Euro 2D isotropico & bypass puro a `0%` (`ink-calibration.js`, `capabilities.js`, `pointer-utils.js`, `stroke-geometry.js`, `ink.js`, `ios.js`)**:",
-    "Sostituito il filtro live causale con il **One Euro Filter 2D isotropico** O(1) (discretizzazione continua esatta **First-Order Hold (FOH)** su rampa lineare, boost velocità rapida `fastSlope > 140 px/s` e derivata vettoriale `(edx, edy)`), che abbatte le ondulazioni sulle linee oblique lente (es. Surface Go 1 / MPP) preservando gli angoli netti (`L`, `V`) e garantendo invarianza sub-pixel tra `60/120/240 Hz`.",
-    "Resa **indipendente dallo zoom** la deduplica dei punti coalesced (`getAdaptiveDedupMinDistPx` in `0.28..0.68 px` pagina) con compattazione a **media pesata a centroide locale** (`mergeLocalCentroidPoint`, `_clusterCount`), così scrivere in zoom-out riduce il carico CPU senza cancellare dettagli visibili facendo zoom-in.",
-    "Ripristinato il **bypass puro 1:1 a `0%`**: a `Stabilizzazione live = 0` e `Arrotondamento post-tratto = 0`, l'app disegna il segnale grezzo senza smorzatori nascosti, senza filtri post-tratto e senza suddivisioni *Catmull-Rom* (`computeSegmentSteps = 1`, `computeCurveWeight = 0`).",
-    "Aggiunta la guardia combinata punti/pixel anche su `iosProfile` (`redrawActiveMaxPoints: 480`, `redrawActiveMaxPixels: 2_400_000`) per proteggere la fluidità ad alto zoom su iPad.",
-    "**3 algoritmi di arrotondamento post-tratto in Web Worker & selettore per-strumento (`post-smoothing.js`, `render.worker.js`, `render-worker-client.js`, `stroke-renderer.js`, `stroke-cache.js`, `toolbar.*`, `toolbar-settings.js`, `sync-helpers.js`, `serialization*.js`)**:",
-    "Introdotto `post-smoothing.js` con tre strategie non distruttive selezionabili da `#smoothingAlgoSelect` nel popover strumento (salvate per singolo strumento, serializzate negli stroke e sincronizzate in Cloud Sync):",
-    "**Ibrido (GoodNotes)** (`'hybrid'`, default): rilevazione cuspidi + fitting ai minimi quadrati con **Cubiche di Bézier** (algoritmo Philip Schneider) per curve pulite fino al `400%` di zoom senza arrotondare angoli reali.",
-    "**Naturale (OneNote)** (`'gaussian'`): ricampionamento segmenti radi + convoluzione gaussiana spazio-temporale con compensazione `captureScale` per tratti disegnati in zoom-out.",
-    "**Polinomio fluido** (`'polynomial'`): fitting polinomiale parametrico ortogonale (Chebyshev grado `2–5`) con vincolo agli estremi e split ricorsivo sull'errore massimo residuo.",
-    "Esecuzione asincrona in background nel Web Worker (`render.worker.js`, messaggio `smoothStroke`, attiva anche senza `OffscreenCanvas`) al rilascio della penna con risposta visiva immediata e aggiornamento silenzioso del solo dirty-bbox (e layer HD se attivo).",
-    "**Chiarezza UI e documentazione (`toolbar.html`, `ALGORITMO_SCRITTURA.md`)**:",
-    "Rinominata la checkbox *Adattamento pressione* in **Auto-range pressione stilo** con descrizione esplicita del comportamento per iPad/Apple Pencil rispetto a Surface/PC 1:1.",
-    "Aggiornato `ALGORITMO_SCRITTURA.md` e allineata la release Web/Desktop alla **`v0.5.1`**."
+    "**Nomi descrittivi dei filtri post-tratto senza riferimenti ad app esterne (`toolbar.html`, `post-smoothing.js`, `ALGORITMO_SCRITTURA.md`)**:",
+    "Sostituite nel selettore `#smoothingAlgoSelect` e nei tooltip dello strumento le etichette dei tre metodi di arrotondamento con voci sintetiche orientate all'uso reale: **Scrittura (Ibrido)**, **Tratto naturale** e **Disegno (Fluido)**.",
+    "Aggiornato `ALGORITMO_SCRITTURA.md` rimuovendo i nomi di applicazioni terze dalla descrizione degli algoritmi."
   ],
-  "notesSourceVersion": "0.5.1",
+  "notesSourceVersion": "0.5.2",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.2",
+      "date": "2026-12-06",
+      "items": [
+        "**Nomi descrittivi dei filtri post-tratto senza riferimenti ad app esterne (`toolbar.html`, `post-smoothing.js`, `ALGORITMO_SCRITTURA.md`)**:",
+        "Sostituite nel selettore `#smoothingAlgoSelect` e nei tooltip dello strumento le etichette dei tre metodi di arrotondamento con voci sintetiche orientate all'uso reale: **Scrittura (Ibrido)**, **Tratto naturale** e **Disegno (Fluido)**.",
+        "Aggiornato `ALGORITMO_SCRITTURA.md` rimuovendo i nomi di applicazioni terze dalla descrizione degli algoritmi."
+      ]
+    },
     {
       "version": "0.5.1",
       "date": "2026-12-06",
@@ -35,9 +33,9 @@ export const RELEASE_INFO = Object.freeze({
         "Aggiunta la guardia combinata punti/pixel anche su `iosProfile` (`redrawActiveMaxPoints: 480`, `redrawActiveMaxPixels: 2_400_000`) per proteggere la fluidità ad alto zoom su iPad.",
         "**3 algoritmi di arrotondamento post-tratto in Web Worker & selettore per-strumento (`post-smoothing.js`, `render.worker.js`, `render-worker-client.js`, `stroke-renderer.js`, `stroke-cache.js`, `toolbar.*`, `toolbar-settings.js`, `sync-helpers.js`, `serialization*.js`)**:",
         "Introdotto `post-smoothing.js` con tre strategie non distruttive selezionabili da `#smoothingAlgoSelect` nel popover strumento (salvate per singolo strumento, serializzate negli stroke e sincronizzate in Cloud Sync):",
-        "**Ibrido (GoodNotes)** (`'hybrid'`, default): rilevazione cuspidi + fitting ai minimi quadrati con **Cubiche di Bézier** (algoritmo Philip Schneider) per curve pulite fino al `400%` di zoom senza arrotondare angoli reali.",
-        "**Naturale (OneNote)** (`'gaussian'`): ricampionamento segmenti radi + convoluzione gaussiana spazio-temporale con compensazione `captureScale` per tratti disegnati in zoom-out.",
-        "**Polinomio fluido** (`'polynomial'`): fitting polinomiale parametrico ortogonale (Chebyshev grado `2–5`) con vincolo agli estremi e split ricorsivo sull'errore massimo residuo.",
+        "**Scrittura (Ibrido)** (`'hybrid'`, default): rilevazione cuspidi + fitting ai minimi quadrati con **Cubiche di Bézier** (algoritmo Philip Schneider) per curve pulite fino al `400%` di zoom senza arrotondare angoli reali.",
+        "**Tratto naturale** (`'gaussian'`): ricampionamento segmenti radi + convoluzione gaussiana spazio-temporale con compensazione `captureScale` per tratti disegnati in zoom-out.",
+        "**Disegno (Fluido)** (`'polynomial'`): fitting polinomiale parametrico ortogonale (Chebyshev grado `2–5`) con vincolo agli estremi e split ricorsivo sull'errore massimo residuo.",
         "Esecuzione asincrona in background nel Web Worker (`render.worker.js`, messaggio `smoothStroke`, attiva anche senza `OffscreenCanvas`) al rilascio della penna con risposta visiva immediata e aggiornamento silenzioso del solo dirty-bbox (e layer HD se attivo).",
         "**Chiarezza UI e documentazione (`toolbar.html`, `ALGORITMO_SCRITTURA.md`)**:",
         "Rinominata la checkbox *Adattamento pressione* in **Auto-range pressione stilo** con descrizione esplicita del comportamento per iPad/Apple Pencil rispetto a Surface/PC 1:1.",

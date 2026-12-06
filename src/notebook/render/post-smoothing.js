@@ -2,14 +2,14 @@
  * @module notebook/render/post-smoothing
  *
  * Algoritmi puri (zero DOM / zero store globale) di adattamento e smussamento curve post-tratto:
- *   - `'hybrid'`     ("Ibrido (GoodNotes)"):   rilevazione vertici/cuspidi (es. L, V) +
- *                                             fitting Cubiche di Bézier ai minimi quadrati
- *                                             (algoritmo Philip Schneider) con ricampionamento adattivo.
- *   - `'gaussian'`   ("Naturale (OneNote)"):   ricampionamento locale uniforme + filtro gaussiano
- *                                             spazio-temporale bidirezionale tarato anche su zoom-out.
- *   - `'polynomial'` ("Polinomio fluido"):     fitting polinomiale parametrico ortogonale (Chebyshev deg 2..5)
- *                                             con split ricorsivo se errore residuo supera la soglia
- *                                             (curve fluide su disegni/linee ampie, nessuna deformazione su scrittura minuta).
+ *   - `'hybrid'`     ("Scrittura (Ibrido)"): rileva vertici/cuspidi (es. L, V) +
+ *                                           fitting Cubiche di Bézier ai minimi quadrati
+ *                                           (algoritmo Philip Schneider) con ricampionamento adattivo.
+ *   - `'gaussian'`   ("Tratto naturale"):    ricampionamento locale uniforme + filtro gaussiano
+ *                                           spazio-temporale bidirezionale tarato anche su zoom-out.
+ *   - `'polynomial'` ("Disegno (Fluido)"):   fitting polinomiale parametrico ortogonale (Chebyshev deg 2..5)
+ *                                           con split ricorsivo se errore residuo supera la soglia
+ *                                           (curve fluide su disegni/linee ampie, nessuna deformazione su scrittura minuta).
  *
  * A `smoothness <= 0.005` tutti gli algoritmi eseguono bypass puro 1:1 sui punti grezzi.
  */
@@ -187,7 +187,7 @@ function _findCornerIndices(pts, arc, cornerCosThreshold, minLegPx = 6.0) {
 }
 
 // ============================================================
-// 1. HYBRID (GoodNotes-style): Philip Schneider Cubic Bézier Curve Fitting
+// 1. HYBRID ("Scrittura (Ibrido)"): Philip Schneider Cubic Bézier Curve Fitting
 // ============================================================
 
 function _evalBezier(p0, p1, p2, p3, t) {
@@ -535,7 +535,7 @@ export function fitHybridGoodNotesStroke(pts, smoothness, platform = null, captu
 }
 
 // ============================================================
-// 2. GAUSSIAN (OneNote-style): Naturale
+// 2. GAUSSIAN ("Tratto naturale"): Convoluzione spazio-temporale bidirezionale
 // ============================================================
 
 export function fitNaturalOneNoteStroke(pts, smoothness, platform = null, captureScale = 1.0) {
