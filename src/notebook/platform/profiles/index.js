@@ -60,6 +60,7 @@ import {
   createPenCapabilityTracker,
   classifyPressureResolution,
   getAdaptiveDedupMinDistPx,
+  mergeLocalCentroidPoint,
   getAdaptivePressureTauMs,
   getAdaptivePredictionDpr,
   getAdaptiveSegmentSteps
@@ -90,6 +91,7 @@ export {
   createPenCapabilityTracker,
   classifyPressureResolution,
   getAdaptiveDedupMinDistPx,
+  mergeLocalCentroidPoint,
   getAdaptivePressureTauMs,
   getAdaptivePredictionDpr,
   getAdaptiveSegmentSteps

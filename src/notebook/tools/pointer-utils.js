@@ -88,13 +88,14 @@ export function getCanvasCoords(e, canvas, fallbackPointerType = null) {
   } else {
     p = {
       x: 0, y: 0, pressure: 0.5, tiltX: 0, tiltY: 0, speed: 0,
-      pointerType: 'pen', timeStamp: 0, _pressureFallback: false
+      pointerType: 'pen', timeStamp: 0, _pressureFallback: false, _clusterCount: 1
     };
     _pointPool.push(p);
     _pointPoolIdx++;
   }
   p.x = (e.clientX - rect.left) * rect.scaleX;
   p.y = (e.clientY - rect.top) * rect.scaleY;
+  p._clusterCount = 1;
 
   const ptrType = e.pointerType || fallbackPointerType || '';
   p._pressureFallback = false;

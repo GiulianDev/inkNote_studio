@@ -65,10 +65,18 @@ function _sameInkParams(a, b) {
          a.speedWeight === b.speedWeight;
 }
 
+function _normalizeStrokeSmoothingAlgo(algo) {
+  return (algo === 'hybrid' || algo === 'gaussian' || algo === 'polynomial') ? algo : undefined;
+}
+
 export function packStroke(s) {
   if (!s) return s;
   const inkParams = _cloneInkParamsOptional(s.inkParams);
   const smoothing = Number.isFinite(s.smoothing) ? s.smoothing : undefined;
+  const smoothingAlgorithm = _normalizeStrokeSmoothingAlgo(s.smoothingAlgorithm);
+  const captureScale = (Number.isFinite(s.captureScale) && s.captureScale > 0 && s.captureScale !== 1)
+    ? s.captureScale
+    : undefined;
   if (!s.points && s.packed) {
     const out = {
       tool: s.tool,
@@ -80,6 +88,8 @@ export function packStroke(s) {
       count: s.count != null ? s.count : ((s.packed.length / PACKED_STRIDE) | 0)
     };
     if (smoothing !== undefined) out.smoothing = smoothing;
+    if (smoothingAlgorithm !== undefined) out.smoothingAlgorithm = smoothingAlgorithm;
+    if (captureScale !== undefined) out.captureScale = captureScale;
     if (inkParams) out.inkParams = inkParams;
     return out;
   }
@@ -97,6 +107,8 @@ export function packStroke(s) {
       cached.opacity === opacity &&
       cached.style === style &&
       cached.smoothing === smoothing &&
+      cached.smoothingAlgorithm === smoothingAlgorithm &&
+      cached.captureScale === captureScale &&
       _sameInkParams(cached.inkParams, inkParams)) {
     return cached;
   }
@@ -123,6 +135,8 @@ export function packStroke(s) {
     count: n
   };
   if (smoothing !== undefined) packed.smoothing = smoothing;
+  if (smoothingAlgorithm !== undefined) packed.smoothingAlgorithm = smoothingAlgorithm;
+  if (captureScale !== undefined) packed.captureScale = captureScale;
   if (inkParams) packed.inkParams = inkParams;
   setNonEnumerable(s, '_packedCache', packed);
   return packed;
@@ -146,10 +160,16 @@ export function unpackStroke(s) {
   const style = s.style || 'solid';
   const inkParams = _cloneInkParamsOptional(s.inkParams);
   const smoothing = Number.isFinite(s.smoothing) ? s.smoothing : undefined;
+  const smoothingAlgorithm = _normalizeStrokeSmoothingAlgo(s.smoothingAlgorithm);
+  const captureScale = (Number.isFinite(s.captureScale) && s.captureScale > 0 && s.captureScale !== 1)
+    ? s.captureScale
+    : undefined;
 
   if (!s.packed) {
     const out = { tool: s.tool, color, size: s.size, opacity, style, points: s.points };
     if (smoothing !== undefined) out.smoothing = smoothing;
+    if (smoothingAlgorithm !== undefined) out.smoothingAlgorithm = smoothingAlgorithm;
+    if (captureScale !== undefined) out.captureScale = captureScale;
     if (inkParams) out.inkParams = inkParams;
     return out;
   }
@@ -172,6 +192,8 @@ export function unpackStroke(s) {
 
   const out = { tool: s.tool, color, size: s.size, opacity, style, points: pts };
   if (smoothing !== undefined) out.smoothing = smoothing;
+  if (smoothingAlgorithm !== undefined) out.smoothingAlgorithm = smoothingAlgorithm;
+  if (captureScale !== undefined) out.captureScale = captureScale;
   if (inkParams) out.inkParams = inkParams;
   const packedRef = {
     tool: s.tool,
@@ -183,6 +205,8 @@ export function unpackStroke(s) {
     count: n
   };
   if (smoothing !== undefined) packedRef.smoothing = smoothing;
+  if (smoothingAlgorithm !== undefined) packedRef.smoothingAlgorithm = smoothingAlgorithm;
+  if (captureScale !== undefined) packedRef.captureScale = captureScale;
   if (inkParams) packedRef.inkParams = inkParams;
   setNonEnumerable(out, '_packedCache', packedRef);
   return out;

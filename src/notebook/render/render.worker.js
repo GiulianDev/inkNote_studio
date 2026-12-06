@@ -8,6 +8,7 @@
  */
 
 import { renderStrokeOntoSurface } from './stroke-bitmap-core.js';
+import { computePostSmoothedPoints, normalizeSmoothingAlgorithm } from './post-smoothing.js';
 import {
   LIBRARY_THUMB_W,
   LIBRARY_THUMB_H,
@@ -38,6 +39,25 @@ async function _exportBitmap(offscreen) {
 self.onmessage = async (e) => {
   const { id, type } = e.data || {};
   try {
+    if (type === 'smoothStroke') {
+      const {
+        points = [],
+        smoothness = 0.5,
+        algorithm = 'hybrid',
+        platform = 'desktop',
+        captureScale = 1.0
+      } = e.data;
+      const algo = normalizeSmoothingAlgorithm(algorithm);
+      const result = computePostSmoothedPoints(points, {
+        smoothness,
+        algorithm: algo,
+        platform,
+        captureScale
+      });
+      self.postMessage({ id, ok: true, result });
+      return;
+    }
+
     if (typeof OffscreenCanvas === 'undefined') {
       throw new Error('OffscreenCanvas non supportato nel worker');
     }

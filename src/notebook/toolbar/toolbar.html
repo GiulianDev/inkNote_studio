@@ -465,12 +465,21 @@
       <input type="range" id="stabilizationSlider" min="0" max="100" value="30" class="w-full" aria-label="Stabilizzazione live anti-tremolio">
     </div>
 
-    <div class="tool-config-field" title="Arrotonda e rende più armoniose le curve al rilascio della penna">
+    <div class="tool-config-field" title="Arrotonda e rende più armoniose le curve al rilascio della penna (elaborato in background)">
       <div class="tool-config-field-head">
         <label for="smoothingSlider" class="tool-config-label">Arrotondamento post-tratto</label>
         <span id="smoothingValue" class="ui-dock-value tabular-nums">50</span>
       </div>
       <input type="range" id="smoothingSlider" min="0" max="100" value="50" class="w-full" aria-label="Arrotondamento post-tratto">
+    </div>
+
+    <div class="tool-config-field" title="Scegli l'algoritmo di arrotondamento applicato al rilascio della penna (Ibrido GoodNotes, Naturale OneNote o Polinomio fluido)">
+      <label for="smoothingAlgoSelect" class="tool-config-label">Metodo post-tratto</label>
+      <select id="smoothingAlgoSelect" class="ui-dock-select w-full" aria-label="Metodo arrotondamento post-tratto">
+        <option value="hybrid">Ibrido (GoodNotes)</option>
+        <option value="gaussian">Naturale (OneNote)</option>
+        <option value="polynomial">Polinomio fluido</option>
+      </select>
     </div>
 
     <div id="strokeStyleRow" class="tool-config-field tool-config-style-block">
@@ -505,8 +514,8 @@
     </div>
 
     <div class="tool-config-field pt-1.5 border-t border-slate-200 dark:border-slate-700/80">
-      <label class="ui-dock-toggle -mx-1 w-[calc(100%+0.5rem)] justify-between" title="Adatta automaticamente in tempo reale il range min/max della pressione allo stilo (disattiva su Surface/PC per risposta fissa 1:1)">
-        <span class="tool-config-label">Adattamento pressione</span>
+      <label class="ui-dock-toggle -mx-1 w-[calc(100%+0.5rem)] justify-between" title="Espande automaticamente in tempo reale il range min/max della pressione allo stilo (consigliato su iPad/Apple Pencil; disattiva su Surface/PC per risposta fissa 1:1)">
+        <span class="tool-config-label">Auto-range pressione stilo</span>
         <input type="checkbox" id="adaptivePressureToggle" checked class="ui-dock-checkbox">
       </label>
     </div>

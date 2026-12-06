@@ -93,12 +93,15 @@ export function invalidateStrokeBBox(stroke) {
   if (stroke._jitterOffsets !== undefined && stroke._jitterOffsets !== null) {
     setNonEnumerable(stroke, '_jitterOffsets', null);
   }
+  if (stroke._postSmoothCache !== undefined && stroke._postSmoothCache !== null) {
+    setNonEnumerable(stroke, '_postSmoothCache', null);
+  }
   invalidateStrokePacked(stroke);
 }
 
 /**
  * Trasla uno stroke di `(dx, dy)` aggiornando in-place sia i punti che
- * le cache runtime (`_bbox`, `_hlPts`, `_cacheCanvas.bbox`) senza dover
+ * le cache runtime (`_bbox`, `_hlPts`, `_postSmoothCache`, `_cacheCanvas.bbox`) senza dover
  * ricostruire la bitmap offscreen.
  */
 export function translateStrokeInPlace(stroke, dx, dy) {
@@ -122,6 +125,13 @@ export function translateStrokeInPlace(stroke, dx, dy) {
     for (let i = 0; i < hlPts.length; i++) {
       hlPts[i].x += dx;
       hlPts[i].y += dy;
+    }
+  }
+  const smoothCache = stroke._postSmoothCache;
+  if (smoothCache && Array.isArray(smoothCache.points) && smoothCache.points !== pts) {
+    for (let i = 0; i < smoothCache.points.length; i++) {
+      smoothCache.points[i].x += dx;
+      smoothCache.points[i].y += dy;
     }
   }
   const cacheEntry = stroke._cacheCanvas;
@@ -344,14 +354,13 @@ export function getSelectionBBoxFromItems(strokes, textBoxes, pad = 0) {
 }
 
 /**
- * Calcola il numero di suddivisioni geometriche per segmento per garantire
- * curve C1 continue anche con filtro di arrotondamento a 0:
- *   - segmenti <= 1.2px -> 1 step
- *   - > 1.2px -> 2..6 step adattivi alla lunghezza (max 8 su tratti molto lunghi)
+ * Calcola il numero di suddivisioni geometriche per segmento:
+ *   - smoothness <= 0.005 o segmenti <= 1.2px -> 1 step (polilinea grezza 1:1 fedele)
+ *   - smoothness > 0.005 e > 1.2px -> 2..8 step adattivi alla lunghezza
  */
 export function computeSegmentSteps(segLen, smoothness) {
   const s = smoothness == null ? 0.5 : (smoothness < 0 ? 0 : (smoothness > 1 ? 1 : smoothness));
-  if (segLen <= 1.2) return 1;
+  if (s <= 0.005 || segLen <= 1.2) return 1;
   let base;
   if (segLen <= 3.5) base = 2;
   else if (segLen <= 9) base = 3;
@@ -373,12 +382,13 @@ export function computePlatformSegmentSteps(segLen, smoothness, platform = 'desk
 }
 
 /**
- * Peso di curvatura Centripetal Catmull-Rom [0.86..1.0]:
- * garantisce sempre raccordi C1 continui attraverso i punti reali (senza spezzate),
- * lasciando al filtro gaussiano e allo stabilizzatore il controllo dell'attenuazione.
+ * Peso di curvatura Centripetal Catmull-Rom:
+ *   - smoothness <= 0.005: 0 (segmenti rettilinei puri 1:1 senza arrotondamento)
+ *   - > 0.005: [0.86..1.0] per raccordi C1 continui attraverso i punti reali
  */
 export function computeCurveWeight(smoothness) {
   const s = smoothness == null ? 0.5 : (smoothness < 0 ? 0 : (smoothness > 1 ? 1 : smoothness));
+  if (s <= 0.005) return 0;
   return 0.86 + s * 0.14;
 }
 

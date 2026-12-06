@@ -69,6 +69,12 @@ export function prepareCloudStrokePayload(raw) {
   if (Number.isFinite(s.smoothing)) {
     out.smoothing = s.smoothing;
   }
+  if (s.smoothingAlgorithm === 'hybrid' || s.smoothingAlgorithm === 'gaussian' || s.smoothingAlgorithm === 'polynomial') {
+    out.smoothingAlgorithm = s.smoothingAlgorithm;
+  }
+  if (Number.isFinite(s.captureScale) && s.captureScale > 0 && s.captureScale !== 1) {
+    out.captureScale = s.captureScale;
+  }
   if (s.inkParams && typeof s.inkParams === 'object') {
     out.inkParams = s.inkParams;
   }
@@ -275,6 +281,12 @@ export async function compressPageBundle(strokes, textBoxes = []) {
     if (Number.isFinite(s.smoothing)) {
       metaObj.smoothing = s.smoothing;
     }
+    if (s.smoothingAlgorithm === 'hybrid' || s.smoothingAlgorithm === 'gaussian' || s.smoothingAlgorithm === 'polynomial') {
+      metaObj.smoothingAlgorithm = s.smoothingAlgorithm;
+    }
+    if (Number.isFinite(s.captureScale) && s.captureScale > 0 && s.captureScale !== 1) {
+      metaObj.captureScale = s.captureScale;
+    }
     if (s.inkParams && typeof s.inkParams === 'object') {
       metaObj.inkParams = s.inkParams;
     }
@@ -365,6 +377,12 @@ export async function decompressPageBundle(compressedBuf) {
     };
     if (Number.isFinite(meta.smoothing)) {
       strokeEntry.smoothing = meta.smoothing;
+    }
+    if (meta.smoothingAlgorithm === 'hybrid' || meta.smoothingAlgorithm === 'gaussian' || meta.smoothingAlgorithm === 'polynomial') {
+      strokeEntry.smoothingAlgorithm = meta.smoothingAlgorithm;
+    }
+    if (Number.isFinite(meta.captureScale) && meta.captureScale > 0 && meta.captureScale !== 1) {
+      strokeEntry.captureScale = meta.captureScale;
     }
     if (meta.inkParams && typeof meta.inkParams === 'object') {
       strokeEntry.inkParams = meta.inkParams;

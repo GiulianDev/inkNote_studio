@@ -17,14 +17,20 @@ export const HIGHLIGHTER_DEFAULT_COLOR = HIGHLIGHTER_COLORS[0];
 
 export const LAST_TOOLBAR_STORAGE_KEY = 'inknote_last_toolbar_settings';
 export const VALID_TOOLS = ['pen', 'pencil', 'marker', 'highlighter', 'eraser', 'lasso', 'text'];
+export const VALID_SMOOTHING_ALGORITHMS = ['hybrid', 'gaussian', 'polynomial'];
+export const DEFAULT_SMOOTHING_ALGORITHM = 'hybrid';
+
+export function normalizeSmoothingAlgorithm(v) {
+  return VALID_SMOOTHING_ALGORITHMS.includes(v) ? v : DEFAULT_SMOOTHING_ALGORITHM;
+}
 
 export const DEFAULT_TOOLBAR_SETTINGS = {
   activeTool: 'marker',
   tools: {
-    pen:         { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, smoothing: 50 },
-    pencil:      { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, smoothing: 50 },
-    marker:      { color: '#000000', width: 3, opacity: 0.9, style: 'solid', stabilization: 30, smoothing: 50 },
-    highlighter: { color: HIGHLIGHTER_DEFAULT_COLOR, width: 3, opacity: 0.35, style: 'solid', stabilization: 30, smoothing: 50 }
+    pen:         { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
+    pencil:      { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
+    marker:      { color: '#000000', width: 3, opacity: 0.9, style: 'solid', stabilization: 30, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
+    highlighter: { color: HIGHLIGHTER_DEFAULT_COLOR, width: 3, opacity: 0.35, style: 'solid', stabilization: 30, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM }
   },
   eraserSize: 3,
   eraserMode: 'stroke',
@@ -42,6 +48,7 @@ export const DEFAULT_TOOLBAR_SETTINGS = {
   snapGreekLetters: true,
   stabilization: 30,
   smoothing: 50,
+  smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM,
   compactMode: false,
   recentColors: [],
   paperColor: null,
@@ -125,8 +132,12 @@ function _syncRuntime() {
   const resolvedStabilization = (conf && typeof conf.stabilization === 'number')
     ? conf.stabilization
     : (_current.stabilization ?? 30);
-  state.smoothing     = resolvedSmoothing / 100;
-  state.stabilization = resolvedStabilization / 100;
+  const resolvedAlgorithm = (conf && typeof conf.smoothingAlgorithm === 'string')
+    ? conf.smoothingAlgorithm
+    : (_current.smoothingAlgorithm ?? DEFAULT_SMOOTHING_ALGORITHM);
+  state.smoothing          = resolvedSmoothing / 100;
+  state.smoothingAlgorithm = normalizeSmoothingAlgorithm(resolvedAlgorithm);
+  state.stabilization      = resolvedStabilization / 100;
   state.compactMode   = !!_current.compactMode;
   state.eraserSize   = _current.eraserSize;
   state.eraserMode   = _current.eraserMode;
@@ -189,6 +200,7 @@ function _normalize(raw) {
   };
   merged.activeTool = _normalizeActiveTool(merged.activeTool);
   const legacySmoothing = _clampSmoothing(raw?.smoothing, DEFAULT_TOOLBAR_SETTINGS.smoothing);
+  const legacyAlgo = normalizeSmoothingAlgorithm(raw?.smoothingAlgorithm);
   const legacyStabFallback = raw?.smoothing === 0 ? 0 : DEFAULT_TOOLBAR_SETTINGS.stabilization;
   const legacyStabilization = _clampSmoothing(raw?.stabilization, legacyStabFallback);
 
@@ -204,7 +216,10 @@ function _normalize(raw) {
         : _defaultOpacityFor(name),
       style: _normalizeStyle(t.style),
       stabilization: _clampSmoothing(rawTool?.stabilization, toolStabFallback),
-      smoothing: _clampSmoothing(rawTool?.smoothing, legacySmoothing)
+      smoothing: _clampSmoothing(rawTool?.smoothing, legacySmoothing),
+      smoothingAlgorithm: rawTool?.smoothingAlgorithm !== undefined
+        ? normalizeSmoothingAlgorithm(rawTool.smoothingAlgorithm)
+        : legacyAlgo
     };
   }
   const rawHl = (raw && raw.tools && raw.tools.highlighter) || null;
@@ -219,7 +234,10 @@ function _normalize(raw) {
       : _defaultOpacityFor('highlighter'),
     style: _normalizeStyle(hl.style),
     stabilization: _clampSmoothing(rawHl?.stabilization, hlStabFallback),
-    smoothing: _clampSmoothing(rawHl?.smoothing, legacySmoothing)
+    smoothing: _clampSmoothing(rawHl?.smoothing, legacySmoothing),
+    smoothingAlgorithm: rawHl?.smoothingAlgorithm !== undefined
+      ? normalizeSmoothingAlgorithm(rawHl.smoothingAlgorithm)
+      : legacyAlgo
   };
 
   // Migrazione legacy: autoShapeEnabled → snapLines/snapShapes
@@ -274,6 +292,9 @@ function _normalize(raw) {
   merged.smoothing       = activeConfForSmoothing
     ? activeConfForSmoothing.smoothing
     : legacySmoothing;
+  merged.smoothingAlgorithm = activeConfForSmoothing
+    ? activeConfForSmoothing.smoothingAlgorithm
+    : legacyAlgo;
   merged.stabilization   = activeConfForSmoothing
     ? activeConfForSmoothing.stabilization
     : legacyStabilization;
@@ -362,9 +383,10 @@ export function getToolbarSettingsForSave() {
     snapArrows:       _current.snapArrows,
     snapMathSymbols:  _current.snapMathSymbols,
     snapGreekLetters: _current.snapGreekLetters,
-    stabilization:    _current.stabilization,
-    smoothing:    _current.smoothing,
-    compactMode:  _current.compactMode,
+    stabilization:      _current.stabilization,
+    smoothing:          _current.smoothing,
+    smoothingAlgorithm: _current.smoothingAlgorithm,
+    compactMode:        _current.compactMode,
     recentColors: _current.recentColors.slice(),
     paperColor:   _current.paperColor,
     patternColor: _current.patternColor,
@@ -432,6 +454,25 @@ export function updateToolbarSettings(partial, opts = {}) {
     }
   }
 
+  if (patch.smoothingAlgorithm !== undefined) {
+    const nextAlgo = normalizeSmoothingAlgorithm(patch.smoothingAlgorithm);
+    patch.smoothingAlgorithm = nextAlgo;
+    const prevToolAlgo = _current.tools?.[_activeTool]?.smoothingAlgorithm;
+    const passedToolConf = patch.tools && patch.tools[_activeTool];
+    const activeToolConf = passedToolConf || _current.tools?.[_activeTool];
+    const toolAlgoExplicitlyChanged =
+      passedToolConf &&
+      typeof passedToolConf.smoothingAlgorithm === 'string' &&
+      normalizeSmoothingAlgorithm(passedToolConf.smoothingAlgorithm) !== prevToolAlgo;
+    if (activeToolConf && !toolAlgoExplicitlyChanged) {
+      patch.tools = {
+        ..._current.tools,
+        ...(patch.tools || {}),
+        [_activeTool]: { ...activeToolConf, smoothingAlgorithm: nextAlgo }
+      };
+    }
+  }
+
   const changedKeys = Object.keys(patch);
   if (changedKeys.length > 0) {
     _current = _normalize({ ..._current, ...patch, activeTool: _activeTool });
@@ -440,6 +481,9 @@ export function updateToolbarSettings(partial, opts = {}) {
     const activeConf = _current.tools[_activeTool];
     if (activeConf && typeof activeConf.smoothing === 'number') {
       _current.smoothing = activeConf.smoothing;
+    }
+    if (activeConf && typeof activeConf.smoothingAlgorithm === 'string') {
+      _current.smoothingAlgorithm = normalizeSmoothingAlgorithm(activeConf.smoothingAlgorithm);
     }
     if (activeConf && typeof activeConf.stabilization === 'number') {
       _current.stabilization = activeConf.stabilization;

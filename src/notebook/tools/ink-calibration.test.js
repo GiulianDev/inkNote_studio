@@ -210,45 +210,68 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     assert.equal(p2.accepted, true);
     assert.ok(Math.hypot(124 - p2.x, 108 - p2.y) <= 1.5);
 
-    // Slow zigzag stroke at 0% receives gentle speed-aware anti-tremor while fast 300px/s stroke stays exact 1:1
+    // True 0% bypass keeps slow and fast points exact 1:1 without hidden damping,
+    // while One Euro balanced (45%) dampens slow Surface diagonal MPP wobble cleanly
     const slowPts = [];
-    for (let i = 0; i <= 18; i++) {
-      // ~36 px/s slow drawing (0.6px horizontal step every 16.67ms) with +-0.9px MPP wobble
-      slowPts.push({ x: 50 + i * 0.6, y: 100 + (i % 2 === 0 ? 0.9 : -0.9), pressure: 0.5, timeStamp: 1000 + i * 16.67 });
+    for (let i = 0; i <= 24; i++) {
+      // Slow 45 deg diagonal (~50 px/s) with +-1.1px perpendicular MPP sine wobble
+      const base = 50 + i * 0.6;
+      const wob = Math.sin(i * 1.15) * 1.1;
+      slowPts.push({ x: base + wob, y: base - wob, pressure: 0.5, timeStamp: 1000 + i * 16.67 });
     }
     const slowZeroStab = createStrokeStabilizer(slowPts[0], { platform: 'desktop' });
-    const slowOutYs = [];
+    const slowOneEuroStab = createStrokeStabilizer(slowPts[0], { platform: 'desktop' });
+    let zeroMaxErr = 0;
+    const euroDeviations = [];
     for (let i = 1; i < slowPts.length; i++) {
-      const r = slowZeroStab.filterPoint(slowPts[i], { stabilization: 0, scale: 1 });
-      if (r.accepted) slowOutYs.push(r.y);
+      const r0 = slowZeroStab.filterPoint(slowPts[i], { stabilization: 0, scale: 1 });
+      assert.equal(r0.accepted, true);
+      zeroMaxErr = Math.max(zeroMaxErr, Math.hypot(r0.x - slowPts[i].x, r0.y - slowPts[i].y));
+
+      const rEuro = slowOneEuroStab.filterPoint(slowPts[i], { stabilization: 0.45, scale: 1 });
+      if (rEuro.accepted) {
+        // Perpendicular distance to ideal diagonal y = x
+        euroDeviations.push(Math.abs(rEuro.x - rEuro.y) * Math.SQRT1_2);
+      }
     }
-    const slowWobble = slowOutYs.reduce((s, y) => s + Math.abs(y - 100), 0) / Math.max(1, slowOutYs.length);
-    assert.ok(slowWobble < 0.72, `slow 0% handwriting must dampen MPP micro-wobble (got ${slowWobble})`);
+    assert.equal(zeroMaxErr, 0, 'stabilization=0 must pass raw points 1:1 even at slow speed');
+    const rawPerp = slowPts.slice(1).reduce((s, p) => s + Math.abs(p.x - p.y) * Math.SQRT1_2, 0) / (slowPts.length - 1);
+    const euroPerp = euroDeviations.reduce((s, d) => s + d, 0) / Math.max(1, euroDeviations.length);
+    assert.ok(euroPerp < rawPerp * 0.60, `One Euro 45% must cut slow Surface diagonal MPP wobble (got ${euroPerp} vs ${rawPerp})`);
   });
 
-  it('provides always-on C1 Catmull-Rom spline subdivision even at smoothing=0 and loop-free clamped tangents', () => {
-    // Sub-pixel / <= 1.2px segments use 1 step; > 1.2px curves subdivide smoothly even at smoothing=0
+  it('bypasses Catmull-Rom curve subdivision at smoothing=0 and provides loop-free clamped tangents when > 0', () => {
+    // smoothing <= 0.005: exact 1:1 linear polyline without rounding
     assert.equal(computeSegmentSteps(1.0, 0), 1);
-    assert.ok(computeSegmentSteps(12, 0) >= 4, 'smoothing=0 must still subdivide curved segments smoothly');
+    assert.equal(computeSegmentSteps(12, 0), 1, 'smoothing=0 must render raw 1:1 segments');
+    assert.equal(computeCurveWeight(0), 0);
+
+    // smoothing > 0: adaptive C1 Catmull-Rom subdivision
     assert.ok(computeSegmentSteps(2.0, 0.85) >= 2);
     assert.ok(computeSegmentSteps(6.0, 0.20) >= 3);
     assert.ok(computeSegmentSteps(18, 0.25) >= 4);
     assert.ok(computeSegmentSteps(25, 0.80) >= 5);
 
-    assert.ok(computeCurveWeight(0) >= 0.85 && computeCurveWeight(0) < computeCurveWeight(1));
+    assert.ok(computeCurveWeight(0.01) >= 0.86 && computeCurveWeight(0.01) < computeCurveWeight(1));
     assert.ok(computeCurveWeight(0.50) > 0.90 && computeCurveWeight(1.0) === 1.0);
 
-    // At smoothing=0, non-collinear curve must pass through endpoints and curve smoothly off straight chord
     const cCurve = {};
     const cOut = {};
     const cp0 = { x: 0, y: 20 };
     const cp1 = { x: 20, y: 0 };
     const cp2 = { x: 40, y: 0 };
     const cp3 = { x: 60, y: 20 };
+
+    // At smoothing=0, midpoint lies directly on the straight chord (y = 0)
     prepareSegmentCurve(cCurve, cp0, cp1, cp2, cp3, 20, 0);
+    evalSegmentCurveInto(cOut, cp1, cp2, cCurve, 0.5);
+    assert.ok(Math.abs(cOut.y) < 1e-6, `smoothing=0 must keep exact chord midpoint (got y=${cOut.y})`);
+
+    // With smoothing > 0, non-collinear curve arches smoothly off straight chord
+    prepareSegmentCurve(cCurve, cp0, cp1, cp2, cp3, 20, 0.5);
     assert.equal(cCurve.linear, false);
     evalSegmentCurveInto(cOut, cp1, cp2, cCurve, 0.5);
-    assert.ok(cOut.y < -0.5, `smoothing=0 spline midpoint must arch smoothly (got y=${cOut.y})`);
+    assert.ok(cOut.y < -0.5, `smoothing > 0 spline midpoint must arch smoothly (got y=${cOut.y})`);
 
     // Uneven segment lengths (20px followed by 2px) must not loop/overshoot wildly
     const p0 = { x: 0, y: 0 };

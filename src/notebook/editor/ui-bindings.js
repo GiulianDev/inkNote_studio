@@ -16,7 +16,7 @@ import { bindSingleLineEnterSubmit } from '../../shared/ui-components/enter-subm
 import { signInWithGoogle } from '../../shared/auth/firebase.js';
 import {
   setMainMenu, setTool, selectColor, updateStrokeWidth, updateOpacity,
-  updateStabilization, updateSmoothing, updateAdaptivePressure,
+  updateStabilization, updateSmoothing, updateSmoothingAlgorithm, updateAdaptivePressure,
   updateEraserMode, toggleCompactMode, initCompactFullscreenSync,
   applySnapTogglesToUI, applyEraserLevelToUI,
   closeToolbarMenu, closeAllEditorMenus, repositionEditorPopovers
@@ -132,6 +132,9 @@ export function bindEditorUI() {
 
   document.getElementById('smoothingSlider')
     ?.addEventListener('input', (e) => updateSmoothing(e.target.value));
+
+  document.getElementById('smoothingAlgoSelect')
+    ?.addEventListener('change', (e) => updateSmoothingAlgorithm(e.target.value));
 
   document.getElementById('adaptivePressureToggle')
     ?.addEventListener('change', (e) => updateAdaptivePressure(e.target.checked));

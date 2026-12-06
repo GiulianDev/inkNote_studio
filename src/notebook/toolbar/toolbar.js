@@ -31,7 +31,7 @@ import {
 } from '../../shared/core/app-settings.js';
 import {
   getToolbarSettings, getActiveTool, getActiveToolConfig,
-  updateToolbarSettings, STROKE_STYLES,
+  updateToolbarSettings, STROKE_STYLES, normalizeSmoothingAlgorithm,
   onToolbarSettingsChanged
 } from './toolbar-settings.js';
 import {
@@ -1180,6 +1180,10 @@ function _syncToolConfigPopoverControls(toolName) {
   if (smoothingSlider) smoothingSlider.value = String(smoothingVal);
   if (smoothingLabel)  smoothingLabel.innerText = String(smoothingVal);
 
+  const smoothingAlgo = normalizeSmoothingAlgorithm(conf.smoothingAlgorithm ?? settings.smoothingAlgorithm);
+  const smoothingAlgoSelect = document.getElementById('smoothingAlgoSelect');
+  if (smoothingAlgoSelect) smoothingAlgoSelect.value = smoothingAlgo;
+
   applyStrokeStyleToUI(toolName);
   applyAdaptivePressureToUI();
 }
@@ -1607,6 +1611,24 @@ export function updateSmoothing(val) {
   if (label) label.innerText = intVal;
 }
 
+export function updateSmoothingAlgorithm(algo) {
+  const nextAlgo = normalizeSmoothingAlgorithm(algo);
+  const current = getToolbarSettings();
+  const toolName = _getToolForConfigUpdate();
+  const tool = current.tools?.[toolName];
+  if (tool) {
+    updateToolbarSettings({
+      smoothingAlgorithm: nextAlgo,
+      tools: { ...current.tools, [toolName]: { ...tool, smoothingAlgorithm: nextAlgo } }
+    });
+  } else {
+    updateToolbarSettings({ smoothingAlgorithm: nextAlgo });
+  }
+  _activateToolFromConfigPopover();
+  const select = document.getElementById('smoothingAlgoSelect');
+  if (select) select.value = nextAlgo;
+}
+
 export function applyAdaptivePressureToUI() {
   const el = document.getElementById('adaptivePressureToggle');
   if (!el) return;
@@ -1677,8 +1699,8 @@ function _setupToolConfigPopover() {
       hideToolConfigPopover();
     });
 
-  const eraserModeSelect = document.getElementById('eraserModeSelect');
-  if (eraserModeSelect) {
+  const bindHoverSafeSelect = (selectEl) => {
+    if (!selectEl) return;
     const markSelectOpen = () => {
       _toolPopoverSelectOpen = true;
     };
@@ -1687,18 +1709,20 @@ function _setupToolConfigPopover() {
       _toolPopoverSelectOpen = false;
       _toolHoverPreview.scheduleCloseCheck();
     };
-    eraserModeSelect.addEventListener('pointerdown', markSelectOpen);
-    eraserModeSelect.addEventListener('mousedown', markSelectOpen);
-    eraserModeSelect.addEventListener('keydown', (e) => {
+    selectEl.addEventListener('pointerdown', markSelectOpen);
+    selectEl.addEventListener('mousedown', markSelectOpen);
+    selectEl.addEventListener('keydown', (e) => {
       if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'F4') {
         markSelectOpen();
       } else if (e.key === 'Escape') {
         markSelectClosed();
       }
     });
-    eraserModeSelect.addEventListener('change', markSelectClosed);
-    eraserModeSelect.addEventListener('blur', markSelectClosed);
-  }
+    selectEl.addEventListener('change', markSelectClosed);
+    selectEl.addEventListener('blur', markSelectClosed);
+  };
+  bindHoverSafeSelect(document.getElementById('eraserModeSelect'));
+  bindHoverSafeSelect(document.getElementById('smoothingAlgoSelect'));
 
   document.addEventListener('pointerdown', (e) => {
     if (!isToolConfigPopoverOpen()) return;
@@ -1748,7 +1772,7 @@ export function showToolConfigPopover(toolName, triggerEl = null, { preview = fa
   });
   _syncToolButtonsPreviewUI();
 
-  _positionAnchoredPopover(popover, trigger, 248, isEraser ? 210 : 308);
+  _positionAnchoredPopover(popover, trigger, 248, isEraser ? 210 : 356);
 }
 
 export function hideToolConfigPopover() {
@@ -1779,7 +1803,7 @@ function _repositionToolConfigPopover() {
   if (!isToolConfigPopoverOpen() || !_toolConfigOpenFor) return;
   const popover = document.getElementById('toolConfigPopover');
   const trigger = document.getElementById(`btnTool-${_toolConfigOpenFor}`);
-  _positionAnchoredPopover(popover, trigger, 248, _toolConfigOpenFor === 'eraser' ? 210 : 270);
+  _positionAnchoredPopover(popover, trigger, 248, _toolConfigOpenFor === 'eraser' ? 210 : 356);
 }
 
 // ============================================================

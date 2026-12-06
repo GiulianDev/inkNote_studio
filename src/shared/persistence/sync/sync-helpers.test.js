@@ -43,11 +43,12 @@ test('sanitizeToolbarSettingsForCloud strips undefined and preserves paperColor/
     patternColor: null,
     lineAngleOrigin: 'y',
     tools: {
-      pen: { color: '#112233', width: 5, opacity: undefined, style: 'dashed', stabilization: 65, smoothing: 20 }
+      pen: { color: '#112233', width: 5, opacity: undefined, style: 'dashed', stabilization: 65, smoothing: 20, smoothingAlgorithm: 'polynomial' }
     },
     text: { fontFamily: 'mono', fontSize: 99, color: undefined },
     stabilization: 40,
     smoothing: 75,
+    smoothingAlgorithm: 'gaussian',
     extraUnknownProp: 'should_not_leak',
     compactMode: true
   });
@@ -61,10 +62,13 @@ test('sanitizeToolbarSettingsForCloud strips undefined and preserves paperColor/
   assert.equal(cleaned.tools.pen.style, 'dashed');
   assert.equal(cleaned.tools.pen.stabilization, 65);
   assert.equal(cleaned.tools.pen.smoothing, 20);
+  assert.equal(cleaned.tools.pen.smoothingAlgorithm, 'polynomial');
   assert.equal(cleaned.stabilization, 40);
   assert.equal(cleaned.smoothing, 75);
+  assert.equal(cleaned.smoothingAlgorithm, 'gaussian');
   assert.equal(cleaned.tools.marker.stabilization, 40);
   assert.equal(cleaned.tools.marker.smoothing, 75);
+  assert.equal(cleaned.tools.marker.smoothingAlgorithm, 'gaussian');
   assert.equal(cleaned.text.fontFamily, 'mono');
   assert.equal(cleaned.text.fontSize, 72);
   assert.equal(cleaned.text.color, '#000000');
@@ -72,6 +76,7 @@ test('sanitizeToolbarSettingsForCloud strips undefined and preserves paperColor/
   assert.equal('extraUnknownProp' in cleaned, false);
 
   assert.equal(sanitizeToolbarSettingsForCloud({ lineAngleOrigin: 'invalid' }).lineAngleOrigin, 'x');
+  assert.equal(sanitizeToolbarSettingsForCloud({ smoothingAlgorithm: 'invalid' }).smoothingAlgorithm, 'hybrid');
   assert.equal(cleaned.showMargins, true);
   assert.equal(sanitizeToolbarSettingsForCloud({ showMargins: false }).showMargins, false);
 

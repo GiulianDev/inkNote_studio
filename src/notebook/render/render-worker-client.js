@@ -27,6 +27,7 @@ import {
   getStrokeBitmap,
   installStrokeBitmapEntry
 } from './stroke-cache.js';
+import { normalizeSmoothingAlgorithm, DEFAULT_SMOOTHING_ALGORITHM } from './post-smoothing.js';
 import { paintLibraryThumbnailOntoSurface } from '../../library/library-thumbnail-core.js';
 
 function _getStrokeSmoothness(stroke, fallback = 0.5) {
@@ -51,10 +52,13 @@ let _prewarmGen = 0;
 const _prewarmQueue = [];
 let _prewarmActive = false;
 
-function _getWorker() {
+function _getWorker(requireOffscreen = true) {
   if (_workerFailed) return null;
-  if (!isWorkerOffscreenSupported()) {
+  if (typeof Worker === 'undefined') {
     _workerFailed = true;
+    return null;
+  }
+  if (requireOffscreen && !isWorkerOffscreenSupported()) {
     return null;
   }
   if (_worker) return _worker;
@@ -87,6 +91,10 @@ function _getWorker() {
   }
 }
 
+export function isSmoothWorkerAvailable() {
+  return !_workerFailed && typeof Worker !== 'undefined';
+}
+
 function _releaseResultBitmaps(result) {
   if (!Array.isArray(result)) return;
   for (let i = 0; i < result.length; i++) {
@@ -96,8 +104,8 @@ function _releaseResultBitmaps(result) {
   }
 }
 
-function _callWorker(type, payload) {
-  const worker = _getWorker();
+function _callWorker(type, payload, requireOffscreen = true) {
+  const worker = _getWorker(requireOffscreen);
   if (!worker) return Promise.resolve(null);
   return new Promise((resolve, reject) => {
     const id = _nextId++;
@@ -115,8 +123,59 @@ function _getRenderContextSnapshot() {
   return {
     platformFamily: state.platform?.family || 'desktop',
     defaultSmoothing: state.smoothing,
+    defaultSmoothingAlgorithm: state.smoothingAlgorithm || DEFAULT_SMOOTHING_ALGORITHM,
     caps: getPenCapabilities()
   };
+}
+
+/**
+ * Calcola in background nel Web Worker i punti smussati post-tratto
+ * (Ibrido Bézier, Gaussiana OneNote o Polinomio di Chebyshev) senza bloccare il main thread.
+ */
+export async function schedulePostSmoothStrokeInWorker(stroke, renderContext = null) {
+  const pts = stroke?.points;
+  if (!Array.isArray(pts) || pts.length < 4) return null;
+  const smoothness = _getStrokeSmoothness(stroke, state.smoothing);
+  if (!(smoothness > 0.005)) return null;
+
+  const ctxSnap = renderContext || _getRenderContextSnapshot();
+  const platform = ctxSnap.platformFamily || 'desktop';
+  const algo = normalizeSmoothingAlgorithm(
+    stroke.smoothingAlgorithm || ctxSnap.defaultSmoothingAlgorithm || DEFAULT_SMOOTHING_ALGORITHM
+  );
+  const captureScale = (Number.isFinite(stroke.captureScale) && stroke.captureScale > 0)
+    ? stroke.captureScale
+    : 1.0;
+  const cacheKey = `${pts.length}|${Math.round(smoothness * 100)}|${algo}|${platform}|${Math.round(captureScale * 100)}`;
+
+  const serializedPts = new Array(pts.length);
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    serializedPts[i] = {
+      x: p.x,
+      y: p.y,
+      pressure: p.pressure != null ? p.pressure : 0.5,
+      tiltX: p.tiltX || 0,
+      tiltY: p.tiltY || 0,
+      speed: p.speed || 0,
+      pointerType: p.pointerType || 'pen',
+      timeStamp: p.timeStamp || 0
+    };
+  }
+
+  try {
+    const points = await _callWorker('smoothStroke', {
+      points: serializedPts,
+      smoothness,
+      algorithm: algo,
+      platform,
+      captureScale
+    }, false);
+    if (!Array.isArray(points)) return null;
+    return { cacheKey, points };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -210,6 +269,7 @@ async function _drainPrewarmQueue() {
 
       const { page, dpr, inkDark, renderContext } = job;
       const defaultSmooth = renderContext.defaultSmoothing;
+      const defaultAlgo = renderContext.defaultSmoothingAlgorithm || DEFAULT_SMOOTHING_ALGORITHM;
       const batchTasks = [];
       const strokeRefs = [];
 
@@ -217,8 +277,8 @@ async function _drainPrewarmQueue() {
         const stroke = page.strokes[i];
         if (!isStrokeCacheable(stroke)) continue;
         const smooth = _getStrokeSmoothness(stroke, defaultSmooth);
-        if (getStrokeBitmap(stroke, dpr, inkDark, smooth)) continue;
-        const spec = computeStrokeBitmapSpec(stroke, dpr, inkDark, smooth);
+        if (getStrokeBitmap(stroke, dpr, inkDark, smooth, defaultAlgo)) continue;
+        const spec = computeStrokeBitmapSpec(stroke, dpr, inkDark, smooth, defaultAlgo);
         if (!spec) continue;
         const serialized = serializeStrokeForRenderWorker(stroke);
         if (!serialized) continue;

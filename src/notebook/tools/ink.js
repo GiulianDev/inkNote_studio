@@ -9,14 +9,25 @@ import {
   getDeviceProfile,
   getPenCapabilities,
   getAdaptiveDedupMinDistPx,
+  mergeLocalCentroidPoint,
   getAdaptivePressureTauMs
 } from '../platform/profiles/index.js';
-import { SHAPE_CAPABLE_TOOLS, isPaperDark } from '../render/canvas-helpers.js';
+import { SHAPE_CAPABLE_TOOLS, isPaperDark, sliderToBaseSize } from '../render/canvas-helpers.js';
 import { emit } from '../../shared/core/events.js';
 import { showToast } from '../../shared/ui-components/toast.js';
-import { drawDotOnly, renderFullStroke, renderStrokeDot } from '../render/stroke-renderer.js';
+import { drawDotOnly, renderFullStroke, renderStrokeDot, getStrokeSmoothness } from '../render/stroke-renderer.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
-import { renderStrokeOntoHdRegion } from '../render/render.js';
+import { redrawPageCanvas, renderStrokeOntoHdRegion } from '../render/render.js';
+import {
+  getStrokeBBox,
+  invalidateStrokePacked,
+  setNonEnumerable
+} from '../render/stroke-geometry.js';
+import { invalidateStrokeBitmap } from '../render/stroke-cache.js';
+import {
+  isSmoothWorkerAvailable,
+  schedulePostSmoothStrokeInWorker
+} from '../render/render-worker-client.js';
 import { acquireHdLiveSurface } from '../render/hd-zoom.js';
 import { isPointInsideHdRegion } from '../render/hd-zoom-helpers.js';
 import { renderPendingShapeOnOverlay } from './shapes/shape-preview.js';
@@ -64,6 +75,8 @@ export function beginInkStroke(point, pageData = null) {
     style: state.currentStyle || 'solid',
     stabilization: state.stabilization,
     smoothing: state.smoothing,
+    smoothingAlgorithm: state.smoothingAlgorithm || 'hybrid',
+    captureScale: viewport.scale || 1.0,
     inkParams: cloneInkParams(getPressureParams()),
     startTime: now,
     _lastMoveTime: now,
@@ -165,15 +178,13 @@ export function moveInkStroke(pageData, e) {
   const events = (coalesced && coalesced.length > 0) ? coalesced : [e];
   const profile = getDeviceProfile(state.platform?.family);
   const caps = getPenCapabilities();
-  const dpr = state.platform?.dpr || (typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1;
   const minDist = getAdaptiveDedupMinDistPx(profile, {
-    scale: viewport.scale,
-    dpr,
     refreshTier: caps.refreshTier
   });
 
   const strokePts = state.currentStroke.points;
   const lastStrokePt = strokePts && strokePts.length > 0 ? strokePts[strokePts.length - 1] : null;
+  const pending = getPendingBatchPoints();
   const points = [];
   for (const ev of events) {
     const pt = getCanvasCoords(ev, pageData.canvas, e.pointerType);
@@ -186,9 +197,15 @@ export function moveInkStroke(pageData, e) {
         const d = Math.hypot(pt.x - prev.x, pt.y - prev.y);
         const dp = Math.abs((pt.pressure || 0) - (prev.pressure || 0));
         if (d < minDist && dp < 0.004) {
-          if (!pt._pressureFallback && prev._pressureFallback) {
-            points[points.length - 1] = pt;
-          }
+          mergeLocalCentroidPoint(prev, pt);
+          continue;
+        }
+      } else if (pending.length > 0 && !(state.currentStroke._pendingInitialPressure && !pt._pressureFallback)) {
+        const prevPending = pending[pending.length - 1];
+        const d = Math.hypot(pt.x - prevPending.x, pt.y - prevPending.y);
+        const dp = Math.abs((pt.pressure || 0) - (prevPending.pressure || 0));
+        if (d < minDist && dp < 0.004) {
+          mergeLocalCentroidPoint(prevPending, pt);
           continue;
         }
       } else if (lastStrokePt && !(state.currentStroke._pendingInitialPressure && !pt._pressureFallback)) {
@@ -263,6 +280,19 @@ export function endInkStroke(pageData) {
     }
   }
 
+  const shouldOffloadSmooth = (
+    !snapped &&
+    stroke.tool !== 'highlighter' &&
+    (!stroke.style || stroke.style === 'solid') &&
+    pts.length >= 4 &&
+    getStrokeSmoothness(stroke) > 0.005 &&
+    isSmoothWorkerAvailable()
+  );
+
+  if (shouldOffloadSmooth) {
+    setNonEnumerable(stroke, '_postSmoothPending', true);
+  }
+
   pageData.strokes.push(stroke);
   for (let i = 0; i < extraStrokes.length; i++) {
     pageData.strokes.push(extraStrokes[i]);
@@ -279,6 +309,35 @@ export function endInkStroke(pageData) {
   pushHistory();
   emit('ink:color-used', { color: stroke.color, tool: stroke.tool });
   state.currentStroke = null;
+
+  if (shouldOffloadSmooth) {
+    const origLen = pts.length;
+    const origX0 = pts[0].x;
+    const origY0 = pts[0].y;
+    schedulePostSmoothStrokeInWorker(stroke).then((res) => {
+      setNonEnumerable(stroke, '_postSmoothPending', false);
+      if (!pageData || !Array.isArray(pageData.strokes) || !pageData.strokes.includes(stroke)) return;
+      if (!stroke.points || stroke.points.length !== origLen) return;
+      if (stroke.points[0]?.x !== origX0 || stroke.points[0]?.y !== origY0) return;
+
+      if (res && Array.isArray(res.points)) {
+        setNonEnumerable(stroke, '_postSmoothCache', {
+          key: res.cacheKey,
+          points: res.points
+        });
+      }
+      invalidateStrokeBitmap(stroke);
+      invalidateStrokePacked(stroke);
+      const pad = Math.max(28, Math.ceil(sliderToBaseSize(stroke.size) * 4 + 14));
+      const dirtyRect = getStrokeBBox(stroke, pad);
+      if (dirtyRect && pageData.ctx && pageData.canvas) {
+        redrawPageCanvas(pageData, state.isDarkMode, { dirtyRect });
+      }
+    }).catch(() => {
+      setNonEnumerable(stroke, '_postSmoothPending', false);
+    });
+  }
+
   return 'ink';
 }
 

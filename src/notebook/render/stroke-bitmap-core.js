@@ -9,6 +9,7 @@
 import { renderFullStroke } from './stroke-renderer.js';
 import { sliderToBaseSize } from './canvas-helpers.js';
 import { getStrokeBBoxRect } from './stroke-geometry.js';
+import { normalizeSmoothingAlgorithm, DEFAULT_SMOOTHING_ALGORITHM } from './post-smoothing.js';
 
 export const MAX_CACHE_ENTRIES = 900;
 export const MAX_CACHE_PIXELS = 36_000_000;
@@ -25,15 +26,21 @@ export function isStrokeCacheable(stroke) {
   );
 }
 
-export function buildStrokeCacheKey(stroke, dpr, isDark, smoothKey) {
+export function buildStrokeCacheKey(stroke, dpr, isDark, smoothKey, algo = DEFAULT_SMOOTHING_ALGORITHM) {
   const dprKey = Math.round(dpr * 100);
   if (stroke.tool === 'highlighter') {
     return `hl|${dprKey}`;
   }
-  return `${stroke.tool}|${dprKey}|${isDark ? 'd' : 'l'}|${smoothKey}`;
+  return `${stroke.tool}|${dprKey}|${isDark ? 'd' : 'l'}|${smoothKey}|${normalizeSmoothingAlgorithm(algo)}`;
 }
 
-export function computeStrokeBitmapSpec(stroke, dpr, isDark, smoothness = 0.5) {
+export function computeStrokeBitmapSpec(
+  stroke,
+  dpr,
+  isDark,
+  smoothness = 0.5,
+  defaultAlgorithm = DEFAULT_SMOOTHING_ALGORITHM
+) {
   if (!isStrokeCacheable(stroke)) return null;
 
   const pad = Math.max(28, Math.ceil(sliderToBaseSize(stroke.size) * 4 + 12));
@@ -46,7 +53,8 @@ export function computeStrokeBitmapSpec(stroke, dpr, isDark, smoothness = 0.5) {
   if (pixels > MAX_SINGLE_STROKE_PIXELS) return null;
 
   const smoothKey = Math.round((Number.isFinite(smoothness) ? smoothness : 0.5) * 100);
-  const key = buildStrokeCacheKey(stroke, dpr, isDark, smoothKey);
+  const algo = normalizeSmoothingAlgorithm(stroke.smoothingAlgorithm || defaultAlgorithm);
+  const key = buildStrokeCacheKey(stroke, dpr, isDark, smoothKey, algo);
   const isOpaqueUnified = (stroke.tool === 'pen' || stroke.tool === 'marker') && (!stroke.style || stroke.style === 'solid');
 
   return {
@@ -57,6 +65,7 @@ export function computeStrokeBitmapSpec(stroke, dpr, isDark, smoothness = 0.5) {
     dpr,
     isDark: !!isDark,
     smoothKey,
+    algo,
     key,
     len: stroke.points.length,
     opaqueAlpha: isOpaqueUnified
@@ -75,7 +84,9 @@ export function serializeStrokeForRenderWorker(stroke) {
       pressure: p.pressure != null ? p.pressure : 0.5,
       tiltX: p.tiltX || 0,
       tiltY: p.tiltY || 0,
-      speed: p.speed || 0
+      speed: p.speed || 0,
+      pointerType: p.pointerType || 'pen',
+      timeStamp: p.timeStamp || 0
     };
   }
   return {
@@ -85,6 +96,8 @@ export function serializeStrokeForRenderWorker(stroke) {
     opacity: stroke.opacity,
     style: stroke.style || 'solid',
     smoothing: stroke.smoothing,
+    smoothingAlgorithm: stroke.smoothingAlgorithm || null,
+    captureScale: stroke.captureScale || 1.0,
     inkParams: stroke.inkParams ? { ...stroke.inkParams } : null,
     points
   };
@@ -106,6 +119,7 @@ export function renderStrokeOntoSurface(canvas, stroke, spec, renderContext = nu
   const baseOpts = {
     platformFamily: renderContext?.platformFamily || 'desktop',
     defaultSmoothing: renderContext?.defaultSmoothing != null ? renderContext.defaultSmoothing : 0.5,
+    defaultSmoothingAlgorithm: renderContext?.defaultSmoothingAlgorithm || DEFAULT_SMOOTHING_ALGORITHM,
     caps: renderContext?.caps || null
   };
 

@@ -17,6 +17,7 @@ export const SYNC_VALID_TOOLS = ['pen', 'pencil', 'marker', 'highlighter', 'eras
 export const SYNC_VALID_STYLES = ['solid', 'dashed', 'dashed-large', 'dotted', 'dash-dot'];
 export const SYNC_VALID_TEXT_FONTS = ['sans', 'serif', 'mono', 'hand'];
 export const SYNC_VALID_TEXT_ALIGNS = ['left', 'center', 'right'];
+export const SYNC_VALID_SMOOTHING_ALGORITHMS = ['hybrid', 'gaussian', 'polynomial'];
 
 export const SYNC_MAX_PAGES_PER_NOTEBOOK = 500;
 export const SYNC_TIMESTAMP_TOLERANCE_MS = 1000;
@@ -109,12 +110,18 @@ export function sanitizeToolbarSettingsForCloud(raw) {
   const rawText = (src.text && typeof src.text === 'object') ? src.text : {};
 
   const topSmoothing = _clampInt(src.smoothing, 0, 100, 50);
+  const topSmoothingAlgorithm = SYNC_VALID_SMOOTHING_ALGORITHMS.includes(src.smoothingAlgorithm)
+    ? src.smoothingAlgorithm
+    : 'hybrid';
   const topStabFallback = src.smoothing === 0 ? 0 : 30;
   const topStabilization = _clampInt(src.stabilization, 0, 100, topStabFallback);
 
   const sanitizeTool = (name, defaultColor, defaultOpacity) => {
     const t = (rawTools[name] && typeof rawTools[name] === 'object') ? rawTools[name] : {};
     const toolSmoothing = _clampInt(t.smoothing, 0, 100, topSmoothing);
+    const toolSmoothingAlgorithm = SYNC_VALID_SMOOTHING_ALGORITHMS.includes(t.smoothingAlgorithm)
+      ? t.smoothingAlgorithm
+      : topSmoothingAlgorithm;
     const toolStabFallback = (t.smoothing === 0 && src.stabilization === undefined) ? 0 : topStabilization;
     return {
       color: normalizeHexColor(t.color, defaultColor),
@@ -122,7 +129,8 @@ export function sanitizeToolbarSettingsForCloud(raw) {
       opacity: _clampFloat(t.opacity, 0.1, 1.0, defaultOpacity),
       style: SYNC_VALID_STYLES.includes(t.style) ? t.style : 'solid',
       stabilization: _clampInt(t.stabilization, 0, 100, toolStabFallback),
-      smoothing: toolSmoothing
+      smoothing: toolSmoothing,
+      smoothingAlgorithm: toolSmoothingAlgorithm
     };
   };
 
@@ -179,6 +187,7 @@ export function sanitizeToolbarSettingsForCloud(raw) {
     snapGreekLetters,
     stabilization: topStabilization,
     smoothing: topSmoothing,
+    smoothingAlgorithm: topSmoothingAlgorithm,
     compactMode: false,
     recentColors,
     paperColor: normalizeHexOrNull(src.paperColor),

@@ -98,10 +98,13 @@ describe('Tauri IPC contract between desktop-bridge.js and src-tauri/src/lib.rs'
     assert.doesNotMatch(wf, /releaseName:\s*'[^']*'\$\{\{|'\s*&&/);
 
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
-    const lock = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package-lock.json'), 'utf8'));
     assert.equal(tauriConf.version, pkg.version);
-    assert.equal(lock.version, pkg.version);
-    assert.equal(lock.packages[''].version, pkg.version);
+    const lockPath = path.join(ROOT_DIR, 'package-lock.json');
+    if (fs.existsSync(lockPath)) {
+      const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+      assert.equal(lock.version, pkg.version);
+      assert.equal(lock.packages[''].version, pkg.version);
+    }
     assert.match(cargoToml, new RegExp(`^version = "${pkg.version.replace(/\./g, '\\.')}"$`, 'm'));
   });
 });

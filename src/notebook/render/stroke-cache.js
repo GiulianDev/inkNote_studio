@@ -18,6 +18,7 @@ import {
   computeStrokeBitmapSpec,
   renderStrokeOntoSurface
 } from './stroke-bitmap-core.js';
+import { normalizeSmoothingAlgorithm, DEFAULT_SMOOTHING_ALGORITHM } from './post-smoothing.js';
 
 export { isStrokeCacheable, computeStrokeBitmapSpec };
 
@@ -47,7 +48,13 @@ function _evictWhileNeeded(incomingPixels) {
   }
 }
 
-export function getStrokeBitmap(stroke, dpr, isDark, smoothness = state.smoothing) {
+export function getStrokeBitmap(
+  stroke,
+  dpr,
+  isDark,
+  smoothness = state.smoothing,
+  defaultAlgorithm = state.smoothingAlgorithm || DEFAULT_SMOOTHING_ALGORITHM
+) {
   if (!isStrokeCacheable(stroke)) return null;
   const entry = stroke._cacheCanvas;
   if (!entry || !entry.canvas) return null;
@@ -59,7 +66,10 @@ export function getStrokeBitmap(stroke, dpr, isDark, smoothness = state.smoothin
 
   if (stroke.tool !== 'highlighter') {
     const smoothKey = Math.round((smoothness != null ? smoothness : state.smoothing) * 100);
-    if (entry.isDark !== !!isDark || entry.smoothKey !== smoothKey) return null;
+    const algo = normalizeSmoothingAlgorithm(stroke.smoothingAlgorithm || defaultAlgorithm);
+    if (entry.isDark !== !!isDark || entry.smoothKey !== smoothKey || (entry.algo && entry.algo !== algo)) {
+      return null;
+    }
   }
 
   // LRU touch O(1)
@@ -91,6 +101,7 @@ export function installStrokeBitmapEntry(stroke, surface, spec) {
     dpr: spec.dpr,
     isDark: !!spec.isDark,
     smoothKey: spec.smoothKey,
+    algo: spec.algo || DEFAULT_SMOOTHING_ALGORITHM,
     len: spec.len,
     pixels: spec.pixels,
     opaqueAlpha: !!spec.opaqueAlpha
@@ -105,7 +116,8 @@ export function installStrokeBitmapEntry(stroke, surface, spec) {
 
 export function buildStrokeBitmap(stroke, dpr, isDark, smoothness = state.smoothing, renderContext = null) {
   const effectiveSmooth = smoothness != null ? smoothness : state.smoothing;
-  const spec = computeStrokeBitmapSpec(stroke, dpr, isDark, effectiveSmooth);
+  const defaultAlgo = renderContext?.defaultSmoothingAlgorithm || state.smoothingAlgorithm || DEFAULT_SMOOTHING_ALGORITHM;
+  const spec = computeStrokeBitmapSpec(stroke, dpr, isDark, effectiveSmooth, defaultAlgo);
   if (!spec) return null;
 
   const canvas = createCanvasSurface(spec.pxW, spec.pxH);
@@ -114,6 +126,7 @@ export function buildStrokeBitmap(stroke, dpr, isDark, smoothness = state.smooth
   const ok = renderStrokeOntoSurface(canvas, stroke, spec, renderContext || {
     platformFamily: state.platform?.family || 'desktop',
     defaultSmoothing: state.smoothing,
+    defaultSmoothingAlgorithm: defaultAlgo,
     caps: getPenCapabilities()
   });
   if (!ok) {

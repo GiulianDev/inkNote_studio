@@ -93,6 +93,10 @@ describe('stroke-geometry: translateStrokeInPlace & invalidation', () => {
     getRawStrokeBBox(stroke);
     setNonEnumerable(stroke, '_hlPts', [{ x: 11, y: 14 }, { x: 39, y: 56 }]);
     setNonEnumerable(stroke, '_hlPtsLen', 2);
+    setNonEnumerable(stroke, '_postSmoothCache', {
+      key: '2|50|hybrid|desktop|100',
+      points: [{ x: 10, y: 15 }, { x: 40, y: 55 }]
+    });
     setNonEnumerable(stroke, '_cacheCanvas', {
       canvas: fakeCanvas,
       bbox: { x: -10, y: -5, w: 80, h: 90 }
@@ -103,6 +107,7 @@ describe('stroke-geometry: translateStrokeInPlace & invalidation', () => {
     assert.deepEqual(stroke.points, [{ x: 35, y: 5 }, { x: 65, y: 45 }]);
     assert.deepEqual(stroke._bbox, { minX: 35, maxX: 65, minY: 5, maxY: 45, len: 2 });
     assert.deepEqual(stroke._hlPts, [{ x: 36, y: 4 }, { x: 64, y: 46 }]);
+    assert.deepEqual(stroke._postSmoothCache.points, [{ x: 35, y: 5 }, { x: 65, y: 45 }]);
     assert.equal(stroke._cacheCanvas.canvas, fakeCanvas);
     assert.deepEqual(stroke._cacheCanvas.bbox, { x: 15, y: -15, w: 80, h: 90 });
 
@@ -110,6 +115,7 @@ describe('stroke-geometry: translateStrokeInPlace & invalidation', () => {
     assert.equal(stroke._bbox, null);
     assert.equal(stroke._hlPts, null);
     assert.equal(stroke._hlPtsLen, 0);
+    assert.equal(stroke._postSmoothCache, null);
   });
 });
 
@@ -153,8 +159,8 @@ describe('stroke-geometry: broad-phase polygon & selection bbox', () => {
 
   it('computes segment interpolation steps within expected bounds', () => {
     assert.equal(computeSegmentSteps(1, 0), 1);
+    assert.equal(computeSegmentSteps(6, 0), 1);
     assert.ok(computeSegmentSteps(12, 1) >= 4);
-    assert.ok(computeSegmentSteps(6, 0) >= 3);
     assert.ok(computeSegmentSteps(6, 0.5) >= 3);
   });
 

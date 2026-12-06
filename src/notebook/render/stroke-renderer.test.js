@@ -64,6 +64,8 @@ describe('dynamic exit taper on fountain pen strokes', () => {
       { x: 66, y: 0, pressure: 0.55, speed: 11.5, pointerType: 'pen' }
     ]), 'desktop', 0.3);
 
-    assert.ok(flickRes.widths[4] < firmRes.widths[4] * 0.65);
+    const firmLastW = firmRes.widths[firmRes.widths.length - 1];
+    const flickLastW = flickRes.widths[flickRes.widths.length - 1];
+    assert.ok(flickLastW < firmLastW * 0.65, `expected flick tip width (${flickLastW}) < 65% of firm stop (${firmLastW})`);
   });
 });

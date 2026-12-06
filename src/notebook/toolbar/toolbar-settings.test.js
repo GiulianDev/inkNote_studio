@@ -229,4 +229,36 @@ describe('toolbar-settings: activeTool & last-saved persistence', () => {
     assert.equal(restored.showMargins, false);
     assert.equal(state.showMargins, false);
   });
+
+  it('stores smoothingAlgorithm independently per writing tool with hybrid default and migration', () => {
+    const def = initToolbarSettings(null);
+    assert.equal(def.smoothingAlgorithm, 'hybrid');
+    assert.equal(state.smoothingAlgorithm, 'hybrid');
+    assert.equal(def.tools.pen.smoothingAlgorithm, 'hybrid');
+
+    // Migrazione da quaderno legacy con top-level smoothingAlgorithm ma senza campo per-tool
+    const migrated = initToolbarSettings({
+      activeTool: 'pen',
+      smoothingAlgorithm: 'gaussian',
+      tools: {
+        pen: { color: '#000000', width: 3, opacity: 1, style: 'solid' }
+      }
+    });
+    assert.equal(migrated.tools.pen.smoothingAlgorithm, 'gaussian');
+    assert.equal(migrated.tools.marker.smoothingAlgorithm, 'gaussian');
+    assert.equal(state.smoothingAlgorithm, 'gaussian');
+
+    // Aggiornamento indipendente su marker vs pencil + fallback per valore invalido
+    updateToolbarSettings({ activeTool: 'marker', smoothingAlgorithm: 'polynomial' });
+    assert.equal(state.smoothingAlgorithm, 'polynomial');
+    assert.equal(getToolbarSettingsForSave().tools.marker.smoothingAlgorithm, 'polynomial');
+    assert.equal(getToolbarSettingsForSave().tools.pen.smoothingAlgorithm, 'gaussian');
+
+    updateToolbarSettings({ activeTool: 'pen' });
+    assert.equal(state.smoothingAlgorithm, 'gaussian');
+
+    const invalidFallback = initToolbarSettings({ smoothingAlgorithm: 'unknown-algo' });
+    assert.equal(invalidFallback.smoothingAlgorithm, 'hybrid');
+    assert.equal(state.smoothingAlgorithm, 'hybrid');
+  });
 });

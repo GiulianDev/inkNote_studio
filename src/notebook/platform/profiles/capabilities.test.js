@@ -6,6 +6,7 @@ import {
   classifyPressureResolution,
   createPenCapabilityTracker,
   getAdaptiveDedupMinDistPx,
+  mergeLocalCentroidPoint,
   getAdaptivePressureTauMs,
   getAdaptivePredictionDpr,
   getAdaptiveSegmentSteps
@@ -136,22 +137,30 @@ describe('platform capabilities: refresh tier, dynamic vs flat pressure, hover &
     assert.equal(classifyPressureResolution({ hasDynamicPressure: true, pressureStepMin: 0.0028, deltaCount: 8 }).tier, 'medium');
   });
 
-  it('scales coalesced dedup distance by real physical pixel density (dpr x zoom) and refresh tier', () => {
+  it('keeps coalesced dedup distance zoom-independent and fuses ultra-close clusters via weighted local centroid', () => {
     const deskStd = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 1, dpr: 1, refreshTier: 'standard' });
-    const deskHiDpr = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 1, dpr: 1.5, refreshTier: 'standard' });
-    const deskZoomOut = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 0.5, dpr: 1, refreshTier: 'standard' });
-    const deskZoom = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 2.5, dpr: 1, refreshTier: 'standard' });
+    const deskZoomOut = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 0.35, dpr: 1, refreshTier: 'standard' });
+    const deskZoomIn = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 3.0, dpr: 2, refreshTier: 'standard' });
     const deskPro = getAdaptiveDedupMinDistPx(desktopProfile, { scale: 1, dpr: 1, refreshTier: 'promotion' });
-    assert.ok(deskStd > 0.4 && deskStd <= 0.65);
-    assert.ok(deskHiDpr < deskStd, 'Surface Go 1 1.5x DPR retains finer page-unit precision than 1x display');
-    assert.ok(deskZoomOut > deskStd, 'Zooming out drops invisible sub-pixel duplicates on low-DPR panels');
-    assert.ok(deskZoom < deskStd);
+
+    assert.equal(deskStd, deskZoomOut, 'Zooming out must not discard stroke resolution needed after zooming in');
+    assert.equal(deskStd, deskZoomIn);
+    assert.ok(deskStd >= 0.28 && deskStd <= 0.68);
     assert.ok(deskPro < deskStd);
 
-    const stdDedup = getAdaptiveDedupMinDistPx(iosProfile, { scale: 1, dpr: 1, refreshTier: 'standard' });
-    const proDedup = getAdaptiveDedupMinDistPx(iosProfile, { scale: 1, dpr: 1, refreshTier: 'promotion' });
-    const zoomedDedup = getAdaptiveDedupMinDistPx(iosProfile, { scale: 2.5, dpr: 2, refreshTier: 'promotion' });
-    assert.ok(proDedup < stdDedup, 'ProMotion preserves finer spatial detail than 60Hz dedup');
-    assert.ok(zoomedDedup < proDedup, 'Zooming in + Retina DPR lowers dedup threshold down to physical sub-pixel');
+    const iosStd = getAdaptiveDedupMinDistPx(iosProfile, { refreshTier: 'standard' });
+    const iosPro = getAdaptiveDedupMinDistPx(iosProfile, { refreshTier: 'promotion' });
+    assert.ok(iosPro < iosStd, 'ProMotion preserves finer spatial detail than 60Hz dedup');
+
+    const anchor = { x: 10.0, y: 20.0, pressure: 0.40, tiltX: 0, tiltY: 10, _pressureFallback: true, timeStamp: 100 };
+    mergeLocalCentroidPoint(anchor, { x: 10.2, y: 20.4, pressure: 0.44, tiltX: 4, tiltY: 14, _pressureFallback: false, timeStamp: 108 });
+    assert.ok(Math.abs(anchor.x - 10.1) < 1e-6);
+    assert.ok(Math.abs(anchor.y - 20.2) < 1e-6);
+    assert.equal(anchor._pressureFallback, false);
+    assert.ok(Math.abs(anchor.pressure - 0.44) < 1e-6);
+    mergeLocalCentroidPoint(anchor, { x: 10.4, y: 20.0, pressure: 0.50, tiltX: 8, tiltY: 12, _pressureFallback: false, timeStamp: 116 });
+    assert.equal(anchor._clusterCount, 3);
+    assert.ok(Math.abs(anchor.x - 10.2) < 1e-6);
+    assert.ok(Math.abs(anchor.pressure - 0.46) < 1e-6);
   });
 });

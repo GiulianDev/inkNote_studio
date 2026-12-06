@@ -12,9 +12,9 @@ import {
   setNonEnumerable,
   computePlatformSegmentSteps,
   prepareSegmentCurve,
-  evalSegmentCurveInto,
-  buildGaussianSmoothedPoints
+  evalSegmentCurveInto
 } from './stroke-geometry.js';
+import { getPostSmoothedStrokePoints, DEFAULT_SMOOTHING_ALGORITHM } from './post-smoothing.js';
 import { state } from '../../shared/core/state.js';
 import {
   hexToRgbA,
@@ -363,19 +363,24 @@ export function computeAverageStrokeWidth(stroke) {
 export function computeFullStrokePointsAndWidths(
   stroke,
   platformFamily = state.platform?.family,
-  defaultSmoothing = state.smoothing
+  defaultSmoothing = state.smoothing,
+  opts = null
 ) {
   const pts = stroke?.points || [];
-  const n = pts.length;
   const profile = getDeviceProfile(platformFamily);
   const minRenderWidth = profile.pressure.minRenderWidthPx;
   const nibMinSpan = profile.rendering.nibTangentMinSpanPx || 0;
   const smoothness = (stroke && Number.isFinite(stroke.smoothing)) ? stroke.smoothing : defaultSmoothing;
-  const renderPts = buildGaussianSmoothedPoints(pts, smoothness, platformFamily);
+  const defaultAlgo = opts?.defaultSmoothingAlgorithm || state.smoothingAlgorithm || DEFAULT_SMOOTHING_ALGORITHM;
+  const skipPostSmooth = Boolean(opts?.skipPostSmooth || stroke?._postSmoothPending);
+  const renderPts = skipPostSmooth
+    ? pts
+    : getPostSmoothedStrokePoints(stroke, smoothness, platformFamily, defaultAlgo);
+  const rn = renderPts.length;
   const baseSize = sliderToBaseSize(stroke.size);
   const inkParams = stroke.inkParams || LEGACY_PRESSURE_PARAMS;
-  const widths = new Array(n);
-  for (let i = 0; i < n; i++) {
+  const widths = new Array(rn);
+  for (let i = 0; i < rn; i++) {
     const pt = renderPts[i];
     const wRaw = computeStrokeWidth(
       stroke.tool,
@@ -383,7 +388,7 @@ export function computeFullStrokePointsAndWidths(
       pt.pressure,
       getTiltNorm(pt),
       getSpeedNorm(pt),
-      getTaper(i, n, stroke.tool, true, renderPts),
+      getTaper(i, rn, stroke.tool, true, renderPts),
       baseSize,
       inkParams
     );
@@ -473,7 +478,8 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
     smoothness,
     renderPts,
     widths
-  } = computeFullStrokePointsAndWidths(stroke, platformFamily, defaultSmoothing);
+  } = computeFullStrokePointsAndWidths(stroke, platformFamily, defaultSmoothing, opts);
+  const rn = renderPts.length;
   const alwaysJoinThin = Boolean(profile.rendering.alwaysJoinThinSegments);
   const jointThreshold = profile.rendering.jointMinWidthThresholdPx;
   const useContinuousRibbon = Boolean(profile.rendering.useContinuousRibbon);
@@ -516,11 +522,11 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
       let prevDx = 0, prevDy = 0, prevLen = 0;
 
       targetCtx.beginPath();
-      for (let i = 1; i < n; i++) {
+      for (let i = 1; i < rn; i++) {
         const p0 = renderPts[i >= 2 ? i - 2 : 0];
         const p1 = renderPts[i - 1];
         const p2 = renderPts[i];
-        const p3 = renderPts[i + 1 < n ? i + 1 : n - 1];
+        const p3 = renderPts[i + 1 < rn ? i + 1 : rn - 1];
         const w1 = widths[i - 1], w2 = widths[i];
         const segLen = fastHypot(p2.x - p1.x, p2.y - p1.y);
         const steps = computePlatformSegmentSteps(segLen, smoothness, platformFamily, renderCaps);
@@ -568,9 +574,9 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
       targetCtx.fill();
 
       if (cIdx + 3 > buf.length) buf = getInkCircleBuffer(cIdx + 3);
-      buf[cIdx++] = renderPts[n - 1].x;
-      buf[cIdx++] = renderPts[n - 1].y;
-      buf[cIdx++] = Math.max(widths[n - 1], 0.5) * 0.5;
+      buf[cIdx++] = renderPts[rn - 1].x;
+      buf[cIdx++] = renderPts[rn - 1].y;
+      buf[cIdx++] = Math.max(widths[rn - 1], 0.5) * 0.5;
 
       targetCtx.beginPath();
       for (let k = 0; k < cIdx; k += 3) {
@@ -585,7 +591,7 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
 
     if (!overrideColor && !opaqueStroke && opacity < 0.999) {
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, maxW = 1;
-      for (let i = 0; i < n; i++) {
+      for (let i = 0; i < rn; i++) {
         const p = renderPts[i];
         if (p.x < minX) minX = p.x;
         if (p.x > maxX) maxX = p.x;
@@ -629,11 +635,11 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
     return;
   }
 
-  for (let i = 1; i < n; i++) {
+  for (let i = 1; i < rn; i++) {
     const p0 = renderPts[i >= 2 ? i - 2 : 0];
     const p1 = renderPts[i - 1];
     const p2 = renderPts[i];
-    const p3 = renderPts[i + 1 < n ? i + 1 : n - 1];
+    const p3 = renderPts[i + 1 < rn ? i + 1 : rn - 1];
     const w1 = widths[i - 1], w2 = widths[i];
     const segLen = fastHypot(p2.x - p1.x, p2.y - p1.y);
     const steps = computePlatformSegmentSteps(segLen, smoothness, platformFamily, renderCaps);
@@ -656,8 +662,8 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
     }
   }
 
-  const lastW = Math.max(widths[n - 1], 0.5);
-  ctx.beginPath(); ctx.arc(renderPts[n - 1].x, renderPts[n - 1].y, lastW / 2, 0, Math.PI * 2); ctx.fill();
+  const lastW = Math.max(widths[rn - 1], 0.5);
+  ctx.beginPath(); ctx.arc(renderPts[rn - 1].x, renderPts[rn - 1].y, lastW / 2, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
