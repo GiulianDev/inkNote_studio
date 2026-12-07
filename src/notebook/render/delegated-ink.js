@@ -14,7 +14,7 @@ import {
   parseHexRgb
 } from './canvas-helpers.js';
 
-const DELEGATED_INK_TOOLS = new Set(['pen', 'marker', 'pencil', 'highlighter']);
+const DELEGATED_INK_TOOLS = new Set(['marker', 'pen']);
 
 function _getDefaultNavigator() {
   return typeof navigator !== 'undefined' ? navigator : null;
@@ -32,6 +32,7 @@ export function isDelegatedInkSupported(nav = _getDefaultNavigator()) {
  * invece della predizione software su `.prediction-canvas`.
  */
 export function shouldUseDelegatedInk({
+  enabled = true,
   stroke = null,
   pointerType = '',
   scribbleMode = false,
@@ -43,6 +44,7 @@ export function shouldUseDelegatedInk({
   profile = null,
   nav = _getDefaultNavigator()
 } = {}) {
+  if (enabled === false) return false;
   if (!stroke || pointerType !== 'pen') return false;
   if (scribbleMode || pendingShape || isPanning || isPinching) return false;
   if (profile && profile.input && profile.input.useDelegatedInk === false) return false;
@@ -113,7 +115,7 @@ export function acquireDelegatedInkPresenter(pageData, presentationArea, nav = _
   if (!isDelegatedInkSupported(nav)) return null;
 
   const current = pageData._inkPresenterState;
-  if (current && current.area === presentationArea) {
+  if (current && current.area === presentationArea && current.area.isConnected !== false) {
     if (current.status === 'ready' && current.presenter &&
         typeof current.presenter.updateInkTrailStartPoint === 'function') {
       return current.presenter;
@@ -173,7 +175,10 @@ export function updateDelegatedInkTrail(pageData, nativeEvent, {
     return { presented: false, fallbackToSoftware: true, style: null };
   }
 
-  const area = presentationArea || pageData.wrapper || pageData.overlayCanvas || pageData.canvas;
+  const fallbackArea = (pageData.overlayCanvas && pageData.overlayCanvas.isConnected !== false)
+    ? pageData.overlayCanvas
+    : (pageData.wrapper || pageData.canvas);
+  const area = presentationArea || fallbackArea;
   const presenter = acquireDelegatedInkPresenter(pageData, area, nav);
   if (!presenter) {
     return { presented: false, fallbackToSoftware: true, style: null };

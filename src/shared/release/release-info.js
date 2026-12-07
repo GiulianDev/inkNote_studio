@@ -2,19 +2,51 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.11",
-  "builtAt": "2026-12-07T11:08:15.747Z",
+  "version": "0.5.14",
+  "builtAt": "2026-12-07T11:44:25.178Z",
   "date": "2026-12-07",
   "currentNotes": [
-    "**Disattivazione `DelegatedInk` e `pointerrawupdate` su Surface / Desktop (`desktop.js`, `dispatcher.js`, `tool-shared.js`, `profiles.test.js`)**:",
-    "Disabilitati `useDelegatedInk: false` e `useRawPointerUpdate: false` su `desktopProfile` (allineando `_useRawPointerUpdate = false` in `tool-shared.js`) per isolare e verificare l'alterazione dei tratti veloci su Surface mantenendo attivi `bridgePoints` e la preview software su `.prediction-canvas`.",
-    "Condizionata l'iscrizione del listener `pointerrawupdate` in `dispatcher.js` a `shouldUseRawPointerUpdate(getDeviceProfile(state.platform?.family))`, evitando l'invio di eventi DOM inutilizzati sul main thread e gli scarti per timestamp tra `pointerrawupdate` e `getCoalescedEvents()` di `pointermove`.",
-    "**Documentazione & Release `v0.5.11` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
-    "Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari in `profiles.test.js` e sincronizzata la versione `0.5.11` su Web e Desktop Tauri."
+    "**Abilitazione `DelegatedInk` su tutto il range `0–100%` di Stabilizzazione live (`delegated-ink.js`, `prediction.js`, `settings-modal.html`, `delegated-ink.test.js`)**:",
+    "Rimossa la limitazione `stabilization < 0.5%` da `shouldUseDelegatedInk` (mantenendo esclusi `pencil`, `highlighter` e `lazyString` con stabilizzazione `>= 0.5%`, oltre alla sincronia `rAF` in `_doFlush` su `overlayCanvas`), così è possibile confrontare direttamente dalla spunta in Impostazioni l'effetto di Windows Ink anche con stabilizzazione live attiva.",
+    "**Documentazione & Release `v0.5.14` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari (`delegated-ink.test.js`) e sincronizzata la versione `0.5.14` su Web e Desktop Tauri."
   ],
-  "notesSourceVersion": "0.5.11",
+  "notesSourceVersion": "0.5.14",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.14",
+      "date": "2026-12-07",
+      "items": [
+        "**Abilitazione `DelegatedInk` su tutto il range `0–100%` di Stabilizzazione live (`delegated-ink.js`, `prediction.js`, `settings-modal.html`, `delegated-ink.test.js`)**:",
+        "Rimossa la limitazione `stabilization < 0.5%` da `shouldUseDelegatedInk` (mantenendo esclusi `pencil`, `highlighter` e `lazyString` con stabilizzazione `>= 0.5%`, oltre alla sincronia `rAF` in `_doFlush` su `overlayCanvas`), così è possibile confrontare direttamente dalla spunta in Impostazioni l'effetto di Windows Ink anche con stabilizzazione live attiva.",
+        "**Documentazione & Release `v0.5.14` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari (`delegated-ink.test.js`) e sincronizzata la versione `0.5.14` su Web e Desktop Tauri."
+      ]
+    },
+    {
+      "version": "0.5.13",
+      "date": "2026-12-07",
+      "items": [
+        "**Allineamento W3C di `DelegatedInkTrailPresenter` in `rAF` (`tool-shared.js`, `ink.js`, `prediction.js`, `delegated-ink.js`, `settings-modal.html`)**:",
+        "**Regola 1 — Sincronia `rAF` post-draw**: spostata la chiamata a `presentDelegatedInkPoint` (`updateInkTrailStartPoint`) da `moveInkStroke` dentro `_doFlush` (`tool-shared.js`), eseguendola immediatamente dopo `_flushOverlayForActiveStroke` sull'ultimo `PointerEvent` trusted appena disegnato in quel frame e sullo spessore aggiornato della punta (evitando l'invio anticipato pre-`rAF` e qualsiasi chiamata al `pointerup`). In `moveInkStroke`, `.prediction-canvas` viene sospesa solo quando `isDelegatedInkReadyForStroke` conferma che il presenter OS è già pronto (`status === 'ready'`).",
+        "**Regola 2 — Coincidenza geometrica (`0%`)**: ristretta l'attivazione di `shouldUseDelegatedInk` ai tratti con `Stabilizzazione live < 0.5%` (oltre a escludere il cordino), ricadendo automaticamente su `.prediction-canvas` quando il filtro One Euro sposta le coordinate rispetto al grezzo hardware.",
+        "**Regola 3 — Strumenti compatibili & `presentationArea` precisa**: limitato `DelegatedInk` a **Penna** (`marker`) e **Stilografica** (`pen`), escludendo **Matita** (grana grafite/tilt) ed **Evidenziatore** (fusione `multiply`/`screen`), e allineata `presentationArea` a `pageData.overlayCanvas` quando connessa.",
+        "**Documentazione & Release `v0.5.13` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari (`delegated-ink.test.js`) e sincronizzata la versione `0.5.13` su Web e Desktop Tauri."
+      ]
+    },
+    {
+      "version": "0.5.12",
+      "date": "2026-12-07",
+      "items": [
+        "**Opzione `Scia hardware Windows Ink (DelegatedInk)` in Impostazioni → Input & Penna (`app-settings.js`, `settings-modal.html`, `settings-modal.js`, `delegated-ink.js`, `prediction.js`, `desktop.js`)**:",
+        "Aggiunta la preferenza `delegatedInk` (predefinita `false`, salvata in `localStorage`) controllabile dal pannello **Impostazioni → Input & Penna** (`#delegatedInkCheck`) con rilevamento automatico di `navigator.ink` e visibilità limitata ai dispositivi Desktop/Windows (`desktopProfile.input.useDelegatedInk: true`, nascosta su iPadOS e Android dove l'API non è supportata/utilizzata).",
+        "Lasciati invariati `useRawPointerUpdate: false` e la preview software `.prediction-canvas` con `bridgePoints` quando l'opzione è disattivata.",
+        "**Documentazione & Release `v0.5.12` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari (`profiles.test.js`, `delegated-ink.test.js`) e sincronizzata la versione `0.5.12` su Web e Desktop Tauri."
+      ]
+    },
     {
       "version": "0.5.11",
       "date": "2026-12-07",

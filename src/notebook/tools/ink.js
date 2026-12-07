@@ -54,7 +54,7 @@ import { fastHypot } from '../../shared/core/helpers.js';
 import {
   pushPointsToBatch, getPendingBatchPoints, scheduleFlush,
   isPredictionSupported, drawPredictions, clearLineHoldTimer,
-  warmDelegatedInkPresenter, presentDelegatedInkPoint
+  warmDelegatedInkPresenter, isDelegatedInkReadyForStroke
 } from './tool-shared.js';
 import {
   extractPointerEventsBatch,
@@ -233,17 +233,20 @@ export function moveInkStroke(pageData, e, { fromRawUpdate = false } = {}) {
       points.push(pt);
     }
     if (points.length > 0) {
-      pushPointsToBatch(points);
+      pushPointsToBatch(points, e);
       scheduleFlush(pageData);
     }
   }
 
   if (e.pointerType === 'pen' && !state.scribbleMode && !(state.lazyString && state.stabilization >= 0.005)) {
-    const rect = getCanvasRect(pageData.canvas);
-    const osPresented = presentDelegatedInkPoint(pageData, e, rect);
-    if (fromRawUpdate || osPresented) {
+    if (isDelegatedInkReadyForStroke(pageData, e)) {
+      clearPredictions(pageData);
       return;
     }
+    if (fromRawUpdate) {
+      return;
+    }
+    const rect = getCanvasRect(pageData.canvas);
 
     const predicted = isPredictionSupported(e) ? e.getPredictedEvents() : null;
     const pending = getPendingBatchPoints();

@@ -432,18 +432,55 @@ export function drawPredictions(pageData, events, rect, bridgePoints = null) {
   };
 }
 
+function _getDelegatedPresentationArea(pageData) {
+  if (!pageData) return null;
+  if (pageData.overlayCanvas && pageData.overlayCanvas.isConnected !== false) {
+    return pageData.overlayCanvas;
+  }
+  return pageData.wrapper || pageData.canvas || null;
+}
+
 export function warmDelegatedInkPresenter(pageData) {
-  if (!pageData) return;
+  if (!pageData || state.settings?.delegatedInk !== true) return;
   const profile = getDeviceProfile(state.platform?.family);
   if (!profile?.input?.useDelegatedInk || !isDelegatedInkSupported()) return;
-  const area = pageData.wrapper || pageData.overlayCanvas || pageData.canvas;
+  const area = _getDelegatedPresentationArea(pageData);
   acquireDelegatedInkPresenter(pageData, area);
 }
 
 /**
+ * Verifica se DelegatedInk è abilitato, compatibile con lo strumento/modalità correnti
+ * (escluso effetto cordino) e già pronto su `pageData`.
+ */
+export function isDelegatedInkReadyForStroke(pageData, e) {
+  const stroke = state.currentStroke;
+  if (!pageData || !stroke || !e) return false;
+  if (state.settings?.delegatedInk !== true) return false;
+
+  const profile = getDeviceProfile(state.platform?.family);
+  if (!shouldUseDelegatedInk({
+    enabled: true,
+    stroke,
+    pointerType: e.pointerType,
+    scribbleMode: state.scribbleMode,
+    pendingShape: state.pendingShape,
+    isPanning: false,
+    isPinching: false,
+    stabilization: state.stabilization,
+    lazyString: state.lazyString,
+    profile
+  })) {
+    return false;
+  }
+
+  const area = _getDelegatedPresentationArea(pageData);
+  return Boolean(acquireDelegatedInkPresenter(pageData, area));
+}
+
+/**
  * Aggiorna la scia predittiva nativa tramite Windows Ink / DelegatedInkTrailPresenter.
- * Restituisce `true` se l'OS compositore ha preso in carico l'evento (saltando il
- * fallback software su `.prediction-canvas`); `false` altrimenti.
+ * Deve essere chiamato dentro `requestAnimationFrame` (`_doFlush`) subito dopo
+ * il rendering sull'overlay, passando l'ultimo `PointerEvent` appena disegnato.
  */
 export function presentDelegatedInkPoint(pageData, e, rect = null) {
   const stroke = state.currentStroke;
@@ -451,6 +488,7 @@ export function presentDelegatedInkPoint(pageData, e, rect = null) {
 
   const profile = getDeviceProfile(state.platform?.family);
   if (!shouldUseDelegatedInk({
+    enabled: state.settings?.delegatedInk === true,
     stroke,
     pointerType: e.pointerType,
     scribbleMode: state.scribbleMode,
@@ -495,7 +533,7 @@ export function presentDelegatedInkPoint(pageData, e, rect = null) {
 
   const resolvedRect = rect || pageData.canvas?.getBoundingClientRect?.();
   const paperDark = isPaperDark(state.isDarkMode, state.paperColor);
-  const area = pageData.wrapper || pageData.overlayCanvas || pageData.canvas;
+  const area = _getDelegatedPresentationArea(pageData);
   const res = updateDelegatedInkTrail(pageData, e, {
     stroke,
     strokeWidthPagePx,

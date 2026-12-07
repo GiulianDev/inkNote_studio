@@ -23,7 +23,7 @@ describe('delegated-ink (navigator.ink.requestPresenter)', () => {
     const mockNav = { ink: { requestPresenter() {} } };
     const desktop = { family: 'desktop', input: { useDelegatedInk: true } };
     const ios = { family: 'ios', input: {} };
-    const penStroke = { tool: 'marker', stabilization: 0.30, lazyString: false };
+    const penStroke = { tool: 'marker', stabilization: 0, lazyString: false };
 
     assert.equal(shouldUseDelegatedInk({
       stroke: penStroke,
@@ -32,7 +32,41 @@ describe('delegated-ink (navigator.ink.requestPresenter)', () => {
       nav: mockNav
     }), true);
 
-    // Must stay off for mouse/touch, lazyString, scribble, pendingShape, panning, non-desktop
+    assert.equal(shouldUseDelegatedInk({
+      stroke: { tool: 'pen', stabilization: 0, lazyString: false },
+      pointerType: 'pen',
+      profile: desktop,
+      nav: mockNav
+    }), true);
+
+    assert.equal(shouldUseDelegatedInk({
+      stroke: { tool: 'marker', stabilization: 0.30, lazyString: false },
+      pointerType: 'pen',
+      profile: desktop,
+      nav: mockNav
+    }), true);
+
+    // Must stay off for pencil/highlighter, mouse/touch, lazyString, scribble, pendingShape, panning, non-desktop
+    assert.equal(shouldUseDelegatedInk({
+      stroke: { tool: 'pencil', stabilization: 0, lazyString: false },
+      pointerType: 'pen',
+      profile: desktop,
+      nav: mockNav
+    }), false);
+    assert.equal(shouldUseDelegatedInk({
+      stroke: { tool: 'highlighter', stabilization: 0, lazyString: false },
+      pointerType: 'pen',
+      profile: desktop,
+      nav: mockNav
+    }), false);
+    assert.equal(shouldUseDelegatedInk({
+      enabled: false,
+      stroke: penStroke,
+      pointerType: 'pen',
+      profile: desktop,
+      nav: mockNav
+    }), false);
+
     assert.equal(shouldUseDelegatedInk({
       stroke: penStroke,
       pointerType: 'mouse',
@@ -112,8 +146,9 @@ describe('delegated-ink (navigator.ink.requestPresenter)', () => {
         }
       }
     };
+    const overlayCanvas = { isConnected: true };
     const area = { isConnected: true };
-    const pageData = { wrapper: area };
+    const pageData = { wrapper: area, overlayCanvas };
     const stroke = { tool: 'marker', color: '#000000', opacity: 0.9 };
     const trustedEvt = { isTrusted: true, pointerType: 'pen', clientX: 120, clientY: 200 };
 

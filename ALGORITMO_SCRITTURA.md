@@ -1,4 +1,4 @@
-# Algoritmo di scrittura in InkNote Studio (`v0.5.11`)
+# Algoritmo di scrittura in InkNote Studio (`v0.5.14`)
 
 Questo documento è la guida di riferimento dell'intera pipeline di scrittura a mano libera in InkNote Studio: spiega prima **in breve il flusso completo del segnale**, poi entra nel dettaglio dei tre pilastri operativi (**lettura dati grezzi**, **filtraggio geometrico** e **resa naturale dell'inchiostro in base alla pressione**), chiarendo **esattamente quali file e funzioni** intervengono in ogni passaggio per rendere semplici e sicure le modifiche future.
 
@@ -25,9 +25,9 @@ Quando la punta dello stilo tocca il foglio e si muove fino al sollevamento, il 
         │
         ├──────────────────────────────────────────────────────────┐
         ▼ (in attesa del frame successivo rAF, zero latenza)       ▼ (al tick rAF, batch max 16 pt)
-[4a. Preview software a bassa latenza]                             [4b. Filtraggio LIVE geometrico + pressione]
-   predictionCanvas (bridgePoints + getPredictedEvents)        0%: bypass puro 1:1 | 1–100%: One Euro 2D (+ cordino)
-   └─ render/prediction.js (delegated-ink.js disattivato)      └─ src/notebook/tools/filters/live-stabilizer.js
+[4a. Preview software / hardware sincronizzata rAF]               [4b. Filtraggio LIVE geometrico + pressione]
+   predictionCanvas (default / fallback) | Windows Ink (in _doFlush)  0%: bypass puro 1:1 | 1–100%: One Euro 2D (+ cordino)
+   └─ render/prediction.js + render/delegated-ink.js + tool-shared.js └─ src/notebook/tools/filters/live-stabilizer.js
                                                                     │
                                                                     ▼
                                                            [5. Espressività inchiostro & Rendering LIVE lineare]
@@ -59,7 +59,7 @@ Quando la punta dello stilo tocca il foglio e si muove fino al sollevamento, il 
 | **1. Cattura input** | Ricezione eventi, palm rejection, anti-hover (`pointerrawupdate` condizionato al profilo, disattivato in `v0.5.11`) | `src/notebook/tools/dispatcher.js`<br>`src/notebook/tools/raw-pointer-helpers.js`<br>`src/notebook/tools/pointer-cancel-helpers.js` | `attachPointerListeners`, `handlePointerDown`, `handlePointerMove`, `handlePointerRawUpdate`, `extractPointerEventsBatch`, `filterUnseenPointerMoveEvents` |
 | **2. Dati grezzi & Telemetria** | Proiezione su foglio A4, tilt, pool oggetti, telemetria Hz/quantizzazione | `src/notebook/tools/pointer-utils.js`<br>`src/notebook/platform/profiles/capabilities.js` | `getCanvasCoords`, `getCanvasRect`, `isPenEraser`, `createPenCapabilityTracker` |
 | **3. Deduplica pura** | Scarto punti duplicati/troppo vicini senza spostare `(x, y)` | `src/notebook/tools/filters/dedup.js`<br>`src/notebook/tools/ink.js` | `getZoomAwareDedupMinDistPx`, `shouldDiscardDedupPoint`, `moveInkStroke` |
-| **4a. Preview istantanea** | Ponte `bridgePoints` + predizione su `predictionCanvas` (`DelegatedInk` disabilitato su `desktopProfile`) | `src/notebook/render/prediction.js`<br>`src/notebook/render/delegated-ink.js` | `drawPredictions`, `computeKinematicPredictionPoints`, `warmDelegatedInkPresenter`, `presentDelegatedInkPoint` |
+| **4a. Preview istantanea** | Ponte `bridgePoints` + predizione su `predictionCanvas`; `DelegatedInk` opzionale su Desktop chiamata **dopo il draw in `_doFlush` (`rAF`)** su `marker`/`pen` (`0–100%` live, escluso cordino) | `src/notebook/render/prediction.js`<br>`src/notebook/render/delegated-ink.js`<br>`src/notebook/tools/tool-shared.js` | `drawPredictions`, `isDelegatedInkReadyForStroke`, `warmDelegatedInkPresenter`, `presentDelegatedInkPoint`, `_doFlush` |
 | **4b. Filtro LIVE** | Smorzamento micro-tremori in tempo reale (One Euro 2D + Cordino opzionale) | `src/notebook/tools/filters/live-stabilizer.js`<br>`src/notebook/tools/tool-shared.js` | `getStabilizerParams`, `createStrokeStabilizer`, `filterPoint`, `flushTail`, `_processPointerPoint` |
 | **5. Inchiostro & Pressione** | Normalizzazione pressione + curve spessore (leggero/pesante), tilt, velocità, pennino | `src/notebook/tools/ink/pen-style.js`<br>`src/notebook/render/canvas-helpers.js` | `normalizePenPressure`, `derivePressureParams`, `computeInkStrokeWidth`, `computeDirectionalNibFactor`, `sliderToBaseSize` |
 | **6. Rendering LIVE & Finale** | Disegno incrementale lineare in live (`overlay`) e tratti definitivi su pagina/bitmap | `src/notebook/render/stroke-renderer.js`<br>`src/notebook/render/ink-ribbon.js`<br>`src/notebook/render/pencil-grain.js`<br>`src/notebook/render/highlighter-layer.js` | `drawIncrementalBatch`, `renderFullStroke`, `computeFullStrokePointsAndWidths`, `computeDynamicExitTaper`, `_renderPencilGraphiteStroke`, `computeHighlighterLayerParams` |
@@ -187,9 +187,13 @@ La funzione **`computeInkStrokeWidth(tool, baseSize, pressure, tiltNorm, speedNo
 ## 5. Preview a bassa latenza (`.prediction-canvas` & `DelegatedInkTrailPresenter`)
 
 Tra un evento `pointermove` e il tick `rAF` successivo:
-- **Su tutte le piattaforme (compreso Desktop / Surface da `v0.5.11`) — `.prediction-canvas` (`src/notebook/render/prediction.js`)**:
-  `desktopProfile.input.useDelegatedInk` è impostato a **`false`** (i moduli in `src/notebook/render/delegated-ink.js` restano presenti ma disattivati dal profilo), così il compositore OS Windows Ink non sovrascrive la curva con segmenti grezzi a spessore fisso.
+- **Preview software su `.prediction-canvas` (`src/notebook/render/prediction.js`, default su tutte le piattaforme)**:
   Su `predictionCanvas` (`{ desynchronized: true }`), `drawPredictions` collega i punti reali già accodati in attesa del flush `rAF` (**`bridgePoints`**) insieme a eventuali punti `e.getPredictedEvents()` o estrapolazione cinematica anti-overshoot (`computeKinematicPredictionPoints`, solo con `stabilization >= 0.5%`), usando lo spessore stimato da `pen-style.js::computePredictionWidth`. Sotto `0.5%` di stabilizzazione disegna una spezzata lineare pura.
+- **Scia hardware Windows Ink opzionale sincronizzata a `rAF` (`src/notebook/render/delegated-ink.js`, `tool-shared.js`)**:
+  Su `desktopProfile` (`useDelegatedInk: true`), la W3C `DelegatedInkTrailPresenter` (`navigator.ink.requestPresenter`) può essere abilitata da **Impostazioni → Input & Penna** (`settings.delegatedInk`, default `false`). Per garantire allineamento visivo e geometrico senza doppi tratti:
+  1. viene legata direttamente a `pageData.overlayCanvas` (fallback a `wrapper`) come `presentationArea`;
+  2. resta attiva su strumenti compatibili (`marker` / `pen`, escludendo `pencil`, `highlighter` e l'effetto cordino `lazyString` con stabilizzazione `>= 0.5%`) per tutto il range `0–100%` dello slider **Stabilizzazione live**, consentendo di confrontare direttamente l'effetto hardware rispetto a `.prediction-canvas`;
+  3. `updateInkTrailStartPoint` (`presentDelegatedInkPoint`) viene chiamata **dentro `_doFlush` (`requestAnimationFrame`) subito dopo `_flushOverlayForActiveStroke`**, passando l'ultimo `PointerEvent` appena rasterizzato sull'overlay e lo spessore aggiornato dell'ultima punta disegnata (non in anticipo dentro `moveInkStroke` né al `pointerup`). Non è supportata su iPadOS / Android.
 
 ---
 
@@ -202,7 +206,7 @@ La famiglia piattaforma è rilevata allo startup in `src/shared/core/platform.js
 | **Gain base pressione / Gamma** | `1.0` / nessuna (`1:1`) | `1.54` / gamma `0.94` | `1.12` / nessuna |
 | **Spessore min render (`minRenderWidthPx`)** | `0.22 px` | `0.30 px` | `0.25 px` |
 | **Deduplica coalesced base** | `0.65 px` *(scalata `0.12..0.68 px`)* | `1.15 px` *(scalata `0.12..0.68 px`)* | `0.85 px` *(scalata `0.12..0.68 px`)* |
-| **`pointerrawupdate` & `DelegatedInk`** | Disattivi *(da `v0.5.11`)* | Disattivi | Disattivi |
+| **`pointerrawupdate` / `DelegatedInk`** | `pointerrawupdate` disattivo · `DelegatedInk` opzionale in Impostazioni *(default OFF)* | Disattivi | Disattivi |
 | **Scale cutoff One Euro live** | `1.00x` | `1.35x` | `1.08x` |
 | **Stabilizzazione atterraggio** | Disattiva (`0`) | `2.6 px` *(solo se filtro `>= 0.5%`)* | `2.0 px` *(solo se filtro `>= 0.5%`)* |
 | **Rendering live** | `drawIncrementalBatch` lineare puro | `drawIncrementalBatch` lineare puro | `drawIncrementalBatch` lineare puro |
