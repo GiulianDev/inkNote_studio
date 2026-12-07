@@ -585,7 +585,8 @@ export function computePredictionWidth({
   hasDynamicPressure = null,
   observedPressureMin = null,
   observedPressureMax = null,
-  adaptivePressure = true
+  adaptivePressure = true,
+  pressureCtx = null
 } = {}) {
   const bSize = Math.max(0.5, Number.isFinite(baseSize) ? baseSize : 3);
   if (tool === 'highlighter') {
@@ -609,16 +610,18 @@ export function computePredictionWidth({
   }
 
   if (latestPred) {
-    const normPredP = normalizePenPressure(latestPred.pressure, {
-      platform,
-      sensitivity,
-      isDrawing: true,
-      lastValidPressure: lastP,
-      hasDynamicPressure,
-      observedPressureMin,
-      observedPressureMax,
-      adaptivePressure
-    });
+    const normPredP = pressureCtx
+      ? normalizePenPressureFast(latestPred.pressure, pressureCtx, true, lastP)
+      : normalizePenPressure(latestPred.pressure, {
+          platform,
+          sensitivity,
+          isDrawing: true,
+          lastValidPressure: lastP,
+          hasDynamicPressure,
+          observedPressureMin,
+          observedPressureMax,
+          adaptivePressure
+        });
     const evTilt = extractEventTilt(latestPred);
     const predTilt = (evTilt.tiltX !== 0 || evTilt.tiltY !== 0) ? computeTiltNorm(evTilt) : lastTilt;
     const predW = computeInkStrokeWidth(tool, bSize, normPredP, predTilt, lastSpeed, 1.0, inkParams);

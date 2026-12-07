@@ -212,19 +212,130 @@ export function computeTaperedPredictionSegments(pts, baseWidth, { tool = 'pen' 
   return rawSegs;
 }
 
-function _getPredictionDpr() {
-  const profile = getDeviceProfile(state.platform?.family);
-  const caps = getPenCapabilities();
+let _predCap = 64;
+let _predPtsX = new Float64Array(_predCap);
+let _predPtsY = new Float64Array(_predCap);
+const _kinTrailX = new Float64Array(8);
+const _kinTrailY = new Float64Array(8);
+const _kinTrailTs = new Float64Array(8);
+
+function _ensurePredCapacity(needed) {
+  if (needed <= _predCap) return;
+  while (_predCap < needed) _predCap *= 2;
+  const nextX = new Float64Array(_predCap);
+  const nextY = new Float64Array(_predCap);
+  nextX.set(_predPtsX);
+  nextY.set(_predPtsY);
+  _predPtsX = nextX;
+  _predPtsY = nextY;
+}
+
+function _appendKinematicScratch(ptsCount, strokePoints, bridgePoints, horizonMs, maxAdvancePx = 28, minStepPx = 1.2) {
+  let n = 0;
+  if (Array.isArray(strokePoints) && strokePoints.length > 0) {
+    const start = Math.max(0, strokePoints.length - 4);
+    for (let i = start; i < strokePoints.length; i++) {
+      const p = strokePoints[i];
+      if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) {
+        _kinTrailX[n] = p.x;
+        _kinTrailY[n] = p.y;
+        _kinTrailTs[n] = Number.isFinite(p.timeStamp) ? p.timeStamp : NaN;
+        n++;
+      }
+    }
+  }
+  if (Array.isArray(bridgePoints) && bridgePoints.length > 0) {
+    const start = Math.max(0, bridgePoints.length - 4);
+    for (let i = start; i < bridgePoints.length; i++) {
+      const p = bridgePoints[i];
+      if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) {
+        _kinTrailX[n] = p.x;
+        _kinTrailY[n] = p.y;
+        _kinTrailTs[n] = Number.isFinite(p.timeStamp) ? p.timeStamp : NaN;
+        n++;
+      }
+    }
+  }
+
+  if (n < 2) return ptsCount;
+
+  const currX = _kinTrailX[n - 1];
+  const currY = _kinTrailY[n - 1];
+  const prevX = _kinTrailX[n - 2];
+  const prevY = _kinTrailY[n - 2];
+  const dx = currX - prevX;
+  const dy = currY - prevY;
+  const stepDist = Math.hypot(dx, dy);
+  if (stepDist < minStepPx) return ptsCount;
+
+  let accelX = 0;
+  let accelY = 0;
+  let dirScale = 1.0;
+  if (n >= 3) {
+    const pdx = prevX - _kinTrailX[n - 3];
+    const pdy = prevY - _kinTrailY[n - 3];
+    const prevDist = Math.hypot(pdx, pdy);
+    if (prevDist >= 0.5) {
+      const dot = (dx * pdx + dy * pdy) / (stepDist * prevDist);
+      if (dot < -0.25) return ptsCount;
+      if (dot < 0.35) dirScale = 0.45;
+      accelX = (dx - pdx) * 0.22;
+      accelY = (dy - pdy) * 0.22;
+    }
+  }
+
+  let projScale = 0.85;
+  const t1 = _kinTrailTs[n - 1];
+  const t0 = _kinTrailTs[n - 2];
+  if (Number.isFinite(t1) && Number.isFinite(t0) && t1 > t0) {
+    const dt = Math.min(34, Math.max(2, t1 - t0));
+    projScale = Math.min(1.6, Math.max(0.35, horizonMs / dt));
+  }
+
+  let advX = (dx + accelX) * projScale * dirScale;
+  let advY = (dy + accelY) * projScale * dirScale;
+  const advLen = Math.hypot(advX, advY);
+  if (advLen < 1.2) return ptsCount;
+  if (advLen > maxAdvancePx) {
+    const s = maxAdvancePx / advLen;
+    advX *= s;
+    advY *= s;
+  }
+
+  _ensurePredCapacity(ptsCount + 2);
+  _predPtsX[ptsCount] = currX + advX * 0.5;
+  _predPtsY[ptsCount] = currY + advY * 0.5;
+  _predPtsX[ptsCount + 1] = currX + advX;
+  _predPtsY[ptsCount + 1] = currY + advY;
+  return ptsCount + 2;
+}
+
+export function shouldSkipSubpixelPredictionRedraw(pageData, stroke, bridgePoints, hasNativePredicted, vpScale = 1) {
+  if (hasNativePredicted || !pageData || !stroke) return false;
+  if (pageData._lastPredStroke !== stroke || !pageData._lastPredBBox) return false;
+  if (!Number.isFinite(pageData._lastPredTipX) || !Number.isFinite(pageData._lastPredTipY)) return false;
+  if (!Array.isArray(bridgePoints) || bridgePoints.length === 0) return false;
+  const tip = bridgePoints[bridgePoints.length - 1];
+  if (!tip || !Number.isFinite(tip.x) || !Number.isFinite(tip.y)) return false;
+  const scale = Number.isFinite(vpScale) && vpScale > 0 ? vpScale : 1;
+  const dx = tip.x - pageData._lastPredTipX;
+  const dy = tip.y - pageData._lastPredTipY;
+  return (dx * dx + dy * dy) * (scale * scale) < 0.2025;
+}
+
+function _getPredictionDpr(profile = null, caps = null) {
+  const prof = profile || getDeviceProfile(state.platform?.family);
+  const cap = caps || getPenCapabilities();
   const deviceDpr = state.platform?.dpr || (typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1;
-  return getAdaptivePredictionDpr(profile, {
+  return getAdaptivePredictionDpr(prof, {
     deviceDpr,
-    refreshTier: caps.refreshTier
+    refreshTier: cap.refreshTier
   });
 }
 
-export function ensurePredictionCanvas(pageData) {
+export function ensurePredictionCanvas(pageData, opts = null) {
   if (!pageData || !pageData.wrapper) return null;
-  const dpr = _getPredictionDpr();
+  const dpr = _getPredictionDpr(opts?.profile, opts?.caps);
   if (pageData._predCanvas) {
     if (pageData._predDpr !== dpr) {
       pageData._predCanvas.width = Math.floor(PAGE_WIDTH * dpr);
@@ -232,6 +343,9 @@ export function ensurePredictionCanvas(pageData) {
       pageData._predCtx = acquirePredictionContext(pageData._predCanvas);
       pageData._predDpr = dpr;
       pageData._lastPredBBox = null;
+      pageData._lastPredTipX = NaN;
+      pageData._lastPredTipY = NaN;
+      pageData._lastPredStroke = null;
     } else if (!pageData._predCtx) {
       pageData._predCtx = acquirePredictionContext(pageData._predCanvas);
     }
@@ -270,6 +384,9 @@ export function clearPredictions(pageData, forceFull = false) {
     ctx.clearRect(0, 0, pageData._predCanvas.width, pageData._predCanvas.height);
     ctx.restore();
     pageData._lastPredBBox = null;
+    pageData._lastPredTipX = NaN;
+    pageData._lastPredTipY = NaN;
+    pageData._lastPredStroke = null;
     return;
   }
   if (!pageData._lastPredBBox) return;
@@ -287,6 +404,9 @@ export function clearPredictions(pageData, forceFull = false) {
     ctx.restore();
   }
   pageData._lastPredBBox = null;
+  pageData._lastPredTipX = NaN;
+  pageData._lastPredTipY = NaN;
+  pageData._lastPredStroke = null;
 }
 
 /**
@@ -299,55 +419,71 @@ export function clearPredictions(pageData, forceFull = false) {
  *                                         Se omesso, fallback a getBoundingClientRect
  *                                         (retrocompat, ma 1-3ms su canvas con scale).
  * @param {Array<{x:number,y:number}>} [bridgePoints] — punti reali in attesa di rAF
+ * @param {Object} [opts]                — contesto pre-risolto (`profile`, `caps`, `pressureCtx`, `scale`)
  */
-export function drawPredictions(pageData, events, rect, bridgePoints = null) {
+export function drawPredictions(pageData, events, rect, bridgePoints = null, opts = null) {
   const stroke = state.currentStroke;
   if (!pageData || !stroke || stroke.points.length === 0) return;
-  const ctx = ensurePredictionCanvas(pageData);
-  if (!ctx) return;
-  const dpr = pageData._predDpr || _getPredictionDpr();
 
-  // Cancella solo il bbox della predizione precedente (per-page)
-  if (pageData._lastPredBBox) {
-    const pad = 12;
-    const b = pageData._lastPredBBox;
-    const cx = Math.max(0, Math.floor((b.x - pad) * dpr));
-    const cy = Math.max(0, Math.floor((b.y - pad) * dpr));
-    const cr = Math.min(pageData._predCanvas.width, Math.ceil((b.x + b.w + pad) * dpr));
-    const cb = Math.min(pageData._predCanvas.height, Math.ceil((b.y + b.h + pad) * dpr));
-    if (cr > cx && cb > cy) {
-      ctx.save();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(cx, cy, cr - cx, cb - cy);
-      ctx.restore();
-    }
-    pageData._lastPredBBox = null;
+  const hasNativePredicted = Array.isArray(events) && events.length > 0;
+  if (shouldSkipSubpixelPredictionRedraw(pageData, stroke, bridgePoints, hasNativePredicted, opts?.scale)) {
+    return;
   }
+
+  const profile = opts?.profile || getDeviceProfile(state.platform?.family);
+  const caps = opts?.caps || getPenCapabilities();
+  const ctx = ensurePredictionCanvas(pageData, { profile, caps });
+  if (!ctx) return;
+  const dpr = pageData._predDpr || _getPredictionDpr(profile, caps);
 
   const last = stroke.points[stroke.points.length - 1];
-  const r = rect || pageData.canvas?.getBoundingClientRect?.();
-  const hasNativePredicted = Array.isArray(events) && events.length > 0;
-  const basePoly = computePredictionPolylinePoints(last, bridgePoints, events, r);
+  const bridgeLen = Array.isArray(bridgePoints) ? bridgePoints.length : 0;
+  const predLen = hasNativePredicted ? events.length : 0;
+  _ensurePredCapacity(1 + bridgeLen + predLen + 2);
 
-  let pts;
-  let minX;
-  let maxX;
-  let minY;
-  let maxY;
-  if (basePoly) {
-    pts = basePoly.pts;
-    minX = basePoly.minX;
-    maxX = basePoly.maxX;
-    minY = basePoly.minY;
-    maxY = basePoly.maxY;
-  } else {
-    pts = [[last.x, last.y]];
-    minX = maxX = last.x;
-    minY = maxY = last.y;
+  _predPtsX[0] = last.x;
+  _predPtsY[0] = last.y;
+  let ptsCount = 1;
+  let minX = last.x;
+  let maxX = last.x;
+  let minY = last.y;
+  let maxY = last.y;
+
+  if (bridgeLen > 0) {
+    for (let i = 0; i < bridgeLen; i++) {
+      const bp = bridgePoints[i];
+      if (!bp || !Number.isFinite(bp.x) || !Number.isFinite(bp.y)) continue;
+      _predPtsX[ptsCount] = bp.x;
+      _predPtsY[ptsCount] = bp.y;
+      ptsCount++;
+      if (bp.x < minX) minX = bp.x;
+      if (bp.x > maxX) maxX = bp.x;
+      if (bp.y < minY) minY = bp.y;
+      if (bp.y > maxY) maxY = bp.y;
+    }
   }
 
-  const profile = getDeviceProfile(state.platform?.family);
-  const caps = getPenCapabilities();
+  if (predLen > 0) {
+    const r = rect || pageData.canvas?.getBoundingClientRect?.();
+    if (r && r.width && r.height) {
+      const scaleX = PAGE_WIDTH / r.width;
+      const scaleY = PAGE_HEIGHT / r.height;
+      for (let i = 0; i < predLen; i++) {
+        const ev = events[i];
+        if (!ev || !Number.isFinite(ev.clientX) || !Number.isFinite(ev.clientY)) continue;
+        const x = (ev.clientX - r.left) * scaleX;
+        const y = (ev.clientY - r.top) * scaleY;
+        _predPtsX[ptsCount] = x;
+        _predPtsY[ptsCount] = y;
+        ptsCount++;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
   const stabLevel = stroke.stabilization != null ? stroke.stabilization : (state.stabilization ?? 0.30);
 
   if (!hasNativePredicted && stabLevel >= 0.005) {
@@ -356,20 +492,25 @@ export function drawPredictions(pageData, events, rect, bridgePoints = null) {
       defaultDtMs: profile.stabilizer.defaultDtMs,
       stabilization: stabLevel
     });
-    const kinPts = computeKinematicPredictionPoints(stroke.points, bridgePoints, { horizonMs });
-    for (let i = 0; i < kinPts.length; i++) {
-      const kp = kinPts[i];
-      pts.push(kp);
-      if (kp[0] < minX) minX = kp[0];
-      if (kp[0] > maxX) maxX = kp[0];
-      if (kp[1] < minY) minY = kp[1];
-      if (kp[1] > maxY) maxY = kp[1];
+    const prevCount = ptsCount;
+    ptsCount = _appendKinematicScratch(ptsCount, stroke.points, bridgePoints, horizonMs);
+    for (let i = prevCount; i < ptsCount; i++) {
+      const kx = _predPtsX[i];
+      const ky = _predPtsY[i];
+      if (kx < minX) minX = kx;
+      if (kx > maxX) maxX = kx;
+      if (ky < minY) minY = ky;
+      if (ky > maxY) maxY = ky;
     }
   }
 
-  if (pts.length < 2) return;
+  if (ptsCount < 2) {
+    if (pageData._lastPredBBox) clearPredictions(pageData);
+    return;
+  }
 
-  const pressureParams = getPressureParams();
+  const pressureCtx = opts?.pressureCtx || stroke._pressureNormCtx || null;
+  const inkParams = stroke.inkParams || getPressureParams();
   const baseSize = sliderToBaseSize(stroke.size != null ? stroke.size : state.strokeWidth);
   const adaptivePressure = state.settings?.adaptivePressure !== false;
   const tool = stroke.tool || state.activeTool;
@@ -377,19 +518,33 @@ export function drawPredictions(pageData, events, rect, bridgePoints = null) {
     tool,
     baseSize,
     lastPoint: last,
-    predictedEvents: events,
-    inkParams: stroke.inkParams || pressureParams,
-    platform: state.platform.family,
-    sensitivity: pressureParams.sensitivity,
+    predictedEvents: hasNativePredicted ? events : null,
+    inkParams,
+    platform: state.platform?.family,
+    sensitivity: inkParams.sensitivity,
     hasDynamicPressure: caps.hasDynamicPressure,
     observedPressureMin: caps.pressureMin,
     observedPressureMax: caps.pressureMax,
-    adaptivePressure
+    adaptivePressure,
+    pressureCtx
   });
   const inkDark = isPaperDark(state.isDarkMode, state.paperColor);
   const strokeOpacity = stroke.opacity != null ? stroke.opacity : 1.0;
 
   ctx.save();
+  if (pageData._lastPredBBox) {
+    const pad = 12;
+    const b = pageData._lastPredBBox;
+    const cx = Math.max(0, Math.floor((b.x - pad) * dpr));
+    const cy = Math.max(0, Math.floor((b.y - pad) * dpr));
+    const cr = Math.min(pageData._predCanvas.width, Math.ceil((b.x + b.w + pad) * dpr));
+    const cb = Math.min(pageData._predCanvas.height, Math.ceil((b.y + b.h + pad) * dpr));
+    if (cr > cx && cb > cy) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(cx, cy, cr - cx, cb - cy);
+    }
+  }
+
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -397,22 +552,87 @@ export function drawPredictions(pageData, events, rect, bridgePoints = null) {
   ctx.globalAlpha = PREDICTION_ALPHA * strokeOpacity;
   ctx.strokeStyle = getEffectiveColor(stroke.color || state.currentColor, inkDark);
 
+  const tipRatio = tool === 'highlighter' ? 1.0 : (tool === 'pen' ? 0.52 : 0.78);
+  const wBase = Math.max(0.4, Number.isFinite(strokeW) ? strokeW : 1);
+
   if (stabLevel < 0.005) {
-    ctx.lineWidth = Math.max(0.4, strokeW);
+    ctx.lineWidth = wBase;
     ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length; i++) {
-      ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.moveTo(_predPtsX[0], _predPtsY[0]);
+    for (let i = 1; i < ptsCount; i++) {
+      ctx.lineTo(_predPtsX[i], _predPtsY[i]);
+    }
+    ctx.stroke();
+  } else if (tipRatio >= 0.999) {
+    ctx.lineWidth = wBase;
+    ctx.beginPath();
+    if (ptsCount === 2) {
+      const ax = _predPtsX[0], ay = _predPtsY[0];
+      const bx = _predPtsX[1], by = _predPtsY[1];
+      const mx = (ax + bx) * 0.5;
+      const my = (ay + by) * 0.5;
+      ctx.moveTo(ax, ay);
+      ctx.quadraticCurveTo((ax + mx) * 0.5, (ay + my) * 0.5, mx, my);
+      ctx.quadraticCurveTo((mx + bx) * 0.5, (my + by) * 0.5, bx, by);
+    } else {
+      let curX = _predPtsX[0];
+      let curY = _predPtsY[0];
+      ctx.moveTo(curX, curY);
+      for (let i = 1; i < ptsCount - 1; i++) {
+        const cpX = _predPtsX[i];
+        const cpY = _predPtsY[i];
+        const nextMidX = (cpX + _predPtsX[i + 1]) * 0.5;
+        const nextMidY = (cpY + _predPtsY[i + 1]) * 0.5;
+        ctx.quadraticCurveTo(cpX, cpY, nextMidX, nextMidY);
+        curX = nextMidX;
+        curY = nextMidY;
+      }
+      const lastX = _predPtsX[ptsCount - 1];
+      const lastY = _predPtsY[ptsCount - 1];
+      ctx.quadraticCurveTo((curX + lastX) * 0.5, (curY + lastY) * 0.5, lastX, lastY);
     }
     ctx.stroke();
   } else {
-    const segments = computeTaperedPredictionSegments(pts, strokeW, { tool });
-    for (let i = 0; i < segments.length; i++) {
-      const seg = segments[i];
-      ctx.lineWidth = seg.width;
+    const segCount = ptsCount === 2 ? 2 : ptsCount - 1;
+    if (ptsCount === 2) {
+      const ax = _predPtsX[0], ay = _predPtsY[0];
+      const bx = _predPtsX[1], by = _predPtsY[1];
+      const mx = (ax + bx) * 0.5;
+      const my = (ay + by) * 0.5;
+      ctx.lineWidth = Math.max(0.35, wBase);
       ctx.beginPath();
-      ctx.moveTo(seg.x0, seg.y0);
-      ctx.quadraticCurveTo(seg.cx, seg.cy, seg.x1, seg.y1);
+      ctx.moveTo(ax, ay);
+      ctx.quadraticCurveTo((ax + mx) * 0.5, (ay + my) * 0.5, mx, my);
+      ctx.stroke();
+
+      ctx.lineWidth = Math.max(0.35, wBase * tipRatio);
+      ctx.beginPath();
+      ctx.moveTo(mx, my);
+      ctx.quadraticCurveTo((mx + bx) * 0.5, (my + by) * 0.5, bx, by);
+      ctx.stroke();
+    } else {
+      let curX = _predPtsX[0];
+      let curY = _predPtsY[0];
+      for (let i = 1; i < ptsCount - 1; i++) {
+        const cpX = _predPtsX[i];
+        const cpY = _predPtsY[i];
+        const nextMidX = (cpX + _predPtsX[i + 1]) * 0.5;
+        const nextMidY = (cpY + _predPtsY[i + 1]) * 0.5;
+        const t = (i - 1) / (segCount - 1);
+        ctx.lineWidth = Math.max(0.35, wBase * (1 - (1 - tipRatio) * t));
+        ctx.beginPath();
+        ctx.moveTo(curX, curY);
+        ctx.quadraticCurveTo(cpX, cpY, nextMidX, nextMidY);
+        ctx.stroke();
+        curX = nextMidX;
+        curY = nextMidY;
+      }
+      const lastX = _predPtsX[ptsCount - 1];
+      const lastY = _predPtsY[ptsCount - 1];
+      ctx.lineWidth = Math.max(0.35, wBase * tipRatio);
+      ctx.beginPath();
+      ctx.moveTo(curX, curY);
+      ctx.quadraticCurveTo((curX + lastX) * 0.5, (curY + lastY) * 0.5, lastX, lastY);
       ctx.stroke();
     }
   }
@@ -424,6 +644,15 @@ export function drawPredictions(pageData, events, rect, bridgePoints = null) {
     w: (maxX - minX) + bboxPad * 2,
     h: (maxY - minY) + bboxPad * 2
   };
+  pageData._lastPredStroke = stroke;
+  if (!hasNativePredicted && bridgeLen > 0) {
+    const tip = bridgePoints[bridgeLen - 1];
+    pageData._lastPredTipX = tip && Number.isFinite(tip.x) ? tip.x : NaN;
+    pageData._lastPredTipY = tip && Number.isFinite(tip.y) ? tip.y : NaN;
+  } else {
+    pageData._lastPredTipX = NaN;
+    pageData._lastPredTipY = NaN;
+  }
 }
 
 export function isPredictionSupported(e) {

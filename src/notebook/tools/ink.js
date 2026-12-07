@@ -253,21 +253,25 @@ export function moveInkStroke(pageData, e, { fromRawUpdate = false } = {}) {
     markRawPointerUpdateProcessed(state.currentStroke, rawEvents, e);
   }
 
+  let cachedProfile = null;
+  let cachedCaps = null;
+  let cachedPressureCtx = null;
+
   if (events.length > 0) {
-    const profile = getDeviceProfile(state.platform?.family);
-    const caps = getPenCapabilities();
-    const minDist = getZoomAwareDedupMinDistPx(profile, {
-      refreshTier: caps.refreshTier,
+    cachedProfile = getDeviceProfile(state.platform?.family);
+    cachedCaps = getPenCapabilities();
+    const minDist = getZoomAwareDedupMinDistPx(cachedProfile, {
+      refreshTier: cachedCaps.refreshTier,
       scale: viewport.scale
     });
 
     const strokePts = state.currentStroke.points;
     const lastStrokePt = strokePts && strokePts.length > 0 ? strokePts[strokePts.length - 1] : null;
     const pending = getPendingBatchPoints();
-    const pressureCtx = _ensureStrokePressureContext(state.currentStroke, null, caps);
+    cachedPressureCtx = _ensureStrokePressureContext(state.currentStroke, null, cachedCaps);
     const points = [];
     for (const ev of events) {
-      const pt = getCanvasCoords(ev, pageData.canvas, e.pointerType, pressureCtx);
+      const pt = getCanvasCoords(ev, pageData.canvas, e.pointerType, cachedPressureCtx);
       if (pt.pointerType === 'pen' && !pt._pressureFallback) {
         state.currentStroke._hasSeenRealPressure = true;
       }
@@ -299,9 +303,11 @@ export function moveInkStroke(pageData, e, { fromRawUpdate = false } = {}) {
       fromRawUpdate ||
       (state.lazyString && shouldSuspendPredictionForLazyString(state.stabilization, viewport.scale, state.platform?.family))
     ) {
+      if (!fromRawUpdate && pageData._lastPredBBox) {
+        clearPredictions(pageData);
+      }
       return;
     }
-    const rect = getCanvasRect(pageData.canvas);
 
     const predicted = isPredictionSupported(e) ? e.getPredictedEvents() : null;
     const pending = getPendingBatchPoints();
@@ -311,9 +317,18 @@ export function moveInkStroke(pageData, e, { fromRawUpdate = false } = {}) {
     const hasPredicted = Array.isArray(predicted) && predicted.length > 0;
     const hasVisibleBridge = pending.length > 0 &&
       latestStrokePt &&
-      fastHypot(pending[pending.length - 1].x - latestStrokePt.x, pending[pending.length - 1].y - latestStrokePt.y) >= 0.75;
-    if (hasPredicted || hasVisibleBridge || (state.currentStroke?.points?.length >= 2)) {
-      drawPredictions(pageData, hasPredicted ? predicted : [], rect, pending);
+      (pending.length >= 2 ||
+        fastHypot(pending[pending.length - 1].x - latestStrokePt.x, pending[pending.length - 1].y - latestStrokePt.y) >= 0.75);
+    if (hasPredicted || hasVisibleBridge) {
+      const rect = getCanvasRect(pageData.canvas);
+      drawPredictions(pageData, hasPredicted ? predicted : [], rect, pending, {
+        profile: cachedProfile,
+        caps: cachedCaps,
+        pressureCtx: cachedPressureCtx || state.currentStroke._pressureNormCtx || null,
+        scale: viewport.scale
+      });
+    } else if (pageData._lastPredBBox) {
+      clearPredictions(pageData);
     }
   }
 }

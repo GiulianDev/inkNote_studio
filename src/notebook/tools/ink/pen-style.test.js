@@ -408,5 +408,49 @@ describe('pen-style: cross-device pressure normalization, curve, tilt & nib cont
       }
     }
   });
+
+  it('computePredictionWidth with pre-resolved pressureCtx matches legacy options bit-for-bit', async () => {
+    const { computePredictionWidth } = await import('./pen-style.js');
+    const lastPoint = { x: 100, y: 100, pressure: 0.36, tiltX: 12, tiltY: -8, speed: 3.2 };
+    const predictedEvents = [{ pressure: 0.62, tiltX: 18, tiltY: -6 }];
+    for (const platform of ['desktop', 'ios', 'android']) {
+      for (const tool of ['pen', 'pencil', 'marker', 'highlighter']) {
+        const ctx = resolvePressureNormalizationContext({
+          platform,
+          sensitivity: 60,
+          hasDynamicPressure: true,
+          observedPressureMin: 0.05,
+          observedPressureMax: 0.85,
+          adaptivePressure: true
+        });
+        const ref = computePredictionWidth({
+          tool,
+          baseSize: 3.5,
+          lastPoint,
+          predictedEvents,
+          platform,
+          sensitivity: 60,
+          hasDynamicPressure: true,
+          observedPressureMin: 0.05,
+          observedPressureMax: 0.85,
+          adaptivePressure: true
+        });
+        const fast = computePredictionWidth({
+          tool,
+          baseSize: 3.5,
+          lastPoint,
+          predictedEvents,
+          platform,
+          sensitivity: 60,
+          hasDynamicPressure: true,
+          observedPressureMin: 0.05,
+          observedPressureMax: 0.85,
+          adaptivePressure: true,
+          pressureCtx: ctx
+        });
+        assert.ok(Math.abs(fast - ref) <= 1e-12, `computePredictionWidth mismatch for ${platform}/${tool}: ${fast} vs ${ref}`);
+      }
+    }
+  });
 });
 

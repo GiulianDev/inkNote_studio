@@ -2,19 +2,30 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.22",
-  "builtAt": "2026-12-07T13:54:08.219Z",
+  "version": "0.5.23",
+  "builtAt": "2026-12-07T14:13:26.113Z",
   "date": "2026-12-07",
   "currentNotes": [
-    "**Memoizzazione parametri filtro live & pre-risoluzione pressione per singolo tratto (`live-stabilizer.js`, `pen-style.js`, `pointer-utils.js`, `ink.js`)**:",
-    "Memoizzato `cfg` all'interno di `createStrokeStabilizer` (`src/notebook/tools/filters/live-stabilizer.js`) in base a `(stabilization, scale, platform, lazyString)`: `getStabilizerParams(...)`, le relative potenze `Math.pow(...)` e `getDeviceProfile(...)` vengono ora calcolati una sola volta per tratto (o al reale cambio di zoom/impostazioni) anziché su ogni singolo punto coalesced; rimossa inoltre l'allocazione di `getStabilizerParams` dentro `shouldSuspendPredictionForLazyString`.",
-    "Aggiunti `resolvePressureNormalizationContext` e `normalizePenPressureFast` in `src/notebook/tools/ink/pen-style.js` (con memoizzazione di `userGain` su `Math.pow(2.2, ...)`): `beginInkStroke` e `moveInkStroke` (`src/notebook/tools/ink.js`) pre-risolvono `_pressureNormCtx` una sola volta per tratto/batch (invalidato solo al cambio riferimento snapshot di `getPenCapabilities()` o impostazioni) e lo passano a `getCanvasCoords` (`src/notebook/tools/pointer-utils.js`, con contesto fallback memoizzato anche fuori tratto), eliminando letture ripetute, chiamate `Math.pow` e allocazioni di oggetti su ogni campione coalesced.",
-    "**Documentazione, Test & Release `v0.5.22` (`ALGORITMO_SCRITTURA.md`, `live-stabilizer.test.js`, `pen-style.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
-    "Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti test di memoizzazione (`live-stabilizer.test.js`) e di equivalenza bit-a-bit (`pen-style.test.js`), e sincronizzata la versione `0.5.22` su Web e Desktop Tauri."
+    "**Ottimizzazione trigger, allocazioni e path canvas di `drawPredictions` su ogni `pointermove` (`ink.js`, `prediction.js`, `pen-style.js`)**:",
+    "**Trigger condizionato e guard sub-pixel**: rimossa in `moveInkStroke` (`src/notebook/tools/ink.js`) l'invocazione incondizionata `stroke.points.length >= 2` su ogni `pointermove` (anche a penna ferma o su campioni deduplicati/sub-soglia); `drawPredictions` viene ora chiamata solo con `e.getPredictedEvents()` o `bridgePoints` visibili (`>= 0.75 px` o `>= 2` punti), ripulendo l'eventuale `_lastPredBBox` solo quando serve (inclusa la sospensione per cordino). Aggiunto inoltre `shouldSkipSubpixelPredictionRedraw` in `src/notebook/render/prediction.js` per saltare clear+ridisegno quando, senza predizioni hardware native, la punta avanza di `< 0.45 px` su schermo sullo stesso tratto.",
+    "**Zero-GC su `Float64Array`, riuso contesto pre-risolto e path unificati**: `moveInkStroke` inoltra `profile`, `caps`, `_pressureNormCtx` e `viewport.scale` a `drawPredictions` ed estende `computePredictionWidth` (`src/notebook/tools/ink/pen-style.js`) con `pressureCtx` (`normalizePenPressureFast`), evitando lookup ripetuti di profilo/capability/parametri pressione e allocazioni per frame. Sostituiti gli array temporanei in `drawPredictions` (`computePredictionPolylinePoints` / cinematica / `rawSegs`) con buffer `Float64Array` riutilizzabili (`_predPtsX`/`_predPtsY`, `_kinTrailX`/`Y`/`Ts`), fusi `clearRect` e disegno in un unico `ctx.save()/restore()`, e accorpati in un solo `beginPath()/stroke()` sia la modalità lineare (`stabilization < 0.5%`) sia gli strumenti a larghezza costante (`highlighter`).",
+    "**Documentazione, Test & Release `v0.5.23` (`ALGORITMO_SCRITTURA.md`, `prediction.test.js`, `pen-style.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti test di batching/save-restore/guard sub-pixel (`prediction.test.js`) ed equivalenza `computePredictionWidth` con `pressureCtx` (`pen-style.test.js`), e allineata la versione `0.5.23` su Web e Desktop Tauri."
   ],
-  "notesSourceVersion": "0.5.22",
+  "notesSourceVersion": "0.5.23",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.23",
+      "date": "2026-12-07",
+      "items": [
+        "**Ottimizzazione trigger, allocazioni e path canvas di `drawPredictions` su ogni `pointermove` (`ink.js`, `prediction.js`, `pen-style.js`)**:",
+        "**Trigger condizionato e guard sub-pixel**: rimossa in `moveInkStroke` (`src/notebook/tools/ink.js`) l'invocazione incondizionata `stroke.points.length >= 2` su ogni `pointermove` (anche a penna ferma o su campioni deduplicati/sub-soglia); `drawPredictions` viene ora chiamata solo con `e.getPredictedEvents()` o `bridgePoints` visibili (`>= 0.75 px` o `>= 2` punti), ripulendo l'eventuale `_lastPredBBox` solo quando serve (inclusa la sospensione per cordino). Aggiunto inoltre `shouldSkipSubpixelPredictionRedraw` in `src/notebook/render/prediction.js` per saltare clear+ridisegno quando, senza predizioni hardware native, la punta avanza di `< 0.45 px` su schermo sullo stesso tratto.",
+        "**Zero-GC su `Float64Array`, riuso contesto pre-risolto e path unificati**: `moveInkStroke` inoltra `profile`, `caps`, `_pressureNormCtx` e `viewport.scale` a `drawPredictions` ed estende `computePredictionWidth` (`src/notebook/tools/ink/pen-style.js`) con `pressureCtx` (`normalizePenPressureFast`), evitando lookup ripetuti di profilo/capability/parametri pressione e allocazioni per frame. Sostituiti gli array temporanei in `drawPredictions` (`computePredictionPolylinePoints` / cinematica / `rawSegs`) con buffer `Float64Array` riutilizzabili (`_predPtsX`/`_predPtsY`, `_kinTrailX`/`Y`/`Ts`), fusi `clearRect` e disegno in un unico `ctx.save()/restore()`, e accorpati in un solo `beginPath()/stroke()` sia la modalità lineare (`stabilization < 0.5%`) sia gli strumenti a larghezza costante (`highlighter`).",
+        "**Documentazione, Test & Release `v0.5.23` (`ALGORITMO_SCRITTURA.md`, `prediction.test.js`, `pen-style.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti test di batching/save-restore/guard sub-pixel (`prediction.test.js`) ed equivalenza `computePredictionWidth` con `pressureCtx` (`pen-style.test.js`), e allineata la versione `0.5.23` su Web e Desktop Tauri."
+      ]
+    },
     {
       "version": "0.5.22",
       "date": "2026-12-07",
