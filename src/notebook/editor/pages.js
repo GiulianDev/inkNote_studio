@@ -16,7 +16,6 @@ import { generatePageId } from '../../shared/core/helpers.js';
 import { showConfirmDialog } from '../../shared/ui-components/confirm-dialog.js';
 import { redrawPageCanvas } from '../render/render.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
-import { invalidateDelegatedInkPresenter } from '../render/delegated-ink.js';
 import { attachPointerListeners } from '../tools/dispatcher.js';
 import { pushHistory, syncHistoryToPage, dropPageHistory } from '../history/history.js';
 import { shouldClearSelectionOnRestore } from '../history/history-helpers.js';
@@ -449,7 +448,6 @@ export function deletePage(index) {
 
   pagePool.reset();
 
-  invalidateDelegatedInkPresenter(page);
   page.wrapper.remove();
   state.pages.splice(index, 1);
 

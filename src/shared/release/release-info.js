@@ -2,18 +2,30 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.15",
-  "builtAt": "2026-12-07T11:47:33.116Z",
+  "version": "0.5.16",
+  "builtAt": "2026-12-07T11:55:35.106Z",
   "date": "2026-12-07",
   "currentNotes": [
-    "**Mantenimento `DelegatedInk` attivo anche con Effetto cordino (`delegated-ink.js`, `ink.js`, `prediction.js`, `settings-modal.html`, `delegated-ink.test.js`)**:",
-    "Rimossa la disattivazione automatica di `DelegatedInk` con `lazyString` in `shouldUseDelegatedInk` e in `moveInkStroke` (`ink.js`), mantenendo sospesa la sola predizione software `.prediction-canvas` quando il cordino è attivo e l'opzione `DelegatedInk` è spenta.",
-    "**Documentazione & Release `v0.5.15` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
-    "Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari (`delegated-ink.test.js`) e sincronizzata la versione `0.5.15` su Web e Desktop Tauri."
+    "**Rimozione definitiva di `DelegatedInkTrailPresenter` (`navigator.ink`) (`delegated-ink.js`, `prediction.js`, `tool-shared.js`, `ink.js`, `pages.js`, `desktop.js`, `app-settings.js`, `settings-modal.html`, `settings-modal.js`)**:",
+    "Eliminata l'integrazione sperimentale `DelegatedInkTrailPresenter` (compresi il file dedicato `src/notebook/render/delegated-ink.js`, i relativi test `delegated-ink.test.js`, la preferenza `delegatedInk` e il toggle diagnostico nella scheda **Impostazioni → Input & Penna**).",
+    "La pipeline resta unificata sul solo percorso software a bassa latenza su `overlayCanvas` + `.prediction-canvas` (`bridgePoints` + `getPredictedEvents()` / estrapolazione cinematica), senza doppie scie o discrepanze visive di spessore rispetto alla resa finale dell'inchiostro.",
+    "**Documentazione & Release `v0.5.16` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Aggiornato `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.16` su Web e Desktop Tauri."
   ],
-  "notesSourceVersion": "0.5.15",
+  "notesSourceVersion": "0.5.16",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.16",
+      "date": "2026-12-07",
+      "items": [
+        "**Rimozione definitiva di `DelegatedInkTrailPresenter` (`navigator.ink`) (`delegated-ink.js`, `prediction.js`, `tool-shared.js`, `ink.js`, `pages.js`, `desktop.js`, `app-settings.js`, `settings-modal.html`, `settings-modal.js`)**:",
+        "Eliminata l'integrazione sperimentale `DelegatedInkTrailPresenter` (compresi il file dedicato `src/notebook/render/delegated-ink.js`, i relativi test `delegated-ink.test.js`, la preferenza `delegatedInk` e il toggle diagnostico nella scheda **Impostazioni → Input & Penna**).",
+        "La pipeline resta unificata sul solo percorso software a bassa latenza su `overlayCanvas` + `.prediction-canvas` (`bridgePoints` + `getPredictedEvents()` / estrapolazione cinematica), senza doppie scie o discrepanze visive di spessore rispetto alla resa finale dell'inchiostro.",
+        "**Documentazione & Release `v0.5.16` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornato `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.16` su Web e Desktop Tauri."
+      ]
+    },
     {
       "version": "0.5.15",
       "date": "2026-12-07",

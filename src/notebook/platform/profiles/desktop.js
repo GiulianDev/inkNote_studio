@@ -18,7 +18,6 @@ export const desktopProfile = Object.freeze({
     dropZeroPressureUnpressedMove: true,
     capturePointerUpEndpoint: false,
     useRawPointerUpdate: false,
-    useDelegatedInk: true,
     dedupCoalescedMinDistPx: 0.65,
     shouldIgnoreUnpressedPenMove(e) {
       return Boolean(e && e.pointerType === 'pen' && e.buttons === 0 && !(e.pressure > 0));

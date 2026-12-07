@@ -192,19 +192,6 @@ export function openSettingsModal() {
   if (fingerEl) fingerEl.checked = s.palmRejection === false;
   const hLockEl = document.getElementById('horizontalScrollLockCheck');
   if (hLockEl) hLockEl.checked = s.horizontalScrollLock !== false;
-  const delInkCard = document.getElementById('delegatedInkSettingCard');
-  const delInkEl = document.getElementById('delegatedInkCheck');
-  const delInkHint = document.getElementById('delegatedInkStatusHint');
-  const isDesktop = state.platform?.family === 'desktop';
-  if (delInkCard) delInkCard.classList.toggle('hidden', !isDesktop);
-  if (delInkEl) delInkEl.checked = s.delegatedInk === true;
-  if (delInkHint && isDesktop) {
-    const hasNavInk = typeof navigator !== 'undefined' &&
-      Boolean(navigator.ink && typeof navigator.ink.requestPresenter === 'function');
-    delInkHint.textContent = hasNavInk
-      ? 'API navigator.ink rilevata su questo dispositivo.'
-      : 'API navigator.ink non rilevata su questo browser (richiede Windows + Edge/Chrome/WebView2).';
-  }
 
   _setValue('pressureSensitivitySlider', s.pressureSensitivity);
   _setValue('pressureLightSlider',       s.pressureLight);
@@ -269,8 +256,6 @@ export function confirmSettings() {
   const palmRejection = fingerEl ? !fingerEl.checked : s.palmRejection;
   const hLockEl      = document.getElementById('horizontalScrollLockCheck');
   const horizontalScrollLock = hLockEl ? !!hLockEl.checked : s.horizontalScrollLock !== false;
-  const delInkEl     = document.getElementById('delegatedInkCheck');
-  const delegatedInk = delInkEl ? !!delInkEl.checked : (s.delegatedInk === true);
 
   const pressureSensitivity = _getIntValue('pressureSensitivitySlider', s.pressureSensitivity);
   const pressureLight       = _getIntValue('pressureLightSlider', s.pressureLight);
@@ -290,7 +275,6 @@ export function confirmSettings() {
     libraryShowPagePreview,
     palmRejection,
     horizontalScrollLock,
-    delegatedInk,
     pressureSensitivity,
     pressureLight,
     pressureHeavy,
@@ -381,11 +365,6 @@ function _bindAll() {
   document.getElementById('horizontalScrollLockCheck')
     ?.addEventListener('change', (e) => {
       updateSettings({ horizontalScrollLock: !!e.target.checked }, { persist: false });
-    });
-
-  document.getElementById('delegatedInkCheck')
-    ?.addEventListener('change', (e) => {
-      updateSettings({ delegatedInk: !!e.target.checked }, { persist: false });
     });
 
   [

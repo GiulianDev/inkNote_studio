@@ -53,8 +53,7 @@ import {
 import { fastHypot } from '../../shared/core/helpers.js';
 import {
   pushPointsToBatch, getPendingBatchPoints, scheduleFlush,
-  isPredictionSupported, drawPredictions, clearLineHoldTimer,
-  warmDelegatedInkPresenter, isDelegatedInkReadyForStroke
+  isPredictionSupported, drawPredictions, clearLineHoldTimer
 } from './tool-shared.js';
 import {
   extractPointerEventsBatch,
@@ -112,10 +111,6 @@ export function beginInkStroke(point, pageData = null) {
       timeStamp: point.timeStamp || 0
     }]
   };
-
-  if (point?.pointerType === 'pen' && pageData) {
-    warmDelegatedInkPresenter(pageData);
-  }
 
   if (pageData && pageData.overlayCtx) {
     const stroke = state.currentStroke;
@@ -233,16 +228,12 @@ export function moveInkStroke(pageData, e, { fromRawUpdate = false } = {}) {
       points.push(pt);
     }
     if (points.length > 0) {
-      pushPointsToBatch(points, e);
+      pushPointsToBatch(points);
       scheduleFlush(pageData);
     }
   }
 
   if (e.pointerType === 'pen' && !state.scribbleMode) {
-    if (isDelegatedInkReadyForStroke(pageData, e)) {
-      clearPredictions(pageData);
-      return;
-    }
     if (fromRawUpdate || (state.lazyString && state.stabilization >= 0.005)) {
       return;
     }

@@ -43,7 +43,6 @@ export const DEFAULT_SETTINGS = {
   scrollSensitivity: 50,
   palmRejection: true,
   horizontalScrollLock: true,
-  delegatedInk: false,
   autoHideDock: false,
 
   // Sidebar pagine (thumbnails, drag, delete)
@@ -137,7 +136,6 @@ function _normalizeSettings(raw) {
 
   out.autoHideDock = !!out.autoHideDock;
   out.horizontalScrollLock = out.horizontalScrollLock !== false;
-  out.delegatedInk = out.delegatedInk === true;
   out.adaptivePressure = out.adaptivePressure !== false;
 
   const validSorts = ['updatedAt', 'createdAt', 'title', 'pageCount'];

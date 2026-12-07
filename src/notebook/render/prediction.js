@@ -13,12 +13,6 @@ import {
   getAdaptivePredictionDpr
 } from '../platform/profiles/index.js';
 import { getPressureParams, computePredictionWidth } from '../tools/ink/pen-style.js';
-import {
-  acquireDelegatedInkPresenter,
-  isDelegatedInkSupported,
-  shouldUseDelegatedInk,
-  updateDelegatedInkTrail
-} from './delegated-ink.js';
 
 export const PREDICTION_ALPHA = 0.80;
 
@@ -430,123 +424,6 @@ export function drawPredictions(pageData, events, rect, bridgePoints = null) {
     w: (maxX - minX) + bboxPad * 2,
     h: (maxY - minY) + bboxPad * 2
   };
-}
-
-function _getDelegatedPresentationArea(pageData) {
-  if (!pageData) return null;
-  if (pageData.overlayCanvas && pageData.overlayCanvas.isConnected !== false) {
-    return pageData.overlayCanvas;
-  }
-  return pageData.wrapper || pageData.canvas || null;
-}
-
-export function warmDelegatedInkPresenter(pageData) {
-  if (!pageData || state.settings?.delegatedInk !== true) return;
-  const profile = getDeviceProfile(state.platform?.family);
-  if (!profile?.input?.useDelegatedInk || !isDelegatedInkSupported()) return;
-  const area = _getDelegatedPresentationArea(pageData);
-  acquireDelegatedInkPresenter(pageData, area);
-}
-
-/**
- * Verifica se DelegatedInk è abilitato, compatibile con lo strumento corrente
- * e già pronto su `pageData`.
- */
-export function isDelegatedInkReadyForStroke(pageData, e) {
-  const stroke = state.currentStroke;
-  if (!pageData || !stroke || !e) return false;
-  if (state.settings?.delegatedInk !== true) return false;
-
-  const profile = getDeviceProfile(state.platform?.family);
-  if (!shouldUseDelegatedInk({
-    enabled: true,
-    stroke,
-    pointerType: e.pointerType,
-    scribbleMode: state.scribbleMode,
-    pendingShape: state.pendingShape,
-    isPanning: false,
-    isPinching: false,
-    profile
-  })) {
-    return false;
-  }
-
-  const area = _getDelegatedPresentationArea(pageData);
-  return Boolean(acquireDelegatedInkPresenter(pageData, area));
-}
-
-/**
- * Aggiorna la scia predittiva nativa tramite Windows Ink / DelegatedInkTrailPresenter.
- * Deve essere chiamato dentro `requestAnimationFrame` (`_doFlush`) subito dopo
- * il rendering sull'overlay, passando l'ultimo `PointerEvent` appena disegnato.
- */
-export function presentDelegatedInkPoint(pageData, e, rect = null) {
-  const stroke = state.currentStroke;
-  if (!pageData || !stroke || !e) return false;
-
-  const profile = getDeviceProfile(state.platform?.family);
-  if (!shouldUseDelegatedInk({
-    enabled: state.settings?.delegatedInk === true,
-    stroke,
-    pointerType: e.pointerType,
-    scribbleMode: state.scribbleMode,
-    pendingShape: state.pendingShape,
-    isPanning: false,
-    isPinching: false,
-    profile
-  })) {
-    return false;
-  }
-
-  const ts = Number.isFinite(e.timeStamp) ? e.timeStamp : 0;
-  if (stroke._lastDelegatedInkTs && ts > 0 && ts <= stroke._lastDelegatedInkTs) {
-    return Boolean(stroke._delegatedInkActive);
-  }
-
-  const last = stroke.points && stroke.points.length > 0
-    ? stroke.points[stroke.points.length - 1]
-    : null;
-  const caps = getPenCapabilities();
-  const pressureParams = getPressureParams();
-  const baseSize = sliderToBaseSize(stroke.size != null ? stroke.size : state.strokeWidth);
-  const adaptivePressure = state.settings?.adaptivePressure !== false;
-  const tool = stroke.tool || state.activeTool;
-  const liveEventPressure = Number.isFinite(e.pressure) && e.pressure > 0 ? e.pressure : null;
-  const tipPoint = last || { pressure: liveEventPressure ?? 0.5 };
-  const strokeWidthPagePx = computePredictionWidth({
-    tool,
-    baseSize,
-    lastPoint: tipPoint,
-    predictedEvents: liveEventPressure != null ? [{ pressure: liveEventPressure }] : null,
-    inkParams: stroke.inkParams || pressureParams,
-    platform: state.platform.family,
-    sensitivity: pressureParams.sensitivity,
-    hasDynamicPressure: caps.hasDynamicPressure,
-    observedPressureMin: caps.pressureMin,
-    observedPressureMax: caps.pressureMax,
-    adaptivePressure
-  });
-
-  const resolvedRect = rect || pageData.canvas?.getBoundingClientRect?.();
-  const paperDark = isPaperDark(state.isDarkMode, state.paperColor);
-  const area = _getDelegatedPresentationArea(pageData);
-  const res = updateDelegatedInkTrail(pageData, e, {
-    stroke,
-    strokeWidthPagePx,
-    rect: resolvedRect,
-    paperDark,
-    presentationArea: area
-  });
-
-  if (res.presented) {
-    stroke._delegatedInkActive = true;
-    if (ts > 0) stroke._lastDelegatedInkTs = ts;
-    if (pageData._lastPredBBox) {
-      clearPredictions(pageData);
-    }
-    return true;
-  }
-  return false;
 }
 
 export function isPredictionSupported(e) {

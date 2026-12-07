@@ -6,10 +6,7 @@
 import {
   drawPredictions,
   clearPredictions,
-  isPredictionSupported,
-  warmDelegatedInkPresenter,
-  isDelegatedInkReadyForStroke,
-  presentDelegatedInkPoint
+  isPredictionSupported
 } from '../render/prediction.js';
 import { drawIncrementalBatch, renderStrokeDot } from '../render/stroke-renderer.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
@@ -30,7 +27,7 @@ import { checkForScribble, drawScribbleSegment } from './scribble.js';
 import { trySnapLineDuringDraw, trySnapGeometricShapeDuringDraw } from './shapes/shapes.js';
 import { createStrokeStabilizer } from './filters/live-stabilizer.js';
 import { getHoldMoveTolerancePx } from './shapes/line-snap.js';
-import { getCanvasRect, resetPointPool, seedLastValidPenPressure } from './pointer-utils.js';
+import { resetPointPool, seedLastValidPenPressure } from './pointer-utils.js';
 
 const MAX_BATCH_POINTS = 16;
 
@@ -93,7 +90,6 @@ const _bufferB = [];
 let _activeBuffer = _bufferA;
 
 const _flushState = { rafId: null, pageData: null };
-let _pendingDelegatedEvent = null;
 
 function _takeBuffer() {
   const batch = _activeBuffer;
@@ -102,15 +98,8 @@ function _takeBuffer() {
   return batch;
 }
 
-function _takeDelegatedEvent() {
-  const ev = _pendingDelegatedEvent;
-  _pendingDelegatedEvent = null;
-  return ev;
-}
-
-export function pushPointsToBatch(points, delegatedEvent = null) {
+export function pushPointsToBatch(points) {
   for (let i = 0; i < points.length; i++) _activeBuffer.push(points[i]);
-  if (delegatedEvent) _pendingDelegatedEvent = delegatedEvent;
 }
 
 export function getPendingBatchPoints() {
@@ -394,7 +383,6 @@ function _doFlush(rafTs = 0) {
   }
   const pageData = _flushState.pageData;
   const batch = _takeBuffer();
-  const delegatedEvent = _takeDelegatedEvent();
   _flushState.pageData = null;
   try {
     if (!pageData || batch.length === 0) return;
@@ -412,15 +400,6 @@ function _doFlush(rafTs = 0) {
 
     _flushOverlayForActiveStroke(pageData, drawnIdx);
 
-    if (delegatedEvent &&
-        delegatedEvent.pointerType === 'pen' &&
-        state.isDrawing &&
-        state.currentStroke &&
-        !state.pendingShape &&
-        !state.scribbleMode) {
-      presentDelegatedInkPoint(pageData, delegatedEvent, getCanvasRect(pageData.canvas));
-    }
-
     _runPostBatchChecks(pageData);
   } finally {
     batch.length = 0;
@@ -432,7 +411,6 @@ export function cancelFlush() {
   clearLineHoldTimer();
   if (_flushState.rafId !== null) { cancelAnimationFrame(_flushState.rafId); _flushState.rafId = null; }
   _activeBuffer.length = 0;
-  _pendingDelegatedEvent = null;
   _flushState.pageData = null;
   resetPointPool();
 }
@@ -440,7 +418,6 @@ export function cancelFlush() {
 export function forceFlushNow(pageData) {
   if (_flushState.rafId !== null) { cancelAnimationFrame(_flushState.rafId); _flushState.rafId = null; }
   const batch = _takeBuffer();
-  _pendingDelegatedEvent = null;
   _flushState.pageData = null;
   try {
     if (!pageData || batch.length === 0) return;
@@ -467,8 +444,5 @@ export function forceFlushNow(pageData) {
 
 export {
   isPredictionSupported,
-  drawPredictions,
-  warmDelegatedInkPresenter,
-  isDelegatedInkReadyForStroke,
-  presentDelegatedInkPoint
+  drawPredictions
 };

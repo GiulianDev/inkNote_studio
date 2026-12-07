@@ -1,5 +1,12 @@
 # InkNote Studio — Changelog
 
+## v0.5.16 — 2026-12-07
+- **Rimozione definitiva di `DelegatedInkTrailPresenter` (`navigator.ink`) (`delegated-ink.js`, `prediction.js`, `tool-shared.js`, `ink.js`, `pages.js`, `desktop.js`, `app-settings.js`, `settings-modal.html`, `settings-modal.js`)**:
+  - Eliminata l'integrazione sperimentale `DelegatedInkTrailPresenter` (compresi il file dedicato `src/notebook/render/delegated-ink.js`, i relativi test `delegated-ink.test.js`, la preferenza `delegatedInk` e il toggle diagnostico nella scheda **Impostazioni → Input & Penna**).
+  - La pipeline resta unificata sul solo percorso software a bassa latenza su `overlayCanvas` + `.prediction-canvas` (`bridgePoints` + `getPredictedEvents()` / estrapolazione cinematica), senza doppie scie o discrepanze visive di spessore rispetto alla resa finale dell'inchiostro.
+- **Documentazione & Release `v0.5.16` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:
+  - Aggiornato `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.16` su Web e Desktop Tauri.
+
 ## v0.5.15 — 2026-12-07
 - **Mantenimento `DelegatedInk` attivo anche con Effetto cordino (`delegated-ink.js`, `ink.js`, `prediction.js`, `settings-modal.html`, `delegated-ink.test.js`)**:
   - Rimossa la disattivazione automatica di `DelegatedInk` con `lazyString` in `shouldUseDelegatedInk` e in `moveInkStroke` (`ink.js`), mantenendo sospesa la sola predizione software `.prediction-canvas` quando il cordino è attivo e l'opzione `DelegatedInk` è spenta.
