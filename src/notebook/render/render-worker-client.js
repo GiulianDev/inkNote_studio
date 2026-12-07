@@ -27,10 +27,10 @@ import {
   getStrokeBitmap,
   installStrokeBitmapEntry
 } from './stroke-cache.js';
-import { normalizeSmoothingAlgorithm, DEFAULT_SMOOTHING_ALGORITHM } from './post-smoothing.js';
+import { normalizeSmoothingAlgorithm, DEFAULT_SMOOTHING_ALGORITHM } from '../tools/filters/post-smoothing.js';
 import { paintLibraryThumbnailOntoSurface } from '../../library/library-thumbnail-core.js';
 
-function _getStrokeSmoothness(stroke, fallback = 0.5) {
+function _getStrokeSmoothness(stroke, fallback = 0) {
   return (stroke && Number.isFinite(stroke.smoothing)) ? stroke.smoothing : fallback;
 }
 

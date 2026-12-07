@@ -8,8 +8,6 @@ import { state, viewport } from '../../shared/core/state.js';
 import {
   getDeviceProfile,
   getPenCapabilities,
-  getAdaptiveDedupMinDistPx,
-  mergeLocalCentroidPoint,
   getAdaptivePressureTauMs
 } from '../platform/profiles/index.js';
 import { SHAPE_CAPABLE_TOOLS, isPaperDark, sliderToBaseSize } from '../render/canvas-helpers.js';
@@ -39,9 +37,13 @@ import {
 } from './shapes/shapes.js';
 import {
   getPressureParams,
-  cloneInkParams,
-  createStrokeStabilizer
-} from './ink-calibration.js';
+  cloneInkParams
+} from './ink/pen-style.js';
+import {
+  getZoomAwareDedupMinDistPx,
+  shouldDiscardDedupPoint
+} from './filters/dedup.js';
+import { createStrokeStabilizer } from './filters/live-stabilizer.js';
 import { finalizeScribble } from './scribble.js';
 import { pushHistory } from '../history/history.js';
 import { scheduleSave } from '../../shared/persistence/autosave.js';
@@ -106,7 +108,8 @@ export function beginInkStroke(point, pageData = null) {
     _lastSnapCheck: 0,
     points: [{
       x: point.x, y: point.y, pressure: point.pressure,
-      tiltX: point.tiltX, tiltY: point.tiltY, speed: 0, pointerType: point.pointerType
+      tiltX: point.tiltX, tiltY: point.tiltY, speed: 0, pointerType: point.pointerType,
+      timeStamp: point.timeStamp || 0
     }]
   };
 
@@ -198,8 +201,9 @@ export function moveInkStroke(pageData, e, { fromRawUpdate = false } = {}) {
   if (events.length > 0) {
     const profile = getDeviceProfile(state.platform?.family);
     const caps = getPenCapabilities();
-    const minDist = getAdaptiveDedupMinDistPx(profile, {
-      refreshTier: caps.refreshTier
+    const minDist = getZoomAwareDedupMinDistPx(profile, {
+      refreshTier: caps.refreshTier,
+      scale: viewport.scale
     });
 
     const strokePts = state.currentStroke.points;
@@ -213,25 +217,15 @@ export function moveInkStroke(pageData, e, { fromRawUpdate = false } = {}) {
       }
       if (minDist > 0) {
         if (points.length > 0) {
-          const prev = points[points.length - 1];
-          const d = Math.hypot(pt.x - prev.x, pt.y - prev.y);
-          const dp = Math.abs((pt.pressure || 0) - (prev.pressure || 0));
-          if (d < minDist && dp < 0.004) {
-            mergeLocalCentroidPoint(prev, pt);
+          if (shouldDiscardDedupPoint(points[points.length - 1], pt, minDist)) {
             continue;
           }
         } else if (pending.length > 0 && !(state.currentStroke._pendingInitialPressure && !pt._pressureFallback)) {
-          const prevPending = pending[pending.length - 1];
-          const d = Math.hypot(pt.x - prevPending.x, pt.y - prevPending.y);
-          const dp = Math.abs((pt.pressure || 0) - (prevPending.pressure || 0));
-          if (d < minDist && dp < 0.004) {
-            mergeLocalCentroidPoint(prevPending, pt);
+          if (shouldDiscardDedupPoint(pending[pending.length - 1], pt, minDist)) {
             continue;
           }
         } else if (lastStrokePt && !(state.currentStroke._pendingInitialPressure && !pt._pressureFallback)) {
-          const d = Math.hypot(pt.x - lastStrokePt.x, pt.y - lastStrokePt.y);
-          const dp = Math.abs((pt.pressure || 0) - (lastStrokePt.pressure || 0));
-          if (d < minDist && dp < 0.004) {
+          if (shouldDiscardDedupPoint(lastStrokePt, pt, minDist)) {
             continue;
           }
         }

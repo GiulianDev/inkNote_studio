@@ -46,9 +46,10 @@ import {
   applyAngleSnap,
   evaluateLineHoldCandidate,
   evaluateUltraStraightLineCandidate,
-  buildStraightLinePoints
+  buildStraightLinePoints,
+  trimStationaryTail
 } from './line-snap.js';
-import { trimStationaryTail, cloneInkParams } from '../ink-calibration.js';
+import { cloneInkParams } from '../ink/pen-style.js';
 import { getDeviceProfile } from '../../platform/profiles/index.js';
 
 export { scaleShapePointsFromCenter, applyAngleSnap };

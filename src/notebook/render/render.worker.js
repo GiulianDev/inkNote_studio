@@ -8,7 +8,7 @@
  */
 
 import { renderStrokeOntoSurface } from './stroke-bitmap-core.js';
-import { computePostSmoothedPoints, normalizeSmoothingAlgorithm } from './post-smoothing.js';
+import { computePostSmoothedPoints, normalizeSmoothingAlgorithm } from '../tools/filters/post-smoothing.js';
 import {
   LIBRARY_THUMB_W,
   LIBRARY_THUMB_H,
@@ -42,7 +42,7 @@ self.onmessage = async (e) => {
     if (type === 'smoothStroke') {
       const {
         points = [],
-        smoothness = 0.5,
+        smoothness = 0,
         algorithm = 'auto',
         platform = 'desktop',
         captureScale = 1.0

@@ -36,8 +36,8 @@ export const desktopProfile = Object.freeze({
   rendering: Object.freeze({
     alwaysJoinThinSegments: true,
     jointMinWidthThresholdPx: 0,
-    useContinuousRibbon: true,
-    redrawActiveStrokeOnOverlay: true,
+    useContinuousRibbon: false,
+    redrawActiveStrokeOnOverlay: false,
     redrawActiveMaxPoints: 220,
     redrawActiveMaxPixels: 1_200_000,
     nibTangentMinSpanPx: 5,

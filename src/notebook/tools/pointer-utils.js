@@ -13,7 +13,7 @@ import {
   getPressureParams,
   normalizePenPressure,
   extractEventTilt
-} from './ink-calibration.js';
+} from './ink/pen-style.js';
 
 const MAX_POOL_SIZE = 2000;
 

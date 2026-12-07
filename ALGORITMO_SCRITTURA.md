@@ -1,26 +1,27 @@
-# Algoritmo di scrittura in InkNote Studio (`v0.5.9`)
+# Algoritmo di scrittura in InkNote Studio (`v0.5.10`)
 
-Questo documento descrive in dettaglio l'intera pipeline di scrittura a mano libera in InkNote Studio: dalla cattura dell'evento grezzo del puntatore fino al rendering finale su pagina e all'offload in Web Worker, passando per la **deduplica a centroide indipendente dallo zoom**, il filtro live continuo **One Euro Filter 2D isotropico** con **Effetto cordino (Lazy String) opzionale**, i **3 filtri post-tratto separati per scopo** (**Automatico (Ibrido)**, **Scrittura**, **Disegno (Fluido)**) con adattamento alla velocità, la **protezione geometrica totale di forme e frecce (`smoothing: 0`)**, la modalità **bypass puro a `0%`**, l'opzione **Auto-range pressione stilo** e i profili dedicati per **Windows/Surface**, **iPadOS/iOS** e **Android**.
+Questo documento descrive in dettaglio l'intera pipeline di scrittura a mano libera in InkNote Studio: dalla cattura dell'evento grezzo del puntatore fino al rendering finale su pagina e all'offload in Web Worker, passando per la **deduplica pura in distanza adattiva allo zoom senza mutazioni XY** (`tools/filters/dedup.js`), il filtro live continuo **One Euro Filter 2D isotropico** con rampa progressiva 1–100% e **Effetto cordino opzionale** (`tools/filters/live-stabilizer.js`), la **separazione netta tra filtri ed espressività di pressione/inclinazione** (`tools/ink/pen-style.js`), il **rendering live unificato su tutte le piattaforme tramite `drawIncrementalBatch` puro lineare** (nessuna curva di post-smoothing in tempo reale), i **3 filtri post-tratto off-thread** (`tools/filters/post-smoothing.js`, default **Fase 1 = `0%`**) e i profili dedicati per **Windows/Surface**, **iPadOS/iOS** e **Android**.
 
 ---
 
-## 1. Panoramica della pipeline end-to-end
+## 1. Panoramica della pipeline end-to-end e organizzazione modulare
 
-Ogni tratto attraversa 4 fasi ordinate e 3 livelli grafici separati:
+Ogni tratto attraversa 4 fasi ordinate con responsabilità separate nei moduli sotto `src/notebook/`:
 
-1. **Cattura & normalizzazione input** (`dispatcher.js`, `raw-pointer-helpers.js`, `pointer-utils.js`, `ink.js`)
+1. **Cattura & normalizzazione input** (`tools/dispatcher.js`, `tools/raw-pointer-helpers.js`, `tools/pointer-utils.js`, `tools/ink/pen-style.js`, `tools/ink.js`)
    - Listener `pointerdown` / `pointermove` / `pointerrawupdate` *(passivo su `desktopProfile`)* / `pointerup` / `pointercancel` agganciati al wrapper pagina (`.page-wrapper`), con deduplicazione temporale automatica tra `pointerrawupdate` e `pointermove`.
    - Rilevamento piattaforma, palm rejection, gomma posteriore/tasto laterale (`isPenEraser`) ed estrazione dei sub-campioni hardware `getCoalescedEvents()`.
-   - Conversione in coordinate logiche pagina (`794 × 1123`) su oggetti preallocati (object pool zero-GC con reset `_clusterCount = 1`).
-2. **Telemetria hardware & riduzione a centroide locale** (`capabilities.js`, `ink.js`)
+   - Conversione in coordinate logiche pagina (`794 × 1123`) su oggetti preallocati (pool zero-GC) conservando fedelmente `timeStamp` anche su `points[0]` e sui punti filtrati live.
+   - Stile ed espressività del tratto separati in `tools/ink/pen-style.js` (normalizzazione pressione cross-device, curva min/max/gamma, influenza velocità e modulazione direzionale del pennino/inclinazione): i filtri restano **agnostici allo strumento** (identici tra Penna, Matita e Stilografica), mentre cambia solo la risposta espressiva in `pen-style.js`.
+2. **Telemetria hardware & deduplica pura in distanza** (`platform/capabilities.js`, `tools/filters/dedup.js`, `tools/ink.js`)
    - Aggiornamento del tracker hardware (`createPenCapabilityTracker`) su tempi penna, frame rate reale schermo, pressione min/max e quantizzazione stilo.
-   - Compattazione locale a centroide (`getAdaptiveDedupMinDistPx` + `mergeLocalCentroidPoint`) indipendente da `viewport.scale`, così lo zoom-out non cancella dettagli reali visibili facendo poi zoom-in.
-3. **Preview istantanea (`DelegatedInkTrailPresenter` + Predizione) + Batching `rAF` + One Euro Filter 2D live** (`delegated-ink.js`, `prediction.js`, `tool-shared.js`, `ink-calibration.js`)
-   - Su Edge / Chrome / WebView2 (`desktopProfile`), i movimenti penna aggiornano direttamente il compositore Windows Ink via `navigator.ink.requestPresenter()` (`updateInkTrailStartPoint`); su tutti gli altri runtime (o finché il presenter è in inizializzazione) subentra in automatico la predizione software su `predictionCanvas` (`getPredictedEvents()` o estrapolazione cinematica adattata agli Hz del monitor).
-   - Al tick di `requestAnimationFrame`, i punti accumulati passano nello stabilizzatore causale O(1) (`createStrokeStabilizer` — **One Euro Filter 2D isotropico**) e vengono disegnati sull'`overlayCanvas` (o su `.hd-live-canvas` oltre il `150%` di zoom).
-4. **Rilascio, fitting post-tratto off-thread e commit finale** (`ink.js`, `post-smoothing.js`, `render.worker.js`, `stroke-renderer.js`, `ink-ribbon.js`, `highlighter-layer.js`, `render.js`)
-   - Pulizia conservativa delle code di stacco e riconoscimento opzionale di linee/forme/frecce/simboli (le forme riconosciute salvano `smoothing: 0` esplicito e mantengono geometria matematica esatta).
-   - Disegno immediato a bassa latenza (`_postSmoothPending`) + invio non bloccante al Web Worker (`render.worker.js`, azione `smoothStroke`) per il fitting non distruttivo (`auto`, `hybrid` o `polynomial`) e aggiornamento silenzioso sul dirty-bbox (e layer HD se attivo).
+   - Scarto puro dei campioni duplicati sub-risoluzione (`getZoomAwareDedupMinDistPx` + `shouldDiscardDedupPoint`): scarta esclusivamente i campioni troppo vicini al punto precedente con variazione pressione `< 0.004`, **senza mai alterare le coordinate `(x, y)` già catturate**.
+3. **Preview istantanea (`DelegatedInkTrailPresenter` + Predizione) + Batching `rAF` + Rendering live incrementale unificato** (`render/delegated-ink.js`, `render/prediction.js`, `tools/filters/live-stabilizer.js`, `tools/tool-shared.js`, `render/stroke-renderer.js`)
+   - Su Edge / Chrome / WebView2 (`desktopProfile`), i movimenti penna aggiornano direttamente il compositore Windows Ink via `navigator.ink.requestPresenter()`; su tutti gli altri runtime (o in attesa del presenter) subentra la predizione software su `predictionCanvas` (spezzata lineare grezza a `stabilization < 0.005`, raccordo curvo leggero solo quando il filtro live è attivo).
+   - Al tick di `requestAnimationFrame`, i punti passano nel filtro live O(1) (`createStrokeStabilizer` — **One Euro Filter 2D isotropico** + eventuale **Effetto cordino**) e vengono disegnati in tempo reale su **tutte le piattaforme** esclusivamente tramite **`drawIncrementalBatch` lineare puro** sull'`overlayCanvas` (o su `.hd-live-canvas` oltre il `150%` di zoom), senza ricalcoli Catmull-Rom né nastro continuo live.
+4. **Rilascio, fitting post-tratto off-thread e commit finale** (`tools/ink.js`, `tools/shapes/line-snap.js`, `tools/filters/post-smoothing.js`, `render/render.worker.js`, `render/stroke-bitmap-core.js`, `render/stroke-renderer.js`, `render/ink-ribbon.js`, `render/highlighter-layer.js`, `render/render.js`)
+   - Pulizia conservativa delle code stazionarie (`tools/shapes/line-snap.js::trimStationaryTail`) e riconoscimento opzionale di linee/forme/frecce/simboli (le forme riconosciute salvano `smoothing: 0` esplicito e mantengono geometria matematica esatta).
+   - Se `Arrotondamento post-tratto = 0` *(default Fase 1)*, nessun filtro curvo viene eseguito e il tratto resta fedele 1:1 al segnale catturato/stabilizzato. Se attivo (`> 0`), `render.worker.js` calcola `_postSmoothCache` off-thread (`auto`, `hybrid` o `polynomial`) e serializza/ripristina la cache tra main thread e Worker (`stroke-bitmap-core.js`), ridisegnando in modo silenzioso il solo `dirtyRect`.
    - **Opacità e compositing per strumento**: `Penna` (`marker`) parte a `1.0` (`100%`) saltando `_strokeScratchCanvas` offscreen nei tratti standard; con opacità `< 100%` o grana grafite (`pencil`), i tratti di scrittura sovrapposti si inscuriscono naturalmente alle intersezioni, mentre l'`Evidenziatore` (`0.35`, con *scribble-to-erase* disabilitato) viene fuso su un livello offscreen unificato (`_drawUnifiedHighlighterPass`) sotto i tratti di penna per mantenere colore e trasparenza uniformi senza inscurire le sovrapposizioni.
 
 ---
@@ -44,21 +45,17 @@ In un solo intervallo di refresh del browser (`~16.67 ms` a `60 Hz`, `~8.33 ms` 
 ### 2.3 Feedback istantaneo al tocco e correzione atterraggio (`ink.js`, `tool-shared.js`)
 - **`pointerdown` immediato**: `beginInkStroke` disegna subito il punto iniziale su `overlayCanvas` (o `_hdLiveCanvas`), salvando sul tratto sia `smoothingAlgorithm` sia `captureScale` (lo zoom al momento della scrittura).
 - **Fix `pressure = 0` iniziale (iPadOS)**: se il driver emette `pressure === 0` sul primo `pointerdown`, `_pendingInitialPressure` riallinea retroattivamente i primi campioni appena arriva la pressione reale.
-- **Stabilizzazione d'atterraggio (`landingStabilizePx`)**: su **iOS** (`2.6 px`) e **Android** (`2.0 px`), corregge eventuali micro-uncini di appoggio nei primi 3 punti se formano un angolo brusco (`dot < 0.35`).
+- **Stabilizzazione d'atterraggio (`landingStabilizePx`)**: su **iOS** (`2.6 px`) e **Android** (`2.0 px`), corregge eventuali micro-uncini di appoggio nei primi 3 punti **solo quando la stabilizzazione live è attiva (`>= 0.5%`)**; a `0%` non altera alcun punto iniziale.
 
 ---
 
-## 3. Deduplica a centroide locale (indipendente dallo zoom) & frequenza (Hz)
+## 3. Deduplica pura in distanza adattiva allo zoom (`tools/filters/dedup.js`) & frequenza (Hz)
 
-### 3.1 Perché la deduplica è indipendente dallo zoom (`getAdaptiveDedupMinDistPx`, `mergeLocalCentroidPoint`)
-I browser non espongono i PPI fisici reali del pannello, e filtrare in base a `viewport.scale × DPR` eliminerebbe punti preziosi quando l'utente scrive in zoom-out (che poi apparirebbero spigolosi o ondulati facendo zoom-in al `200–400%`).
-
-Per questo motivo, `getAdaptiveDedupMinDistPx` calcola una soglia **puramente in coordinate logiche pagina**, calibrata solo su piattaforma, `DPR` nativo del dispositivo e tier di refresh (`promotion` vs `standard`), **senza mai dipendere da `viewport.scale`**:
-- Fascia tipica compatta: **`0.28 .. 0.68 px`** pagina (`0.38..0.68` Desktop, `0.42..0.68` Android, `0.28..0.52` iOS).
-- Quando due campioni consecutivi distano meno di `minDist` (e la pressione varia meno di `0.004`), il nuovo punto **non viene scartato a secco**, ma fuso nel campione precedente tramite **media pesata a centroide locale** (`mergeLocalCentroidPoint` con contatore `_clusterCount` su `x`, `y`, `pressure`, `tilt`, `speed` e `timeStamp`).
-- **Risultato**:
-  - Riduce sensibilmente la lunghezza dei vettori nei tratti lenti o statici anche con filtri a `0%`, alleggerendo CPU/memoria su Surface Go 1;
-  - Conserva integralmente le curvature reali quando si fa zoom-in anche se il tratto è stato scritto in zoom-out.
+### 3.1 Scarto puro senza alterazioni XY (`getZoomAwareDedupMinDistPx`, `shouldDiscardDedupPoint`)
+Con filtri a `0%`, l'obiettivo è registrare il segnale grezzo della penna eliminando unicamente campioni ripetuti o sub-risoluzione troppo vicini tra loro, **senza mai spostare né mediare le coordinate già catturate**:
+- `getZoomAwareDedupMinDistPx` calcola la soglia minima `minDist` in coordinate logiche pagina in `0.12 .. 0.68 px`, adattata sia al tier di refresh (`promotion` vs `standard`) sia allo zoom corrente (`1 / max(1, scale)` fino a `0.25x` quando si zooma oltre `100%`).
+- `shouldDiscardDedupPoint(prevPt, nextPt, minDist, 0.004)` scarta `nextPt` solo se `hypot(dx, dy) < minDist` **e** `|Δpressure| < 0.004`.
+- **Risultato**: nessuna deformazione a `0%`, zero centroidi o interpolazioni nascoste sui punti grezzi e nessuna perdita di dettaglio disegnando in zoom-in.
 
 ### 3.2 Telemetria frequenza e predizione hardware/software (`capabilities.js`, `delegated-ink.js`, `prediction.js`)
 `createPenCapabilityTracker` misura su finestre mobili da `64` campioni:
@@ -83,46 +80,48 @@ $$f_c = f_{\min} + \beta \cdot \|\vec{v}_{\text{filt}}\|_2 + k_{\text{fast}} \cd
 
 | Valore slider | Modalità (`mode`) | $f_{\min}$ base (`minCutoff`) | $\beta$ base | $k_{\text{fast}}$ (`>140 px/s`) | $d_{\text{cutoff}}$ | Cordino (`lazyRadius`) | Note comportamentali |
 |---|---|---|---|---|---|---|---|
-| **0%** (`< 0.5%`) | `bypass` | $\infty$ | `0` | `0` | `1.0 Hz` | `0` | **Bypass puro 1:1**: zero filtro One Euro, zero cordino, zero lag. |
-| **1–100%** *(default off)* | `one-euro` | `50.0 → 1.35 Hz` *(curva graduale $C^\infty$)* | `1.45 → 0.020` | `0.55 → 0.012` | `7.0 → 2.5 Hz` | `0` | Sensibilità ampia nella fascia bassa (`~47 Hz` a `1%`) e tetto massimo contenuto fino al `100%` per evitare impastamento del corsivo. |
-| **1–100%** *(con **Effetto cordino** attivo)* | `lazy-string` | `50.0 → 1.35 Hz` | `1.45 → 0.020` | `0.55 → 0.012` | `7.0 → 2.5 Hz` | `0.05..13.5 px / zoom` | Modalità tavoletta grafica O(1): blocca i tremolii dentro il raggio `R` e completa dolcemente la coda al rilascio (`flushTail`) in base alla velocità (`> 35 px/s`), sospendendo la prediction davanti alla punta. |
+| **0%** (`< 0.5%`) | `bypass` | $\infty$ | `0` | `0` | `1.0 Hz` | `0` | **Bypass puro 1:1**: zero filtro One Euro, zero cordino, zero landing adjust, zero lag. |
+| **1–100%** *(default off)* | `one-euro` | `56.0 → 1.65 Hz` *(curva graduale $C^\infty$)* | `1.65 → 0.022` | `0.55 → 0.014` | `7.0 → 2.8 Hz` | `0` | Rampa dolce sull'intero arco `1..100%`: molto trasparente nella fascia bassa (`1..20%`, ~56 Hz iniziale) e tetto leggibile fino al `100%`. |
+| **1–100%** *(con **Effetto cordino** attivo)* | `lazy-string` | `56.0 → 1.65 Hz` | `1.65 → 0.022` | `0.55 → 0.014` | `7.0 → 2.8 Hz` | `0.05..13.5 px / zoom` | Modalità tavoletta grafica O(1): blocca i tremolii dentro il raggio `R` modulato dallo slider live e completa dolcemente la coda al rilascio (`flushTail`) in base alla velocità (`> 35 px/s`). |
 
 *(Su `iosProfile`, $f_{\min}$, $\beta$ e $k_{\text{fast}}$ sono moltiplicati per `cutoffScale = 1.35` per la reattività Apple Pencil sul vetro 120/240 Hz; `androidProfile` usa `1.08`; `desktopProfile` usa `1.0`.)*
 
 ### Protezione micro-occhielli e punta ferma
 - La deadzone di movimento (`0 .. 0.28 px`, scalata con lo zoom) evita accumulo di punti indistinguibili senza alterare `live = 1..10`.
 - A punta praticamente ferma (es. *Hold-to-snap*), `restDeadzone` sale con curva Hill dolce (`k = 0.15`) da `~0.001 px` a `1%` fino a `1.38–1.85 px` nella fascia medio-alta, mentre `isProgressiveCurve` disattiva subito il blocco se su 16 slot i campioni avanzano in curva coerente (`dot > 0`), preservando gli occhielli stretti (*e*, *a*, *s*).
+- Durante la scrittura live (`drawIncrementalBatch`), non viene eseguita alcuna suddivisione Catmull-Rom né nastro poligonale ridisegnato ad ogni frame: la traccia in tempo reale disegna direttamente segmenti lineari incrementali O(1) ed è identica nel metodo su Windows, iPadOS e Android.
 
 ---
 
-## 5. «Arrotondamento post-tratto» (`0–100%`) e «Metodo post-tratto»
+## 5. «Arrotondamento post-tratto» (`0–100%`, default Fase 1 `0`) e «Metodo post-tratto»
 
-Nel popover degli strumenti di scrittura, l'utente controlla separatamente **intensità (`0–100`, default `50`)** e **algoritmo (`#smoothingAlgoSelect`, salvato per singolo strumento e sincronizzato in Cloud Sync)**. I punti grezzi originali dello stroke (`stroke.points`) **non vengono mai sovrascritti**: la curva trasformata è memorizzata nella cache non-enumerabile `_postSmoothCache`.
+Nel popover degli strumenti di scrittura, l'utente controlla separatamente **intensità (`0–100`, default `0` in Fase 1)** e **algoritmo (`#smoothingAlgoSelect`, salvato per singolo strumento e sincronizzato in Cloud Sync)**. I punti grezzi originali dello stroke (`stroke.points`) **non vengono mai sovrascritti**: la curva trasformata è memorizzata nella cache non-enumerabile `_postSmoothCache`.
 
 ### 5.1 Comportamento a `0%`: bypass geometrico puro 1:1
 Quando **Arrotondamento post-tratto = `0%`** (`smoothness <= 0.005`):
 - **Nessun filtro post-tratto** viene eseguito (`computePostSmoothedPoints` ritorna direttamente `stroke.points`).
-- **`computeCurveWeight(0) === 0`** e **`computeSegmentSteps(segLen, 0) === 1`**: vengono disattivate anche le suddivisioni *Centripetal Catmull-Rom*, disegnando esattamente la poligonale del segnale grezzo (al netto della sola compattazione a centroide in cattura) per il minimo costo computazionale e massima fedeltà diagnostica.
-- Con qualsiasi valore `> 0%`, torna attiva la continuità *Centripetal Catmull-Rom* ($\alpha = 0.5$) con peso graduale da `0.04` (`post = 1%`) fino a `1.00` (`2..8` step per segmento) sopra il nastro continuo `fillContinuousInkRibbon`.
+- **`computeCurveWeight(0) === 0`** e **`computeSegmentSteps(segLen, 0) === 1`**: vengono disattivate anche le suddivisioni *Centripetal Catmull-Rom*, disegnando esattamente la poligonale grezza/live per la massima fedeltà e zero deviazioni al sollevamento della penna.
+- Solo quando l'utente alza lo slider oltre `0%`, entra in gioco nel render definitivo/post-tratto sia l'algoritmo selezionato sia il raccordo continuo *Centripetal Catmull-Rom* ($\alpha = 0.5$) con peso graduale da `0.04` fino a `1.00`.
 
-### 5.2 I 3 filtri separati per scopo (`src/notebook/render/post-smoothing.js`)
+### 5.2 I 3 filtri post-tratto (`src/notebook/tools/filters/post-smoothing.js`)
 
-Tutte le curve dei parametri lungo lo slider `0..100` sono **continue e scalate da vicino a zero** (nessuno scaglione artificiale né pavimento fisso a `post = 1..15`) e integrano il segnale di **velocità reale (`pt.speed`)**:
-- I segmenti **veloci e radi** (`speed > 1.8`, tipici a `60 Hz`) vengono densificati con raccordo curvo **Centripetal Catmull-Rom** anziché corde rette;
+Tutte le curve dei parametri lungo lo slider `0..100` sono **continue e scalate da vicino a zero** e normalizzano la **velocità reale su `captureScale`** (`_effectiveSpeed` compensato per zoom-in / zoom-out al momento della cattura):
+- I segmenti **veloci e radi** (`_effectiveSpeed > 1.8`, tipici a `60 Hz`) vengono densificati con raccordo curvo **Centripetal Catmull-Rom** anziché corde rette;
 - I tratti **lenti** con micro-tremorio ricevono una leggera pre-pulizia gaussiana con range contenuto (`sigmaArc 0.90..8.50 px`, `maxShift 0.02..2.50 px`, `blend <= 0.82` e guardia cuspidi su corda `8 px`) così da non deformare i caratteri nemmeno ai valori alti;
 - Tutte le **forme riconosciute, frecce e simboli** (`shapes.js`) salvano esplicitamente `smoothing: 0`, bypassando completamente il post-smoothing per preservare cerchi (`96–128` punti adattivi), spigoli retti e allineamento preciso della punta freccia sulla curva visibile (`_postSmoothCache`).
 
 | Valore / Voce UI | Strategia matematica | Comportamento su scrittura vs disegno |
 |---|---|---|
-| **`auto`** — **Automatico (Ibrido)** *(default)* | **Classificatore geometrico O(n) (`classifyStrokeIntent`) + routing adattivo** | Analizza lunghezza d'arco, diagonale del riquadro, tortuosità e cambi di direzione con zero allocazioni (`< 0.02 ms`): i tratti brevi o articolati (`'writing'`) vengono instradati al filtro morbido **Scrittura**, mentre gli archi e le linee ampie e sinuose (`'drawing'`) ricevono l'interpolazione fluida **Disegno**. |
-| **`hybrid`** — **Scrittura** | **Pre-pulizia gaussiana contenuta (`<= 0.28`) + Corner detection (`5 px`, `cos >= 0.06`) + Cubiche di Bézier (`0.025 .. 1.20 px`)** | Calibrato su appunti, corsivo e simboli minuti: sensibilità allargata ai bassi valori (`~0.036 px` a `post = 5%`) e tetto massimo controllato fino al `100%`, proteggendo cuspidi e occhielli stretti senza deformare le lettere. I valori legacy salvati come `'gaussian'` vengono migrati automaticamente a `'hybrid'` in toolbar mantenendo compatibilità di lettura. |
-| **`polynomial`** — **Disegno (Fluido)** | **Densificazione Catmull-Rom + Polinomi ortogonali di Chebyshev (`deg 3..5`, tolleranza `0.06 .. 9.0 px`)** | Pensato per disegno a mano libera, schemi e tavoletta grafica: parte fedele al tratto (`~0.15 px` a `post = 5%`) e sale gradualmente fino allo stile vettoriale, con guardia anti-Runge sugli span corti (`m <= floor((n-3)/2)`), split ricorsivo sugli spigoli e compensazione `captureScale` in zoom-out. |
+| **`auto`** — **Automatico (Ibrido)** *(default)* | **Classificatore geometrico O(n) su corda `>= 11.0 px` (`classifyStrokeIntent`) + routing adattivo** | La corda estesa a `>= 11.0 px` resiste al micro-jitter `120/240 Hz` evitando false svolte sugli archi puliti: i tratti brevi o articolati (`'writing'`) vengono instradati al filtro morbido **Scrittura**, mentre gli archi e le linee ampie e sinuose (`'drawing'`) ricevono l'interpolazione fluida **Disegno**. |
+| **`hybrid`** — **Scrittura** | **Pre-pulizia gaussiana contenuta (`<= 0.28`) + Corner detection (`5 px`, `cos >= 0.06`) + Cubiche di Bézier (`0.025 .. 1.20 px`)** | Calibrato su appunti, corsivo e simboli minuti: sensibilità allargata ai bassi valori e tetto massimo controllato fino al `100%`, proteggendo cuspidi e occhielli stretti senza deformare le lettere. I valori legacy salvati come `'gaussian'` vengono migrati automaticamente a `'hybrid'` in toolbar mantenendo compatibilità di lettura. |
+| **`polynomial`** — **Disegno (Fluido)** | **Densificazione Catmull-Rom + Polinomi ortogonali di Chebyshev (`deg 3..5`, tolleranza `0.06 .. 9.0 px`)** | Pensato per disegno a mano libera, schemi e tavoletta grafica: parte fedele al tratto e sale gradualmente fino allo stile vettoriale, con guardia anti-Runge sugli span corti (`m <= floor((n-3)/2)`), split ricorsivo sugli spigoli e compensazione `captureScale` in zoom-out. |
 
-### 5.3 Elaborazione off-thread in Web Worker (`render.worker.js`)
+### 5.3 Elaborazione off-thread in Web Worker (`render.worker.js`, `stroke-bitmap-core.js`)
 Per garantire che algoritmi più costosi (Bézier iterativi o Chebyshev ad alta intensità) non introducano mai micro-scatti durante il sollevamento rapido della penna:
 1. Al `pointerup`, `endInkStroke` calcola pulizia code / eventuale auto-shape e disegna immediatamente il tratto con `_postSmoothPending = true` sul canvas di pagina per **zero latenza percettiva**.
-2. Se disponibile un Web Worker (`isSmoothWorkerAvailable()`, anche senza `OffscreenCanvas`), `schedulePostSmoothStrokeInWorker(stroke)` esegue `computePostSmoothedPoints` nel thread separato di `render.worker.js`.
-3. Al rientro del risultato (verificata l'identità e posizione dello stroke), salva `_postSmoothCache`, invalida la bitmap cache dello stroke e aggiorna silenziosamente il solo **dirty-bbox** tramite `redrawPageCanvas(..., { dirtyRect })` (che ri-vettorializza anche la regione HD se lo zoom > `150%`).
+2. Se `smoothing > 0` ed è disponibile un Web Worker (`isSmoothWorkerAvailable()`, anche senza `OffscreenCanvas`), `schedulePostSmoothStrokeInWorker(stroke)` esegue `computePostSmoothedPoints` nel thread separato di `render.worker.js`.
+3. `serializeStrokeForRenderWorker` e `renderStrokeOntoSurface` (`stroke-bitmap-core.js`) preservano e ripristinano anche `_postSmoothCache` sul Worker per evitare ricalcoli duplicati nella rasterizzazione delle bitmap cache.
+4. Al rientro del risultato (verificata l'identità e posizione dello stroke), il main thread salva `_postSmoothCache`, invalida la bitmap cache e aggiorna silenziosamente il solo **dirty-bbox** tramite `redrawPageCanvas(..., { dirtyRect })`.
 
 ---
 
@@ -159,15 +158,15 @@ La piattaforma è rilevata all'avvio in `core/platform.js` (`ios`, `android`, `d
 |---|---|---|---|
 | **Gain base pressione / Gamma** | `1.0` / nessuna (`1:1`) | `1.54` / gamma `0.94` *(compensa range `0.06..0.58` iPadOS)* | `1.12` / nessuna |
 | **Spessore min render (`minRenderWidthPx`)** | `0.22 px` | `0.30 px` | `0.25 px` |
-| **Deduplica a centroide (zoom-free)** | `0.38 .. 0.68 px` | `0.28 .. 0.52 px` | `0.42 .. 0.68 px` |
+| **Deduplica pura in distanza (zoom-aware)** | `0.12 .. 0.68 px` | `0.12 .. 0.68 px` | `0.12 .. 0.68 px` |
 | **Scale cutoff One Euro live** | `1.00x` | `1.35x` | `1.08x` |
-| **Stabilizzazione atterraggio** | Disattiva (`0`) | `2.6 px` | `2.0 px` |
-| **Ridisegno intero tratto live su overlay** | Attivo su dirty-bbox (`<= 220 pt` e `<= 1.2M px`) | Attivo su dirty-bbox (`<= 480 pt` e `<= 2.4M px`) | Incrementale puro |
-| **Post-smoothing Worker** | Attivo (`auto` / `hybrid` / `polynomial`) | Attivo (`auto` / `hybrid` / `polynomial`) | Attivo (`auto` / `hybrid` / `polynomial`) |
+| **Stabilizzazione atterraggio** | Disattiva (`0`) | `2.6 px` *(solo con filtro `>= 0.5%`)* | `2.0 px` *(solo con filtro `>= 0.5%`)* |
+| **Rendering live su overlay** | Incrementale lineare (`drawIncrementalBatch`) | Incrementale lineare (`drawIncrementalBatch`) | Incrementale lineare (`drawIncrementalBatch`) |
+| **Post-smoothing Worker** | Attivo se `> 0` (`auto` / `hybrid` / `polynomial`, default Fase 1 = `0`) | Attivo se `> 0` (`auto` / `hybrid` / `polynomial`, default Fase 1 = `0`) | Attivo se `> 0` (`auto` / `hybrid` / `polynomial`, default Fase 1 = `0`) |
 | **DPR massimo Overlay / Zoom / Prediction** | Overlay `2.0x`, Zoom `1.5x`, Pred `2.0x` | Overlay `3.0x`, Zoom `1.85x` (cap `3.8x`), Pred `2.0x` | Overlay `2.5x`, Zoom `1.65x` (cap `3.6x`), Pred `1x/2x` |
 
 ### Protezioni anti-lag integrate
-1. **Passaggio *sticky* all'incrementale (`shouldRedrawActiveStrokeOverlay`)**: sul profilo `desktop` (`220 pt` / `1.2M px`) e `ios` (`480 pt` / `2.4M px`), oltre la soglia di punti o pixel il tratto live passa permanentemente al disegno incrementale dei soli segmenti nuovi.
-2. **Thread separato post-tratto (`render.worker.js`)**: il fitting Bézier/Chebyshev o Gaussiano pesante gira nel Web Worker su copia strutturale leggera, senza mai bloccare UI o tratti successivi.
+1. **Rendering live incrementale unificato (`drawIncrementalBatch`)**: su Desktop, iPadOS e Android durante la scrittura si disegnano esclusivamente i segmenti appena aggiunti con poligonali lineari O(1), senza ridisegnare lo stroke intero né applicare curve post-smoothing ad ogni frame.
+2. **Thread separato post-tratto (`render.worker.js`, `stroke-bitmap-core.js`)**: il fitting Bézier/Chebyshev o Gaussiano gira nel Web Worker su copia strutturale leggera, senza mai bloccare UI o tratti successivi, preservando `_postSmoothCache` anche per la rasterizzazione delle bitmap cache.
 3. **Buffer tipizzati riutilizzabili**: `Float64Array` / `Float32Array` in `ink-ribbon.js`, `stroke-geometry.js` e `post-smoothing.js` riducono al minimo i picchi Garbage Collector su tablet leggeri come Surface Go 1.
 4. **Sospensione rasterizzazioni secondarie (`setRenderWorkerDrawingPaused`)**: durante la scrittura attiva vengono messe in pausa le bitmap delle pagine fuori vista, ridando priorità assoluta al tratto corrente.

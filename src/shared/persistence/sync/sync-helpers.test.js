@@ -85,6 +85,7 @@ test('sanitizeToolbarSettingsForCloud strips undefined and preserves paperColor/
   assert.equal(sanitizeToolbarSettingsForCloud({ smoothingAlgorithm: 'invalid' }).smoothingAlgorithm, 'auto');
   assert.equal(sanitizeToolbarSettingsForCloud({ smoothingAlgorithm: 'auto' }).smoothingAlgorithm, 'auto');
   assert.equal(sanitizeToolbarSettingsForCloud({ lazyString: 1 }).tools.pencil.lazyString, true);
+  assert.equal(sanitizeToolbarSettingsForCloud({}).smoothing, 0);
   assert.equal(cleaned.showMargins, true);
   assert.equal(sanitizeToolbarSettingsForCloud({ showMargins: false }).showMargins, false);
 

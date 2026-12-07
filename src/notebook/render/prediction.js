@@ -12,7 +12,7 @@ import {
   getPenCapabilities,
   getAdaptivePredictionDpr
 } from '../platform/profiles/index.js';
-import { getPressureParams, computePredictionWidth } from '../tools/ink-calibration.js';
+import { getPressureParams, computePredictionWidth } from '../tools/ink/pen-style.js';
 import {
   acquireDelegatedInkPresenter,
   isDelegatedInkSupported,
@@ -354,9 +354,9 @@ export function drawPredictions(pageData, events, rect, bridgePoints = null) {
 
   const profile = getDeviceProfile(state.platform?.family);
   const caps = getPenCapabilities();
+  const stabLevel = stroke.stabilization != null ? stroke.stabilization : (state.stabilization ?? 0.30);
 
-  if (!hasNativePredicted) {
-    const stabLevel = stroke.stabilization != null ? stroke.stabilization : (state.stabilization ?? 0.30);
+  if (!hasNativePredicted && stabLevel >= 0.005) {
     const horizonMs = computeDynamicPredictionHorizonMs({
       frameMedianDtMs: caps.frameMedianDtMs,
       defaultDtMs: profile.stabilizer.defaultDtMs,
@@ -394,8 +394,6 @@ export function drawPredictions(pageData, events, rect, bridgePoints = null) {
   });
   const inkDark = isPaperDark(state.isDarkMode, state.paperColor);
   const strokeOpacity = stroke.opacity != null ? stroke.opacity : 1.0;
-  const segments = computeTaperedPredictionSegments(pts, strokeW, { tool });
-  if (segments.length === 0) return;
 
   ctx.save();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -405,13 +403,24 @@ export function drawPredictions(pageData, events, rect, bridgePoints = null) {
   ctx.globalAlpha = PREDICTION_ALPHA * strokeOpacity;
   ctx.strokeStyle = getEffectiveColor(stroke.color || state.currentColor, inkDark);
 
-  for (let i = 0; i < segments.length; i++) {
-    const seg = segments[i];
-    ctx.lineWidth = seg.width;
+  if (stabLevel < 0.005) {
+    ctx.lineWidth = Math.max(0.4, strokeW);
     ctx.beginPath();
-    ctx.moveTo(seg.x0, seg.y0);
-    ctx.quadraticCurveTo(seg.cx, seg.cy, seg.x1, seg.y1);
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i][0], pts[i][1]);
+    }
     ctx.stroke();
+  } else {
+    const segments = computeTaperedPredictionSegments(pts, strokeW, { tool });
+    for (let i = 0; i < segments.length; i++) {
+      const seg = segments[i];
+      ctx.lineWidth = seg.width;
+      ctx.beginPath();
+      ctx.moveTo(seg.x0, seg.y0);
+      ctx.quadraticCurveTo(seg.cx, seg.cy, seg.x1, seg.y1);
+      ctx.stroke();
+    }
   }
   ctx.restore();
 

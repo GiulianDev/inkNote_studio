@@ -2,20 +2,38 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.9",
-  "builtAt": "2026-12-07T08:55:24.358Z",
+  "version": "0.5.10",
+  "builtAt": "2026-12-07T10:19:25.688Z",
   "date": "2026-12-07",
   "currentNotes": [
-    "**Opacità predefinita `100%` su Penna, livello uniforme Evidenziatore & Scribble disabilitato (`toolbar-settings.js`, `sync-helpers.js`, `highlighter-layer.js`, `render.js`, `stroke-renderer.js`, `ink.js`, `scribble.js`)**:",
-    "Portata al `100%` (`1.0`) l'opacità predefinita di `Penna` (`marker`, lasciando regolabile lo slider per eventuale trasparenza ed evitando il passaggio sul canvas offscreen `_strokeScratchCanvas` nei tratti standard), mantenendo trasparente l'`Evidenziatore` (`0.35`).",
-    "Introdotto il livello offscreen unificato dell'evidenziatore (`computeHighlighterLayerParams`, `acquireClearedHighlighterLayer`, `_drawUnifiedHighlighterPass` e recompositing del `dirtyRect` in `ink.js`): più passate sovrapposte sullo stesso punto con l'`Evidenziatore` mantengono densità e colore uniformi sotto i tratti di scrittura senza inscurirsi, mentre `Penna`, `Stilografica` e `Matita` conservano il naturale inscurimento alle intersezioni quando usate con opacità ridotta o grana grafite.",
-    "Disabilitato lo *scribble-to-erase* su `highlighter` (`isScribbleAllowedForTool`) così evidenziare con tratti rapidi avanti e indietro evidenzia regolarmente invece di attivare la cancellazione.",
-    "**Documentazione & Release `v0.5.9` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
-    "Aggiornato `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.9` su Web e Desktop Tauri."
+    "**Riorganizzazione modulare filtri vs stile tratto (`tools/ink/pen-style.js`, `tools/filters/dedup.js`, `tools/filters/live-stabilizer.js`, `tools/filters/post-smoothing.js`, `tools/shapes/line-snap.js`)**:",
+    "Separata l'espressività dello strumento (`pen-style.js`: pressione cross-device, inclinazione, curva spessore, velocità e contrasto pennino) dai filtri geometrici (`tools/filters/*`), mantenendo **Stabilizzazione live**, **Effetto cordino** e **Arrotondamento post-tratto** agnostici allo strumento su Penna, Matita e Stilografica. Spostati `getHoldMoveTolerancePx` e `trimStationaryTail` in `tools/shapes/line-snap.js` e rimossi i vecchi file `ink-calibration.js` e `render/post-smoothing.js`.",
+    "**Rendering live incrementale unificato (`drawIncrementalBatch`) & fedeltà grezza a `0%` (`stroke-renderer.js`, `tool-shared.js`, `ink.js`, `prediction.js`, `desktop.js`, `ios.js`, `android.js`, `pressure-preview.js`)**:",
+    "Unificato il rendering live su tutte le piattaforme su **`drawIncrementalBatch` lineare puro** (nessuna curva di post-smoothing né ridisegno continuo ad ogni frame durante la scrittura, disattivando `useContinuousRibbon` e `redrawActiveStrokeOnOverlay`), spostando tutte le curve post-tratto al termine della scrittura.",
+    "Ripristinata la vera fedeltà grezza a **`0%`**: deduplica pura in distanza adattiva allo zoom (`shouldDiscardDedupPoint` senza mai mutare XY via centroide), `timeStamp` preservato su `points[0]` e `smoothedPoint`, `landingStabilizePx` disattivato sotto `0.5%`, `prediction.js` lineare sotto `0.5%` e calibrazione più graduale sulla rampa `1..100%` di `live-stabilizer.js` (fix anche di `pressure-preview.js` con passaggio di `stabilization` e `lazyString`).",
+    "**Fase 1: `Arrotondamento post-tratto` a `0` di default, classificatore `11 px`, velocità su `captureScale` & cache Worker (`toolbar-settings.js`, `toolbar.html`, `state.js`, `sync-helpers.js`, `post-smoothing.js`, `stroke-bitmap-core.js`)**:",
+    "Impostato il default di `smoothing` a **`0`** in Fase 1, portata a **`11.0 px`** la corda di `classifyStrokeIntent` per resistere al jitter `120/240 Hz`, normalizzata la velocità sui segmenti sparsi per `captureScale` e serializzato/ripristinato `_postSmoothCache` tra main thread e Web Worker in `stroke-bitmap-core.js`.",
+    "**Documentazione, Test & Release `v0.5.10` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Aggiornato `ALGORITMO_SCRITTURA.md`, migrati/ampliati i test unitari nei nuovi moduli e allineata la versione `0.5.10` su Web e Desktop Tauri."
   ],
-  "notesSourceVersion": "0.5.9",
+  "notesSourceVersion": "0.5.10",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.10",
+      "date": "2026-12-07",
+      "items": [
+        "**Riorganizzazione modulare filtri vs stile tratto (`tools/ink/pen-style.js`, `tools/filters/dedup.js`, `tools/filters/live-stabilizer.js`, `tools/filters/post-smoothing.js`, `tools/shapes/line-snap.js`)**:",
+        "Separata l'espressività dello strumento (`pen-style.js`: pressione cross-device, inclinazione, curva spessore, velocità e contrasto pennino) dai filtri geometrici (`tools/filters/*`), mantenendo **Stabilizzazione live**, **Effetto cordino** e **Arrotondamento post-tratto** agnostici allo strumento su Penna, Matita e Stilografica. Spostati `getHoldMoveTolerancePx` e `trimStationaryTail` in `tools/shapes/line-snap.js` e rimossi i vecchi file `ink-calibration.js` e `render/post-smoothing.js`.",
+        "**Rendering live incrementale unificato (`drawIncrementalBatch`) & fedeltà grezza a `0%` (`stroke-renderer.js`, `tool-shared.js`, `ink.js`, `prediction.js`, `desktop.js`, `ios.js`, `android.js`, `pressure-preview.js`)**:",
+        "Unificato il rendering live su tutte le piattaforme su **`drawIncrementalBatch` lineare puro** (nessuna curva di post-smoothing né ridisegno continuo ad ogni frame durante la scrittura, disattivando `useContinuousRibbon` e `redrawActiveStrokeOnOverlay`), spostando tutte le curve post-tratto al termine della scrittura.",
+        "Ripristinata la vera fedeltà grezza a **`0%`**: deduplica pura in distanza adattiva allo zoom (`shouldDiscardDedupPoint` senza mai mutare XY via centroide), `timeStamp` preservato su `points[0]` e `smoothedPoint`, `landingStabilizePx` disattivato sotto `0.5%`, `prediction.js` lineare sotto `0.5%` e calibrazione più graduale sulla rampa `1..100%` di `live-stabilizer.js` (fix anche di `pressure-preview.js` con passaggio di `stabilization` e `lazyString`).",
+        "**Fase 1: `Arrotondamento post-tratto` a `0` di default, classificatore `11 px`, velocità su `captureScale` & cache Worker (`toolbar-settings.js`, `toolbar.html`, `state.js`, `sync-helpers.js`, `post-smoothing.js`, `stroke-bitmap-core.js`)**:",
+        "Impostato il default di `smoothing` a **`0`** in Fase 1, portata a **`11.0 px`** la corda di `classifyStrokeIntent` per resistere al jitter `120/240 Hz`, normalizzata la velocità sui segmenti sparsi per `captureScale` e serializzato/ripristinato `_postSmoothCache` tra main thread e Web Worker in `stroke-bitmap-core.js`.",
+        "**Documentazione, Test & Release `v0.5.10` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornato `ALGORITMO_SCRITTURA.md`, migrati/ampliati i test unitari nei nuovi moduli e allineata la versione `0.5.10` su Web e Desktop Tauri."
+      ]
+    },
     {
       "version": "0.5.9",
       "date": "2026-12-07",

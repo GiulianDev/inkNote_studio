@@ -30,10 +30,10 @@ export function normalizeSmoothingAlgorithm(v) {
 export const DEFAULT_TOOLBAR_SETTINGS = {
   activeTool: 'marker',
   tools: {
-    pen:         { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, lazyString: false, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
-    pencil:      { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, lazyString: false, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
-    marker:      { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, lazyString: false, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
-    highlighter: { color: HIGHLIGHTER_DEFAULT_COLOR, width: 3, opacity: 0.35, style: 'solid', stabilization: 30, lazyString: false, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM }
+    pen:         { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, lazyString: false, smoothing: 0, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
+    pencil:      { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, lazyString: false, smoothing: 0, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
+    marker:      { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, lazyString: false, smoothing: 0, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
+    highlighter: { color: HIGHLIGHTER_DEFAULT_COLOR, width: 3, opacity: 0.35, style: 'solid', stabilization: 30, lazyString: false, smoothing: 0, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM }
   },
   eraserSize: 3,
   eraserMode: 'stroke',
@@ -51,7 +51,7 @@ export const DEFAULT_TOOLBAR_SETTINGS = {
   snapGreekLetters: true,
   stabilization: 30,
   lazyString: false,
-  smoothing: 50,
+  smoothing: 0,
   smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM,
   compactMode: false,
   recentColors: [],
@@ -132,7 +132,7 @@ function _syncRuntime() {
   const conf = _current.tools[_activeTool];
   const resolvedSmoothing = (conf && typeof conf.smoothing === 'number')
     ? conf.smoothing
-    : (_current.smoothing ?? 50);
+    : (_current.smoothing ?? 0);
   const resolvedStabilization = (conf && typeof conf.stabilization === 'number')
     ? conf.stabilization
     : (_current.stabilization ?? 30);
@@ -194,7 +194,7 @@ function _normalizeHexOrNull(v) {
   return null;
 }
 
-function _clampSmoothing(v, fallback = 50) {
+function _clampSmoothing(v, fallback = 0) {
   return (typeof v === 'number' && Number.isFinite(v))
     ? Math.max(0, Math.min(100, Math.round(v)))
     : fallback;

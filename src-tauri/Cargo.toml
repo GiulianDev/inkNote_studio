@@ -1,6 +1,6 @@
 [package]
 name = "inknote-studio"
-version = "0.5.9"
+version = "0.5.10"
 description = "InkNote Studio desktop application"
 authors = ["InkNote Studio"]
 edition = "2021"

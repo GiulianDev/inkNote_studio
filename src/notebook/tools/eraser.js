@@ -16,7 +16,7 @@ import { redrawPageCanvas } from '../render/render.js';
 import { markPageDirty } from '../../shared/persistence/session.js';
 import { getEraserRadius } from '../toolbar/toolbar-settings.js';
 import { getCanvasCoords, getCanvasRect, isPenEraser, resetPointPool } from './pointer-utils.js';
-import { cloneInkParams } from './ink-calibration.js';
+import { cloneInkParams } from './ink/pen-style.js';
 
 // ============================================================
 // CURSORE GOMMA

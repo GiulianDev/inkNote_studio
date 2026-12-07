@@ -10,18 +10,13 @@ import {
   warmDelegatedInkPresenter,
   presentDelegatedInkPoint
 } from '../render/prediction.js';
-import { drawIncrementalBatch, renderFullStroke, renderStrokeDot } from '../render/stroke-renderer.js';
+import { drawIncrementalBatch, renderStrokeDot } from '../render/stroke-renderer.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
 import { releaseHdLiveSurface } from '../render/hd-zoom.js';
 import { isPointInsideHdRegion } from '../render/hd-zoom-helpers.js';
-import {
-  getRawStrokeBBox,
-  setNonEnumerable,
-  shouldRedrawActiveStrokeOverlay
-} from '../render/stroke-geometry.js';
 import { state, viewport } from '../../shared/core/state.js';
 import {
-  SHAPE_CAPABLE_TOOLS, isPaperDark, sliderToBaseSize
+  SHAPE_CAPABLE_TOOLS, isPaperDark
 } from '../render/canvas-helpers.js';
 import { fastHypot } from '../../shared/core/helpers.js';
 import {
@@ -32,10 +27,8 @@ import {
 } from '../platform/profiles/index.js';
 import { checkForScribble, drawScribbleSegment } from './scribble.js';
 import { trySnapLineDuringDraw, trySnapGeometricShapeDuringDraw } from './shapes/shapes.js';
-import {
-  createStrokeStabilizer,
-  getHoldMoveTolerancePx
-} from './ink-calibration.js';
+import { createStrokeStabilizer } from './filters/live-stabilizer.js';
+import { getHoldMoveTolerancePx } from './shapes/line-snap.js';
 import { resetPointPool, seedLastValidPenPressure } from './pointer-utils.js';
 
 const MAX_BATCH_POINTS = 16;
@@ -184,12 +177,14 @@ function _processPointerPoint(rawPoint, pageData) {
     tiltX: rawPoint.tiltX,
     tiltY: rawPoint.tiltY,
     speed: speedPx,
-    pointerType: rawPoint.pointerType
+    pointerType: rawPoint.pointerType,
+    timeStamp: rawPoint.timeStamp || 0
   };
   stroke.points.push(smoothedPoint);
   const profile = getDeviceProfile(state.platform?.family);
   const landingRadius = profile.input.landingStabilizePx || 0;
-  if (landingRadius > 0 && stroke.points.length === 3) {
+  const stabLevel = stroke.stabilization != null ? stroke.stabilization : (state.stabilization ?? 0);
+  if (stabLevel >= 0.005 && landingRadius > 0 && stroke.points.length === 3) {
     const p0 = stroke.points[0];
     const p1 = stroke.points[1];
     const p2 = stroke.points[2];
@@ -319,45 +314,6 @@ function _renderBatchTarget(pageData, drawnIdx) {
       : '';
   }
 
-  const profile = getDeviceProfile(state.platform?.family);
-  if (shouldRedrawActiveStrokeOverlay(stroke, profile.rendering, 0)) {
-    const rawBBox = oc && targetCtx ? getRawStrokeBBox(stroke) : null;
-    if (rawBBox) {
-      const pad = Math.max(24, sliderToBaseSize(stroke.size) * 3.5 + 16);
-      const prevBox = stroke._prevOverlayBBox;
-      const cMinX = prevBox ? Math.min(prevBox.minX, rawBBox.minX - pad) : (rawBBox.minX - pad);
-      const cMinY = prevBox ? Math.min(prevBox.minY, rawBBox.minY - pad) : (rawBBox.minY - pad);
-      const cMaxX = prevBox ? Math.max(prevBox.maxX, rawBBox.maxX + pad) : (rawBBox.maxX + pad);
-      const cMaxY = prevBox ? Math.max(prevBox.maxY, rawBBox.maxY + pad) : (rawBBox.maxY + pad);
-      const px0 = Math.max(0, Math.floor((cMinX - offsetX) * dpr));
-      const py0 = Math.max(0, Math.floor((cMinY - offsetY) * dpr));
-      const px1 = Math.min(oc.width, Math.ceil((cMaxX - offsetX) * dpr));
-      const py1 = Math.min(oc.height, Math.ceil((cMaxY - offsetY) * dpr));
-      const dirtyW = px1 > px0 ? (px1 - px0) : 0;
-      const dirtyH = py1 > py0 ? (py1 - py0) : 0;
-      const dirtyPixels = dirtyW * dirtyH;
-      if (shouldRedrawActiveStrokeOverlay(stroke, profile.rendering, dirtyPixels)) {
-        if (dirtyW > 0 && dirtyH > 0) {
-          targetCtx.save();
-          targetCtx.setTransform(1, 0, 0, 1, 0, 0);
-          targetCtx.clearRect(px0, py0, dirtyW, dirtyH);
-          targetCtx.restore();
-        }
-        setNonEnumerable(stroke, '_prevOverlayBBox', {
-          minX: rawBBox.minX - pad,
-          minY: rawBBox.minY - pad,
-          maxX: rawBBox.maxX + pad,
-          maxY: rawBBox.maxY + pad
-        });
-        targetCtx.save();
-        targetCtx.setTransform(dpr, 0, 0, dpr, -offsetX * dpr, -offsetY * dpr);
-        renderFullStroke(targetCtx, stroke, isPaperDark(state.isDarkMode, state.paperColor), null, { opaqueStroke: true });
-        targetCtx.restore();
-        stroke._drawnIdx = stroke.points.length;
-        return;
-      }
-    }
-  }
   drawIncrementalBatch(targetCtx, stroke, drawnIdx, dpr, offsetX, offsetY);
   stroke._drawnIdx = stroke.points.length;
 }

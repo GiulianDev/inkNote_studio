@@ -16,8 +16,10 @@ import {
   isPointInPolygon,
   getSelectionBBoxFromItems,
   computeSegmentSteps,
-  shouldRedrawActiveStrokeOverlay,
-  buildGaussianSmoothedPoints
+  computePlatformSegmentSteps,
+  computeCurveWeight,
+  prepareSegmentCurve,
+  evalSegmentCurveInto
 } from './stroke-geometry.js';
 import {
   buildContinuousInkRibbonGeometry,
@@ -334,90 +336,53 @@ describe('stroke-geometry: broad-phase polygon & selection bbox', () => {
     assert.deepEqual(recordedPaths[0], [{ op: 'A', x: dotGeom.dot.x, y: dotGeom.dot.y, r: dotGeom.dot.r }]);
   });
 
-  it('enforces sticky incremental fallback when live redraw exceeds point or dirty-pixel budgets', () => {
-    const config = {
-      redrawActiveStrokeOnOverlay: true,
-      redrawActiveMaxPoints: 220,
-      redrawActiveMaxPixels: 1_200_000
-    };
+  it('bypasses Catmull-Rom curve subdivision at smoothing=0 and keeps Centripetal Catmull-Rom loop-free when > 0', () => {
+    assert.equal(computeSegmentSteps(1.0, 0), 1);
+    assert.equal(computeSegmentSteps(12, 0), 1, 'smoothing=0 must render raw 1:1 segments');
+    assert.equal(computeCurveWeight(0), 0);
 
-    const normalStroke = {
-      tool: 'pen',
-      style: 'solid',
-      points: Array.from({ length: 120 }, (_, i) => ({ x: i, y: i }))
-    };
-    assert.equal(shouldRedrawActiveStrokeOverlay(normalStroke, config, 400_000), true);
-    assert.equal(Boolean(normalStroke._useIncrementalLive), false);
+    assert.ok(computeSegmentSteps(2.0, 0.85) >= 2);
+    assert.ok(computeSegmentSteps(6.0, 0.20) >= 3);
+    assert.ok(computeSegmentSteps(18, 0.25) >= 4);
+    assert.ok(computeSegmentSteps(25, 0.80) >= 5);
+    assert.equal(computePlatformSegmentSteps(34, 0.9, 'desktop'), 6);
+    assert.equal(computePlatformSegmentSteps(40, 0.85, 'ios'), 5);
 
-    // Exceeding dirty-pixel budget latches sticky _useIncrementalLive=true
-    assert.equal(shouldRedrawActiveStrokeOverlay(normalStroke, config, 1_250_000), false);
-    assert.equal(normalStroke._useIncrementalLive, true);
-    assert.equal(Object.keys(normalStroke).includes('_useIncrementalLive'), false);
-    // Remains incremental even when dirty pixels drop
-    assert.equal(shouldRedrawActiveStrokeOverlay(normalStroke, config, 100_000), false);
+    assert.ok(computeCurveWeight(0.01) > 0 && computeCurveWeight(0.01) < 0.20, 'low smoothing=1% Catmull-Rom weight must start gently near 0');
+    assert.ok(computeCurveWeight(0.01) < computeCurveWeight(0.25) && computeCurveWeight(0.25) < computeCurveWeight(0.50));
+    assert.ok(computeCurveWeight(0.50) > 0.60 && computeCurveWeight(1.0) === 1.0);
 
-    // Exceeding point cap also latches sticky fallback
-    const longStroke = {
-      tool: 'marker',
-      style: 'solid',
-      points: Array.from({ length: 221 }, (_, i) => ({ x: i, y: i }))
-    };
-    assert.equal(shouldRedrawActiveStrokeOverlay(longStroke, config, 200_000), false);
-    assert.equal(longStroke._useIncrementalLive, true);
-  });
+    const cCurve = {};
+    const cOut = {};
+    const cp0 = { x: 0, y: 20 };
+    const cp1 = { x: 20, y: 0 };
+    const cp2 = { x: 40, y: 0 };
+    const cp3 = { x: 60, y: 20 };
 
-  it('produces frequency-invariant post-stroke Gaussian smoothing across 60Hz and 240Hz and protects dense L-corners', () => {
-    const buildArc = (stepPx, dtMs, includeTs) => {
-      const pts = [];
-      const count = Math.round(120 / stepPx);
-      for (let i = 0; i <= count; i++) {
-        const x = i * stepPx;
-        const y = 100 + Math.sin(x * 0.075) * 14;
-        const pt = { x, y, pressure: 0.5 };
-        if (includeTs) pt.timeStamp = 1000 + i * dtMs;
-        pts.push(pt);
-      }
-      return pts;
-    };
+    prepareSegmentCurve(cCurve, cp0, cp1, cp2, cp3, 20, 0);
+    evalSegmentCurveInto(cOut, cp1, cp2, cCurve, 0.5);
+    assert.ok(Math.abs(cOut.y) < 1e-6, `smoothing=0 must keep exact chord midpoint (got y=${cOut.y})`);
 
-    const evalYAtX = (pts, targetX) => {
-      for (let i = 1; i < pts.length; i++) {
-        if (pts[i].x >= targetX) {
-          const span = Math.max(1e-6, pts[i].x - pts[i - 1].x);
-          const u = (targetX - pts[i - 1].x) / span;
-          return pts[i - 1].y + (pts[i].y - pts[i - 1].y) * u;
-        }
-      }
-      return pts[pts.length - 1].y;
-    };
+    prepareSegmentCurve(cCurve, cp0, cp1, cp2, cp3, 20, 0.5);
+    assert.equal(cCurve.linear, false);
+    evalSegmentCurveInto(cOut, cp1, cp2, cCurve, 0.5);
+    assert.ok(cOut.y < -0.5, `smoothing > 0 spline midpoint must arch smoothly (got y=${cOut.y})`);
 
-    // Compare sparse (~60Hz, 8px) vs dense (~240Hz, 2px) without timeStamp (saved stroke JSON)
-    const sparseSaved = buildGaussianSmoothedPoints(buildArc(8, 16.67, false), 0.50, 'desktop');
-    const denseSaved = buildGaussianSmoothedPoints(buildArc(2, 4.17, false), 0.50, 'desktop');
-    for (const xCheck of [24, 40, 56, 72, 88]) {
-      const diff = Math.abs(evalYAtX(sparseSaved, xCheck) - evalYAtX(denseSaved, xCheck));
-      assert.ok(diff < 0.70, `saved 60Hz vs 240Hz arc Gaussian diverged at x=${xCheck}: ${diff}px`);
+    // Extreme uneven segment ratio: 35px -> 3px -> 38px must never create cusps or loops
+    const p0 = { x: 0, y: 0 };
+    const p1 = { x: 35, y: 0 };
+    const p2 = { x: 38, y: 2 };
+    const p3 = { x: 76, y: 38 };
+    const curve = {};
+    const out = {};
+    prepareSegmentCurve(curve, p0, p1, p2, p3, Math.hypot(3, 2), 0.95);
+    let prevX = p1.x;
+    for (let i = 1; i <= 8; i++) {
+      evalSegmentCurveInto(out, p1, p2, curve, i / 8);
+      assert.ok(out.x >= prevX - 0.05 && out.x <= p2.x + 0.3, `monotonic non-looping x (got ${out.x} vs prev ${prevX})`);
+      assert.ok(out.y >= -0.4 && out.y <= 2.4, `bounded centripetal y (got ${out.y})`);
+      prevX = out.x;
     }
-
-    // Compare sparse (60Hz) vs dense (240Hz) WITH timeStamps
-    const sparseTimed = buildGaussianSmoothedPoints(buildArc(8, 16.67, true), 0.50, 'desktop');
-    const denseTimed = buildGaussianSmoothedPoints(buildArc(2, 4.17, true), 0.50, 'desktop');
-    for (const xCheck of [24, 40, 56, 72, 88]) {
-      const diff = Math.abs(evalYAtX(sparseTimed, xCheck) - evalYAtX(denseTimed, xCheck));
-      assert.ok(diff < 0.70, `timed 60Hz vs 240Hz space-time Gaussian diverged at x=${xCheck}: ${diff}px`);
-    }
-
-    // Dense 240Hz 90-degree L-corner (2.5px spacing, 25px legs) preserves vertex via >= 6.5px chord guard
-    const denseL = [];
-    for (let i = 0; i <= 10; i++) {
-      denseL.push({ x: 0, y: i * 2.5, pressure: 0.5, timeStamp: 2000 + i * 4.17 });
-    }
-    for (let i = 1; i <= 10; i++) {
-      denseL.push({ x: i * 2.5, y: 25, pressure: 0.5, timeStamp: 2041.7 + i * 4.17 });
-    }
-    const smoothedL = buildGaussianSmoothedPoints(denseL, 0.25, 'desktop');
-    const cornerDrift = Math.hypot(smoothedL[10].x - 0, smoothedL[10].y - 25);
-    assert.ok(cornerDrift < 0.65, `dense 240Hz L-corner must remain sharp (drift=${cornerDrift}px)`);
   });
 });
 

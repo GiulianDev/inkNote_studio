@@ -7,7 +7,7 @@
  */
 
 import { distSqPointToSegment } from './arrow-recognition.js';
-import { trimStationaryTail } from '../ink-calibration.js';
+import { trimStationaryTail } from './line-snap.js';
 import { getDeviceProfile } from '../../platform/profiles/index.js';
 import { cleanIosShapePoints } from '../../platform/profiles/ios.js';
 

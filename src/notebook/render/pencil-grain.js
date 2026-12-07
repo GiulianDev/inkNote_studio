@@ -13,7 +13,7 @@ import {
 import { state } from '../../shared/core/state.js';
 import { parseHexRgb } from './canvas-helpers.js';
 import { fastHypot } from '../../shared/core/helpers.js';
-import { computeTiltNorm } from '../tools/ink-calibration.js';
+import { computeTiltNorm } from '../tools/ink/pen-style.js';
 import { getPenCapabilities } from '../platform/profiles/index.js';
 import { createCanvasSurface } from './canvas-factory.js';
 

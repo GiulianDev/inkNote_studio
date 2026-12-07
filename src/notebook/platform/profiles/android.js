@@ -2,7 +2,7 @@
  * @module notebook/platform/profiles/android
  *
  * Profilo Android / Chrome / WebView tarato per tablet e stilo attivi (S Pen, USI, MPP):
- *   - Rendering a nastro continuo singolo (zero trapezi/giunti a gradini) + smoothPressurePass
+ *   - Rendering incrementale unificato per live ink + tratto finale unificato + smoothPressurePass
  *   - Deduplica sub-pixel per stili 240/360 Hz (S Pen) adattiva allo zoom e 120 Hz
  *   - HiDPI sbloccato per overlay e zoom (display Android 2x–2.6x)
  *   - Stabilizzazione d'atterraggio, cattura filtrata di `pointerup` e pulizia micro-ganci
@@ -63,7 +63,8 @@ export const androidProfile = Object.freeze({
   rendering: Object.freeze({
     alwaysJoinThinSegments: true,
     jointMinWidthThresholdPx: 0,
-    useContinuousRibbon: true,
+    useContinuousRibbon: false,
+    redrawActiveStrokeOnOverlay: false,
     nibTangentMinSpanPx: 5,
     smoothPressurePass: true,
     scratchMaxDim: 3200,

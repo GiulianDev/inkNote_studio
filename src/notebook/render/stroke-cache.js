@@ -18,7 +18,7 @@ import {
   computeStrokeBitmapSpec,
   renderStrokeOntoSurface
 } from './stroke-bitmap-core.js';
-import { normalizeSmoothingAlgorithm, DEFAULT_SMOOTHING_ALGORITHM } from './post-smoothing.js';
+import { normalizeSmoothingAlgorithm, DEFAULT_SMOOTHING_ALGORITHM } from '../tools/filters/post-smoothing.js';
 
 export { isStrokeCacheable, computeStrokeBitmapSpec };
 

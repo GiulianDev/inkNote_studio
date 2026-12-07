@@ -19,12 +19,12 @@ import { getDeviceProfile, getPenCapabilities, recordPenCapabilityEvent } from '
 import {
   getPressureParams,
   normalizePenPressure,
-  createStrokeStabilizer,
   samplePressureCurve,
   extractEventTilt,
   computeTiltNorm,
   computeDirectionalNibFactor
-} from './ink-calibration.js';
+} from './ink/pen-style.js';
+import { createStrokeStabilizer } from './filters/live-stabilizer.js';
 
 const PRESSURE_KEYS = new Set([
   'pressureSensitivity',
@@ -165,7 +165,8 @@ function _onPressureTestMove(e) {
       _pressureFallback: isFallback,
       timeStamp: ev.timeStamp || performance.now()
     }, {
-      smoothing: state.smoothing,
+      stabilization: state.stabilization,
+      lazyString: !!state.lazyString,
       scale: 1.0
     });
     if (!filtered.accepted) continue;

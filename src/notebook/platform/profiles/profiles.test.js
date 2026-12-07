@@ -59,8 +59,8 @@ describe('platform profiles registry & Surface/iPadOS/Android separation', () =>
     assert.equal(desktopProfile.pressure.minRenderWidthPx, 0.22);
     assert.equal(desktopProfile.rendering.alwaysJoinThinSegments, true);
     assert.equal(desktopProfile.rendering.jointMinWidthThresholdPx, 0);
-    assert.equal(desktopProfile.rendering.useContinuousRibbon, true);
-    assert.equal(desktopProfile.rendering.redrawActiveStrokeOnOverlay, true);
+    assert.equal(desktopProfile.rendering.useContinuousRibbon, false);
+    assert.equal(desktopProfile.rendering.redrawActiveStrokeOnOverlay, false);
     assert.equal(desktopProfile.rendering.redrawActiveMaxPoints, 220);
     assert.equal(desktopProfile.rendering.redrawActiveMaxPixels, 1_200_000);
     assert.equal(desktopProfile.rendering.nibTangentMinSpanPx, 5);
@@ -111,11 +111,11 @@ describe('platform profiles registry & Surface/iPadOS/Android separation', () =>
     assert.equal(iosProfile.input.shouldIgnoreUnpressedPenMove(zeroMoveOtherPen, activeState), true);
   });
 
-  it('configures iOS continuous ribbon, safe pointerup filtering, and anti-smudge cleaners', () => {
+  it('configures iOS unified incremental live rendering, safe pointerup filtering, and anti-smudge cleaners', () => {
     assert.equal(iosProfile.rendering.alwaysJoinThinSegments, true);
     assert.equal(iosProfile.rendering.jointMinWidthThresholdPx, 0);
-    assert.equal(iosProfile.rendering.useContinuousRibbon, true);
-    assert.equal(iosProfile.rendering.redrawActiveStrokeOnOverlay, true);
+    assert.equal(iosProfile.rendering.useContinuousRibbon, false);
+    assert.equal(iosProfile.rendering.redrawActiveStrokeOnOverlay, false);
     assert.equal(iosProfile.rendering.predictionDpr, 2);
     assert.equal(iosProfile.pressure.minRenderWidthPx, 0.30);
     assert.equal(iosProfile.input.capturePointerUpEndpoint, true);
@@ -249,8 +249,9 @@ describe('platform profiles registry & Surface/iPadOS/Android separation', () =>
     assert.ok(holdRes.end.x - holdRes.start.x >= 140);
   });
 
-  it('brings Android profile to parity with continuous ribbon, HiDPI caps, sub-pixel dedup, cleaners, and RDP shape snap', () => {
-    assert.equal(androidProfile.rendering.useContinuousRibbon, true);
+  it('brings Android profile to parity with unified incremental live rendering, HiDPI caps, sub-pixel dedup, cleaners, and RDP shape snap', () => {
+    assert.equal(androidProfile.rendering.useContinuousRibbon, false);
+    assert.equal(androidProfile.rendering.redrawActiveStrokeOnOverlay, false);
     assert.equal(androidProfile.rendering.smoothPressurePass, true);
     assert.ok(androidProfile.rendering.nibTangentMinSpanPx >= 4);
     assert.equal(androidProfile.rendering.maxOverlayDpr, 2.5);

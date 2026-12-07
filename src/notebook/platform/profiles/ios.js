@@ -5,7 +5,7 @@
  *   - Filtro anti-hover in chiusura (`buttons === 0 && pressure === 0` dopo contatto reale) e
  *     cattura controllata di `pointerup` (previene codine/sbavature da sollevamento Apple Pencil Pro)
  *   - Stabilizzazione iniziale d'atterraggio e filtraggio pressione/spaziale a 120/240Hz
- *   - Rendering a nastro continuo singolo (zero trapezi spezzati/bordi seghettati "pixellati")
+ *   - Rendering incrementale unificato per live ink + tratto finale unificato in PDF/canvas
  *   - DPR Retina adattivo allo zoom, scratch canvas ampio e prediction 2x
  *   - Pre-pulizia non distruttiva testa/coda + ricampionamento uniforme per linee e forme su vetro
  */
@@ -82,8 +82,8 @@ export const iosProfile = Object.freeze({
   rendering: Object.freeze({
     alwaysJoinThinSegments: true,
     jointMinWidthThresholdPx: 0,
-    useContinuousRibbon: true,
-    redrawActiveStrokeOnOverlay: true,
+    useContinuousRibbon: false,
+    redrawActiveStrokeOnOverlay: false,
     redrawActiveMaxPoints: 480,
     redrawActiveMaxPixels: 2_400_000,
     nibTangentMinSpanPx: 6,

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 
 import {
   computeDynamicExitTaper,
-  computeFullStrokePointsAndWidths
+  computeFullStrokePointsAndWidths,
+  drawIncrementalBatch
 } from './stroke-renderer.js';
 
 describe('dynamic exit taper on fountain pen strokes', () => {
@@ -105,5 +106,48 @@ describe('dynamic exit taper on fountain pen strokes', () => {
     assert.equal(arrowRes.smoothness, 0);
     assert.equal(arrowRes.renderPts, chevronPts);
     assert.deepEqual(arrowRes.renderPts[1], { x: 220, y: 200, pressure: 0.5 });
+  });
+
+  it('draws pure linear segments in drawIncrementalBatch (no post-smoothing curves during live writing)', () => {
+    const stroke = {
+      tool: 'marker',
+      color: '#111111',
+      size: 6,
+      opacity: 1,
+      style: 'solid',
+      smoothing: 0.85,
+      smoothingAlgorithm: 'polynomial',
+      points: [
+        { x: 20, y: 80, pressure: 0.5 },
+        { x: 60, y: 40, pressure: 0.5 },
+        { x: 100, y: 80, pressure: 0.5 },
+        { x: 140, y: 40, pressure: 0.5 }
+      ]
+    };
+
+    const paths = [];
+    let current = null;
+    const ctx = {
+      save() {},
+      restore() {},
+      setTransform() {},
+      setLineDash() {},
+      beginPath() { current = []; paths.push(current); },
+      moveTo(x, y) { current.push({ op: 'M', x, y }); },
+      lineTo(x, y) { current.push({ op: 'L', x, y }); },
+      arc(x, y, r) { current.push({ op: 'A', x, y, r }); },
+      closePath() { current.push({ op: 'Z' }); },
+      fill() {}
+    };
+
+    drawIncrementalBatch(ctx, stroke, 1, 1, 0, 0);
+
+    // Polygon pass is the first beginPath(): strictly 3 linear quads (3 moveTo + 9 lineTo), zero spline subdivision
+    assert.ok(paths.length >= 2);
+    const polyOps = paths[0];
+    const quadCount = polyOps.filter((o) => o.op === 'M').length;
+    const lineCount = polyOps.filter((o) => o.op === 'L').length;
+    assert.equal(quadCount, 3, 'live incremental batch must emit exactly 1 linear quad per raw point pair');
+    assert.equal(lineCount, 9, 'live incremental batch must not subdivide segments into Bezier/Catmull-Rom arcs');
   });
 });

@@ -6,7 +6,9 @@ import {
   computeLineAngleDegrees,
   normalizeLineAngleOrigin,
   evaluateLineHoldCandidate,
-  evaluateUltraStraightLineCandidate
+  evaluateUltraStraightLineCandidate,
+  getHoldMoveTolerancePx,
+  trimStationaryTail
 } from './line-snap.js';
 
 function makeLine(x0, y0, x1, y1, count = 20, wobbleAmp = 0) {
@@ -98,6 +100,20 @@ describe('line-snap: hold-to-snap vs strict release auto-snap & H/V hysteresis',
     }
     const res = evaluateLineHoldCandidate(lineWithHold);
     assert.ok(res, 'long iPad hold jitter cluster must not break line hold-to-snap');
+  });
+
+  it('scales hold tolerance inversely with zoom & trims stationary hold jitter tails cleanly', () => {
+    assert.ok(getHoldMoveTolerancePx(0.5) > getHoldMoveTolerancePx(1.5));
+
+    const pts = [];
+    for (let i = 0; i < 12; i++) pts.push({ x: 10 + i * 12, y: 100, pressure: 0.5 });
+    for (let j = 0; j < 36; j++) {
+      pts.push({ x: 142 + (j % 2 === 0 ? 1.5 : -1.5), y: 100 + (j % 3 === 0 ? 1.8 : -1.8), pressure: 0.5 });
+    }
+
+    const trimmed = trimStationaryTail(pts, 5.5);
+    assert.ok(trimmed.length <= 13, `entire stationary hold cluster should be trimmed (got len ${trimmed.length})`);
+    assert.ok(trimmed[trimmed.length - 1].x >= 130);
   });
 });
 

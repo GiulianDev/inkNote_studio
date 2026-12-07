@@ -8,7 +8,6 @@
  */
 
 import { perpendicularRmsDeviationSampled } from './arrow-recognition.js';
-import { trimStationaryTail } from '../ink-calibration.js';
 import { getDeviceProfile } from '../../platform/profiles/index.js';
 
 export const LINE_ANGLE_ENGAGE_DEG  = 4;
@@ -289,4 +288,38 @@ export function buildStraightLinePoints(startPt, endPt) {
     });
   }
   return out;
+}
+
+/**
+ * Calcola la tolleranza di movimento (in coordinate pagina) per considerare la penna "ferma"
+ * durante l'hold-to-snap, adattandola allo zoom corrente.
+ */
+export function getHoldMoveTolerancePx(scale = 1.0, platform = null) {
+  const s = Math.max(0.25, Number.isFinite(scale) ? scale : 1.0);
+  const minHold = platform
+    ? (getDeviceProfile(platform).stabilizer.holdToleranceMinPx || 8)
+    : 8;
+  return Math.max(minHold, (minHold + 2) / s);
+}
+
+/**
+ * Rimuove eventuali micro-punti stazionari accumulati sulla punta finale mentre la mano
+ * era ferma o durante il sollevamento della penna (evita falsi fallimenti in cosTail / closure).
+ */
+export function trimStationaryTail(points, maxClusterRadius = 5.5) {
+  if (!Array.isArray(points) || points.length < 6) return points;
+  const n = points.length;
+  const tip = points[n - 1];
+  const minKeep = 4;
+
+  let cutIdx = n - 1;
+  while (cutIdx > minKeep) {
+    const p = points[cutIdx - 1];
+    const d = Math.hypot(tip.x - p.x, tip.y - p.y);
+    if (d > maxClusterRadius) break;
+    cutIdx--;
+  }
+
+  if (cutIdx >= n - 1) return points;
+  return points.slice(0, cutIdx + 1);
 }

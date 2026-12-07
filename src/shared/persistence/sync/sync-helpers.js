@@ -109,7 +109,7 @@ export function sanitizeToolbarSettingsForCloud(raw) {
   const rawTools = (src.tools && typeof src.tools === 'object') ? src.tools : {};
   const rawText = (src.text && typeof src.text === 'object') ? src.text : {};
 
-  const topSmoothing = _clampInt(src.smoothing, 0, 100, 50);
+  const topSmoothing = _clampInt(src.smoothing, 0, 100, 0);
   const topSmoothingAlgorithm = SYNC_VALID_SMOOTHING_ALGORITHMS.includes(src.smoothingAlgorithm)
     ? src.smoothingAlgorithm
     : 'auto';

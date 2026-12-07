@@ -145,7 +145,7 @@ export const state = {
   /** @type {boolean} effetto cordino / lazy string opzionale sullo stabilizzatore live */
   lazyString: false,
   /** @type {number} 0..1 (frazione dello slider 0..100 arrotondamento post-tratto) */
-  smoothing: 0.5,
+  smoothing: 0,
   /** @type {'auto'|'hybrid'|'polynomial'} algoritmo di arrotondamento post-tratto */
   smoothingAlgorithm: 'auto',
   /** @type {'ruled'|'grid'|'dots'|'blank'} */
