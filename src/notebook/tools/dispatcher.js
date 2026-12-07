@@ -12,7 +12,7 @@
  */
 
 import { state, viewport } from '../../shared/core/state.js';
-import { getDeviceProfile, recordPenCapabilityEvent } from '../platform/profiles/index.js';
+import { getDeviceProfile, getPenCapabilities, recordPenCapabilityEvent } from '../platform/profiles/index.js';
 import { emit } from '../../shared/core/events.js';
 import {
   getCanvasCoords, invalidateStrokeRect, resetPointPool,
@@ -232,7 +232,9 @@ export function handlePointerDown(e, pageData) {
     return;
   }
 
-  recordPenCapabilityEvent(e);
+  if (e.pointerType === 'pen' || e.pointerType === 'eraser') {
+    recordPenCapabilityEvent(e);
+  }
   const penEraser = isPenEraser(e);
 
   if (penEraser || state.activeTool === 'eraser') {
@@ -402,7 +404,10 @@ export function handlePointerMove(e, pageData) {
   if (!isTextToolGesture && !isLassoTouchGesture && palmCheck && !isPenLike) return;
   if (viewport.isPanning || viewport.isPinching) return;
 
-  recordPenCapabilityEvent(e);
+  if ((e.pointerType === 'pen' || e.pointerType === 'eraser') &&
+      (state.isDrawing || e.buttons > 0 || (Number.isFinite(e.pressure) && e.pressure > 0) || !getPenCapabilities().hoverSupported)) {
+    recordPenCapabilityEvent(e);
+  }
   // Fix A.1: ignora hover durante stroke attivo secondo il profilo dispositivo
   const profile = getDeviceProfile(state.platform?.family);
   if (state.isDrawing && profile.input.shouldIgnoreUnpressedPenMove(e, state)) return;
@@ -473,6 +478,10 @@ export function handlePointerUp(e, pageData) {
   const isPenLike = e.pointerType === 'pen' || e.pointerType === 'eraser' || state._penEraserActive;
   if (!isTextToolGesture && !isLassoTouchGesture && palmCheck && !isPenLike) return;
   if (e.pointerId !== state.currentPointerId) return;
+
+  if (e.pointerType === 'pen' || e.pointerType === 'eraser') {
+    recordPenCapabilityEvent(e);
+  }
 
   if (isTextToolGesture) {
     try { pageData.wrapper.releasePointerCapture(e.pointerId); } catch {}
@@ -611,6 +620,10 @@ export function handlePointerCancel(e, pageData) {
   });
 
   if (action === 'ignore') return;
+
+  if (e && (e.pointerType === 'pen' || e.pointerType === 'eraser')) {
+    recordPenCapabilityEvent(e);
+  }
 
   if (e && e.pointerId != null && pageData.wrapper) {
     try { pageData.wrapper.releasePointerCapture(e.pointerId); } catch {}

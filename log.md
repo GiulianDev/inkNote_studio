@@ -1,5 +1,13 @@
 # InkNote Studio — Changelog
 
+## v0.5.21 — 2026-12-07
+- **Ottimizzazione zero-alloc e snapshot throttled per `getPenCapabilities()` (`capabilities.js`, `dispatcher.js`, `platform/profiles/index.js`)**:
+  - Sostituiti gli array dinamici con `.shift()` e `pressureSamples` in `createPenCapabilityTracker` (`src/notebook/platform/profiles/capabilities.js`) con buffer circolari preallocati `Float64Array` (`_ringPush` in `O(1)` senza allocazioni) e calcolo mediana zero-GC tramite buffer scratch preallocato con insertion sort in-place (`_ringMedian`).
+  - Eliminato il ricalcolo/allocazione dello snapshot ad ogni `pointermove` e ad ogni tick `rAF` (`recordPointerEvent` non invoca più `getSnapshot()` durante i move; `_cachedSnapshot` viene aggiornato in modalità piggyback/throttled ogni `14` campioni oppure ai confini `pointerdown` / `pointerup` / `pointercancel`, oltre ai primi `3` frame rAF e al primo rilevamento di hover/tilt).
+  - Ottimizzato `src/notebook/tools/dispatcher.js` per registrare la telemetria solo su eventi stilo (`pen` / `eraser`), evitare chiamate ridondanti durante l'hover continuo a penna sollevata una volta rilevato `hoverSupported`, e chiudere/aggiornare in modo sicuro anche su `pointerup` e `pointercancel` (senza falsi positivi di `hoverSupported` al rilascio).
+- **Documentazione, Test & Release `v0.5.21` (`ALGORITMO_SCRITTURA.md`, `capabilities.test.js`, `package.json`, `scripts/sync-release.mjs`)**:
+  - Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti test di regressione per wrap-around circolare e throttling in `src/notebook/platform/profiles/capabilities.test.js`, e allineata la versione `0.5.21` su Web e Desktop Tauri.
+
 ## v0.5.20 — 2026-12-07
 - **Ricalibrazione graduata del filtro LIVE «Stabilizzazione live» ed «Effetto cordino» (`live-stabilizer.js`, `ink.js`, `tool-shared.js`, `ios.js`, `toolbar.html`)**:
   - Ridotto il tetto massimo dello slider (`100%`) ai parametri del precedente `60%` (`minCutoff: 7.20 Hz`, `beta: 0.132`, `fastSlope: 0.12`, `lazyRadius: 7.20 px / zoom`, `baseDeadzone: 0.115 px`, `minDeadzonePx` iOS fino a `0.70 px`), eliminando la fascia alta troppo aggressiva e inutilizzabile.

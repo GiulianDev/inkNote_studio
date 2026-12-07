@@ -163,4 +163,89 @@ describe('platform capabilities: refresh tier, dynamic vs flat pressure, hover &
     assert.ok(Math.abs(anchor.x - 10.2) < 1e-6);
     assert.ok(Math.abs(anchor.pressure - 0.46) < 1e-6);
   });
+
+  it('uses zero-shift circular buffers and throttles snapshot recomputation between pointerdown/pointerup', () => {
+    const tracker = createPenCapabilityTracker({ maxSamples: 8, refreshInterval: 14 });
+
+    // Seed first 3 frame intervals so 120Hz display tier locks in at startup
+    tracker.recordFrameInterval(8.33);
+    tracker.recordFrameInterval(8.33);
+    tracker.recordFrameInterval(8.33);
+
+    // Non-pen events must not even touch getCoalescedEvents()
+    let coalescedCalls = 0;
+    tracker.recordPointerEvent({
+      type: 'pointermove',
+      pointerType: 'mouse',
+      pointerId: 9,
+      buttons: 1,
+      pressure: 0.5,
+      getCoalescedEvents() { coalescedCalls++; return []; }
+    });
+    assert.equal(coalescedCalls, 0);
+
+    // pointerdown refreshes snapshot once
+    const downSnap = tracker.recordPointerEvent({
+      type: 'pointerdown',
+      pointerType: 'pen',
+      pointerId: 1,
+      buttons: 1,
+      pressure: 0.25,
+      timeStamp: 1000
+    });
+    assert.equal(downSnap.refreshTier, 'promotion');
+    assert.equal(downSnap.hoverSupported, false);
+    assert.equal(downSnap.sampleCount, 1);
+
+    // First 6 pointermoves + 6 frame intervals (12 samples < 14) must reuse exact cached snapshot
+    for (let i = 1; i <= 6; i++) {
+      const moveRet = tracker.recordPointerEvent({
+        type: 'pointermove',
+        pointerType: 'pen',
+        pointerId: 1,
+        buttons: 1,
+        pressure: 0.25 + i * 0.03,
+        timeStamp: 1000 + i * 8.33
+      });
+      tracker.recordFrameInterval(8.33);
+      assert.equal(moveRet, downSnap, 'pointermove must not rebuild snapshot mid-stroke');
+      assert.equal(tracker.getSnapshot(), downSnap, 'getSnapshot stays O(1) before refreshInterval');
+    }
+
+    // Two more samples reach refreshInterval=14 -> piggyback refresh triggers once
+    tracker.recordPointerEvent({
+      type: 'pointermove',
+      pointerType: 'pen',
+      pointerId: 1,
+      buttons: 1,
+      pressure: 0.50,
+      timeStamp: 1000 + 7 * 8.33
+    });
+    tracker.recordFrameInterval(8.33);
+    const piggySnap = tracker.getSnapshot();
+    assert.notEqual(piggySnap, downSnap);
+    assert.equal(piggySnap.sampleCount, 8);
+    assert.equal(tracker.getSnapshot(), piggySnap);
+
+    // pointerup with buttons=0, pressure=0 updates snapshot cleanly AND never falsely marks hoverSupported
+    const upSnap = tracker.recordPointerEvent({
+      type: 'pointerup',
+      pointerType: 'pen',
+      pointerId: 1,
+      buttons: 0,
+      pressure: 0,
+      timeStamp: 1000 + 8 * 8.33
+    });
+    assert.notEqual(upSnap, piggySnap);
+    assert.equal(upSnap.hoverSupported, false, 'pointerup must never falsely enable hoverSupported');
+
+    // Ring buffer wrap-around (> maxSamples=8): overwrite 8.33ms history with 16.67ms samples
+    for (let i = 0; i < 12; i++) {
+      tracker.recordFrameInterval(16.67);
+    }
+    const wrappedSnap = tracker.getSnapshot({ force: true });
+    assert.equal(wrappedSnap.refreshTier, 'standard');
+    assert.ok(Math.abs(wrappedSnap.frameMedianDtMs - 16.67) < 0.01);
+  });
 });
+

@@ -76,8 +76,8 @@ export function recordDisplayFrameInterval(dtMs) {
   _penCapabilityTracker.recordFrameInterval(dtMs);
 }
 
-export function getPenCapabilities() {
-  return _penCapabilityTracker.getSnapshot();
+export function getPenCapabilities(opts) {
+  return _penCapabilityTracker.getSnapshot(opts);
 }
 
 export function resetPenCapabilities() {

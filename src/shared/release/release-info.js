@@ -2,20 +2,32 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.20",
-  "builtAt": "2026-12-07T13:21:00.315Z",
+  "version": "0.5.21",
+  "builtAt": "2026-12-07T13:49:16.827Z",
   "date": "2026-12-07",
   "currentNotes": [
-    "**Ricalibrazione graduata del filtro LIVE «Stabilizzazione live» ed «Effetto cordino» (`live-stabilizer.js`, `ink.js`, `tool-shared.js`, `ios.js`, `toolbar.html`)**:",
-    "Ridotto il tetto massimo dello slider (`100%`) ai parametri del precedente `60%` (`minCutoff: 7.20 Hz`, `beta: 0.132`, `fastSlope: 0.12`, `lazyRadius: 7.20 px / zoom`, `baseDeadzone: 0.115 px`, `minDeadzonePx` iOS fino a `0.70 px`), eliminando la fascia alta troppo aggressiva e inutilizzabile.",
-    "Reso impercettibile e progressivo il passaggio da `0` a `1` aumentando la risoluzione sui bassi valori: `minCutoff` parte quasi trasparente a `95.0 Hz` (`beta: 2.10`), rimosso il pavimento fisso iniziale da `0.05 px` sul cordino (`lazyRadius` parte da `~0.002 px` a `1%` con esponente `1.55`), spostata a destra la curva Hill stazionaria (`k = 0.19`, esponente `2.6`) e scalata progressivamente `landingStabilizePx` da `0` a `25%` (`tool-shared.js`).",
-    "Introdotto `shouldSuspendPredictionForLazyString` (`ink.js`, `live-stabilizer.js`): con **Effetto cordino** attivo, `.prediction-canvas` resta attiva nei valori minimi e viene sospesa solo quando il raggio su schermo supera `0.35 px`, azzerando lo scatto di latenza al valore `1`.",
-    "**Documentazione, Test & Release `v0.5.20` (`ALGORITMO_SCRITTURA.md`, `live-stabilizer.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
-    "Aggiornato `ALGORITMO_SCRITTURA.md`, estesi i test unitari in `src/notebook/tools/filters/live-stabilizer.test.js` e sincronizzata la versione `0.5.20` su Web e Desktop Tauri."
+    "**Ottimizzazione zero-alloc e snapshot throttled per `getPenCapabilities()` (`capabilities.js`, `dispatcher.js`, `platform/profiles/index.js`)**:",
+    "Sostituiti gli array dinamici con `.shift()` e `pressureSamples` in `createPenCapabilityTracker` (`src/notebook/platform/profiles/capabilities.js`) con buffer circolari preallocati `Float64Array` (`_ringPush` in `O(1)` senza allocazioni) e calcolo mediana zero-GC tramite buffer scratch preallocato con insertion sort in-place (`_ringMedian`).",
+    "Eliminato il ricalcolo/allocazione dello snapshot ad ogni `pointermove` e ad ogni tick `rAF` (`recordPointerEvent` non invoca più `getSnapshot()` durante i move; `_cachedSnapshot` viene aggiornato in modalità piggyback/throttled ogni `14` campioni oppure ai confini `pointerdown` / `pointerup` / `pointercancel`, oltre ai primi `3` frame rAF e al primo rilevamento di hover/tilt).",
+    "Ottimizzato `src/notebook/tools/dispatcher.js` per registrare la telemetria solo su eventi stilo (`pen` / `eraser`), evitare chiamate ridondanti durante l'hover continuo a penna sollevata una volta rilevato `hoverSupported`, e chiudere/aggiornare in modo sicuro anche su `pointerup` e `pointercancel` (senza falsi positivi di `hoverSupported` al rilascio).",
+    "**Documentazione, Test & Release `v0.5.21` (`ALGORITMO_SCRITTURA.md`, `capabilities.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti test di regressione per wrap-around circolare e throttling in `src/notebook/platform/profiles/capabilities.test.js`, e allineata la versione `0.5.21` su Web e Desktop Tauri."
   ],
-  "notesSourceVersion": "0.5.20",
+  "notesSourceVersion": "0.5.21",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.21",
+      "date": "2026-12-07",
+      "items": [
+        "**Ottimizzazione zero-alloc e snapshot throttled per `getPenCapabilities()` (`capabilities.js`, `dispatcher.js`, `platform/profiles/index.js`)**:",
+        "Sostituiti gli array dinamici con `.shift()` e `pressureSamples` in `createPenCapabilityTracker` (`src/notebook/platform/profiles/capabilities.js`) con buffer circolari preallocati `Float64Array` (`_ringPush` in `O(1)` senza allocazioni) e calcolo mediana zero-GC tramite buffer scratch preallocato con insertion sort in-place (`_ringMedian`).",
+        "Eliminato il ricalcolo/allocazione dello snapshot ad ogni `pointermove` e ad ogni tick `rAF` (`recordPointerEvent` non invoca più `getSnapshot()` durante i move; `_cachedSnapshot` viene aggiornato in modalità piggyback/throttled ogni `14` campioni oppure ai confini `pointerdown` / `pointerup` / `pointercancel`, oltre ai primi `3` frame rAF e al primo rilevamento di hover/tilt).",
+        "Ottimizzato `src/notebook/tools/dispatcher.js` per registrare la telemetria solo su eventi stilo (`pen` / `eraser`), evitare chiamate ridondanti durante l'hover continuo a penna sollevata una volta rilevato `hoverSupported`, e chiudere/aggiornare in modo sicuro anche su `pointerup` e `pointercancel` (senza falsi positivi di `hoverSupported` al rilascio).",
+        "**Documentazione, Test & Release `v0.5.21` (`ALGORITMO_SCRITTURA.md`, `capabilities.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti test di regressione per wrap-around circolare e throttling in `src/notebook/platform/profiles/capabilities.test.js`, e allineata la versione `0.5.21` su Web e Desktop Tauri."
+      ]
+    },
     {
       "version": "0.5.20",
       "date": "2026-12-07",

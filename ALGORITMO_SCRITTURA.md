@@ -1,4 +1,4 @@
-# Algoritmo di scrittura in InkNote Studio (`v0.5.20`)
+# Algoritmo di scrittura in InkNote Studio (`v0.5.21`)
 
 Questo documento è la guida di riferimento dell'intera pipeline di scrittura a mano libera in InkNote Studio: spiega prima **in breve il flusso completo del segnale**, poi entra nel dettaglio dei tre pilastri operativi (**lettura dati grezzi**, **filtraggio geometrico** e **resa naturale dell'inchiostro in base alla pressione**), chiarendo **esattamente quali file e funzioni** intervengono in ogni passaggio per rendere semplici e sicure le modifiche future.
 
@@ -57,7 +57,7 @@ Quando la punta dello stilo tocca il foglio e si muove fino al sollevamento, il 
 | Fase | Cosa succede al segnale | File coinvolti | Funzioni / Costanti chiave |
 |---|---|---|---|
 | **1. Cattura input** | Ricezione eventi, palm rejection, anti-hover (`pointerrawupdate` condizionato al profilo, disattivato in `v0.5.11`) | `src/notebook/tools/dispatcher.js`<br>`src/notebook/tools/raw-pointer-helpers.js`<br>`src/notebook/tools/pointer-cancel-helpers.js` | `attachPointerListeners`, `handlePointerDown`, `handlePointerMove`, `handlePointerRawUpdate`, `extractPointerEventsBatch`, `filterUnseenPointerMoveEvents` |
-| **2. Dati grezzi & Telemetria** | Proiezione su foglio A4, tilt, pool oggetti, telemetria Hz/quantizzazione | `src/notebook/tools/pointer-utils.js`<br>`src/notebook/platform/profiles/capabilities.js` | `getCanvasCoords`, `getCanvasRect`, `isPenEraser`, `createPenCapabilityTracker` |
+| **2. Dati grezzi & Telemetria** | Proiezione su foglio A4, tilt, pool oggetti, telemetria Hz/quantizzazione su buffer circolari `Float64Array` con snapshot throttled (~14 campioni o `down`/`up`) | `src/notebook/tools/pointer-utils.js`<br>`src/notebook/platform/profiles/capabilities.js` | `getCanvasCoords`, `getCanvasRect`, `isPenEraser`, `createPenCapabilityTracker` |
 | **3. Deduplica pura** | Scarto punti duplicati/troppo vicini senza spostare `(x, y)` | `src/notebook/tools/filters/dedup.js`<br>`src/notebook/tools/ink.js` | `getZoomAwareDedupMinDistPx`, `shouldDiscardDedupPoint`, `moveInkStroke` |
 | **4a. Preview istantanea** | Ponte `bridgePoints` + predizione su `predictionCanvas` (lineare sotto `0.5%`, conica/cinematica sopra `0.5%`, sospesa col cordino solo quando il raggio su schermo `>= 0.35 px`) | `src/notebook/render/prediction.js`<br>`src/notebook/tools/ink.js` | `drawPredictions`, `computePredictionPolylinePoints`, `computeKinematicPredictionPoints`, `shouldSuspendPredictionForLazyString`, `moveInkStroke` |
 | **4b. Filtro LIVE** | Smorzamento geometrico (solo XY) dei micro-tremori con soglie abbassate e tetto all'ex `60%` (One Euro 2D + Cordino opzionale a rampa zero-gradino) | `src/notebook/tools/filters/live-stabilizer.js`<br>`src/notebook/tools/tool-shared.js` | `getStabilizerParams`, `shouldSuspendPredictionForLazyString`, `createStrokeStabilizer`, `filterPoint`, `flushTail`, `_processPointerPoint` |
@@ -83,6 +83,9 @@ Tutta la fase di lettura hardware mira a non perdere alcun campione ad alta freq
 4. **Sottocampionamento `getCoalescedEvents()` & `pointerrawupdate` condizionale (`raw-pointer-helpers.js`, `dispatcher.js`, `ink.js`)**:
    - In **`v0.5.11`** tutti i profili attivi (`desktopProfile`, `iosProfile`, `androidProfile`) hanno `useRawPointerUpdate: false`: `dispatcher.js` non aggancia il listener `pointerrawupdate`, evitando l'overhead di eventi DOM extra tra un frame e l'altro e prevenendo scarti per `timeStamp` sui campioni coalesced veloci (`_lastRawTimeStamp` / `filterUnseenPointerMoveEvents`).
    - `handlePointerMove` legge comunque `e.getCoalescedEvents()` tramite `extractPointerEventsBatch`, acquisendo in un unico passaggio per frame tutti i sub-campioni generati dal digitalizzatore tra un VSync e l'altro. (Gli helper `raw-pointer-helpers.js` restano disponibili e coperti da test dietro flag `useRawPointerUpdate`).
+5. **Telemetria hardware a zero allocazioni (`capabilities.js`, `dispatcher.js`)**:
+   - `dispatcher.js` invoca `recordPenCapabilityEvent(e)` solo per eventi `pen`/`eraser`, saltando gli eventi di hover ripetuti una volta rilevato `hoverSupported` e forzando l'aggiornamento ai confini `pointerdown` / `pointerup` / `pointercancel`.
+   - `createPenCapabilityTracker` (`capabilities.js`) usa buffer circolari preallocati su `Float64Array` (nessun `arr.shift()`, nessun `.slice().sort()`) e ricalcola `_cachedSnapshot` tramite insertion sort in-place zero-GC solo in modo throttled/piggyback ogni `14` campioni o ai confini `pointerdown`/`pointerup`, anziché ad ogni `pointermove` o tick `rAF` (fino a `240 Hz`).
 
 ### 2.2 Conversione in coordinate logiche e struttura punto grezzo (`src/notebook/tools/pointer-utils.js`)
 La funzione **`getCanvasCoords(e, canvas, fallbackPointerType)`** trasforma ogni singolo `PointerEvent` in un oggetto punto riutilizzato dal pool `_pointPool` (max `2000` elementi per zero-GC):

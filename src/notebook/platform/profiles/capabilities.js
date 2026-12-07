@@ -8,13 +8,52 @@
  * presenza di hover e tilt) senza introdurre lag o allocazioni nel percorso caldo.
  */
 
-function _median(values) {
-  if (!Array.isArray(values) || values.length === 0) return null;
-  const sorted = values.slice().sort((a, b) => a - b);
-  const mid = sorted.length >> 1;
-  return sorted.length % 2 === 1
-    ? sorted[mid]
-    : (sorted[mid - 1] + sorted[mid]) * 0.5;
+function _createFloatRing(capacity) {
+  const cap = Math.max(1, capacity | 0);
+  return {
+    buf: new Float64Array(cap),
+    cap,
+    head: 0,
+    count: 0
+  };
+}
+
+function _ringPush(ring, value) {
+  ring.buf[ring.head] = value;
+  ring.head = (ring.head + 1) % ring.cap;
+  if (ring.count < ring.cap) ring.count++;
+}
+
+function _ringClear(ring) {
+  ring.head = 0;
+  ring.count = 0;
+}
+
+function _ringMedian(ring, scratch) {
+  const n = ring.count;
+  if (n === 0) return null;
+  const buf = ring.buf;
+  for (let i = 0; i < n; i++) {
+    scratch[i] = buf[i];
+  }
+  if (n <= 64) {
+    // Insertion sort in-place su Float64Array preallocato: zero allocazioni e zero closure
+    for (let i = 1; i < n; i++) {
+      const x = scratch[i];
+      let j = i - 1;
+      while (j >= 0 && scratch[j] > x) {
+        scratch[j + 1] = scratch[j];
+        j--;
+      }
+      scratch[j + 1] = x;
+    }
+  } else {
+    scratch.subarray(0, n).sort();
+  }
+  const mid = n >> 1;
+  return (n & 1) === 1
+    ? scratch[mid]
+    : (scratch[mid - 1] + scratch[mid]) * 0.5;
 }
 
 /**
@@ -70,13 +109,17 @@ export function classifyPressureResolution({
 
 /**
  * Crea un tracker leggero e puro della telemetria penna/display durante la sessione.
- * Mantiene uno snapshot in cache invalidato lazy così `getSnapshot()` costa O(1)
- * e zero allocazioni nei loop di campionamento/rendering (zero impatto su Surface Go 1).
+ * Usa buffer circolari preallocati (zero `.shift()`, zero allocazioni nel hot path)
+ * e ricalcola `_cachedSnapshot` in modo throttled/piggyback ogni `refreshInterval`
+ * campioni (default 14) o ai confini `pointerdown`/`pointerup`, evitando ordinamenti
+ * e allocazioni a 60–240 Hz su ogni `pointermove` o tick `rAF`.
  */
-export function createPenCapabilityTracker({ maxSamples = 64 } = {}) {
-  const pointerDtWindow = [];
-  const frameDtWindow = [];
-  const pressureSamples = [];
+export function createPenCapabilityTracker({ maxSamples = 64, refreshInterval = 14 } = {}) {
+  const cap = Math.max(1, maxSamples | 0);
+  const refreshStep = Math.max(1, refreshInterval | 0);
+  const pointerDtRing = _createFloatRing(cap);
+  const frameDtRing = _createFloatRing(cap);
+  const _sortScratch = new Float64Array(cap);
 
   let lastPointerTs = 0;
   let lastPointerId = null;
@@ -93,18 +136,19 @@ export function createPenCapabilityTracker({ maxSamples = 64 } = {}) {
   let pressureDeltaCount = 0;
   let fineStepCount = 0;
 
-  let _dirty = true;
+  let _dirty = false;
+  let _forceRefresh = false;
+  let _samplesSinceRefresh = 0;
   let _cachedSnapshot = null;
-
-  function _pushBounded(arr, value) {
-    arr.push(value);
-    if (arr.length > maxSamples) arr.shift();
-  }
 
   function recordFrameInterval(dtMs) {
     if (!Number.isFinite(dtMs) || dtMs < 2 || dtMs > 45) return;
-    _pushBounded(frameDtWindow, dtMs);
+    _ringPush(frameDtRing, dtMs);
     _dirty = true;
+    _samplesSinceRefresh++;
+    if (frameDtRing.count <= 3 && (_cachedSnapshot === null || _cachedSnapshot.frameMedianDtMs === null)) {
+      _forceRefresh = true;
+    }
   }
 
   function _recordSingleEvent(ev, isCoalesced = false) {
@@ -112,12 +156,15 @@ export function createPenCapabilityTracker({ maxSamples = 64 } = {}) {
     const pType = ev.pointerType;
     if (pType !== 'pen' && pType !== 'eraser') return;
 
+    let changed = false;
+
     const ts = Number.isFinite(ev.timeStamp) ? ev.timeStamp : 0;
     const pid = ev.pointerId ?? null;
     if (ts > 0 && lastPointerTs > 0 && pid === lastPointerId) {
       const dt = ts - lastPointerTs;
       if (dt >= 1.5 && dt <= 45) {
-        _pushBounded(pointerDtWindow, dt);
+        _ringPush(pointerDtRing, dt);
+        changed = true;
       }
     }
     if (ts > 0) {
@@ -128,16 +175,20 @@ export function createPenCapabilityTracker({ maxSamples = 64 } = {}) {
     const rawP = Number.isFinite(ev.pressure) ? ev.pressure : 0;
     const buttons = typeof ev.buttons === 'number' ? ev.buttons : 0;
 
-    // Hover penna reale: pointermove penna con buttons===0 e pressure===0 fuori contatto
-    if (!isCoalesced && buttons === 0 && rawP <= 0) {
-      hoverSupported = true;
+    // Hover penna reale: solo pointermove fuori contatto (mai pointerup)
+    if ((!ev.type || ev.type === 'pointermove') && !isCoalesced && buttons === 0 && rawP <= 0) {
+      if (!hoverSupported) {
+        hoverSupported = true;
+        _forceRefresh = true;
+        changed = true;
+      }
       prevActivePressure = null;
     }
 
     if ((buttons > 0 || rawP > 0) && rawP > 0) {
       totalPenSamples++;
       penMovesSinceDown++;
-      _pushBounded(pressureSamples, rawP);
+      changed = true;
       if (rawP < pMin) pMin = rawP;
       if (rawP > pMax) pMax = rawP;
 
@@ -153,41 +204,64 @@ export function createPenCapabilityTracker({ maxSamples = 64 } = {}) {
       prevActivePointerId = pid;
     }
 
-    const tx = Number.isFinite(ev.tiltX) ? ev.tiltX : 0;
-    const ty = Number.isFinite(ev.tiltY) ? ev.tiltY : 0;
-    const hasAlt = Number.isFinite(ev.altitudeAngle) && ev.altitudeAngle >= 0 && ev.altitudeAngle < Math.PI / 2 - 0.02;
-    if (Math.abs(tx) > 0.5 || Math.abs(ty) > 0.5 || hasAlt) {
-      hasTilt = true;
+    if (!hasTilt) {
+      const tx = Number.isFinite(ev.tiltX) ? ev.tiltX : 0;
+      const ty = Number.isFinite(ev.tiltY) ? ev.tiltY : 0;
+      const hasAlt = Number.isFinite(ev.altitudeAngle) && ev.altitudeAngle >= 0 && ev.altitudeAngle < Math.PI / 2 - 0.02;
+      if (Math.abs(tx) > 0.5 || Math.abs(ty) > 0.5 || hasAlt) {
+        hasTilt = true;
+        _forceRefresh = true;
+        changed = true;
+      }
     }
-    _dirty = true;
+
+    if (changed) {
+      _dirty = true;
+      _samplesSinceRefresh++;
+    }
   }
 
   function recordPointerEvent(e) {
-    if (!e) return null;
-    if (e.type === 'pointerdown') {
-      penMovesSinceDown = 0;
+    if (!e) return _cachedSnapshot;
+    const pType = e.pointerType;
+    if (pType !== 'pen' && pType !== 'eraser') return _cachedSnapshot;
+
+    const isDown = e.type === 'pointerdown';
+    const isUp = e.type === 'pointerup' || e.type === 'pointercancel';
+    if (isDown) {
+      if (penMovesSinceDown !== 0) {
+        penMovesSinceDown = 0;
+        _dirty = true;
+      }
+      prevActivePressure = null;
+    } else if (isUp) {
       prevActivePressure = null;
     }
+
     if (typeof e.getCoalescedEvents === 'function') {
       const coalesced = e.getCoalescedEvents();
       if (Array.isArray(coalesced) && coalesced.length > 0) {
         for (let i = 0; i < coalesced.length; i++) {
           _recordSingleEvent(coalesced[i], i < coalesced.length - 1);
         }
-        return getSnapshot();
+        if ((isDown || isUp) && (_dirty || _forceRefresh || !_cachedSnapshot)) {
+          _forceRefresh = true;
+          return getSnapshot();
+        }
+        return _cachedSnapshot;
       }
     }
     _recordSingleEvent(e, false);
-    return getSnapshot();
+    if ((isDown || isUp) && (_dirty || _forceRefresh || !_cachedSnapshot)) {
+      _forceRefresh = true;
+      return getSnapshot();
+    }
+    return _cachedSnapshot;
   }
 
-  function getSnapshot() {
-    if (!_dirty && _cachedSnapshot) {
-      return _cachedSnapshot;
-    }
-
-    const pointerMedian = _median(pointerDtWindow);
-    const frameMedian = _median(frameDtWindow);
+  function _rebuildSnapshot() {
+    const pointerMedian = _ringMedian(pointerDtRing, _sortScratch);
+    const frameMedian = _ringMedian(frameDtRing, _sortScratch);
     // Preferiamo i frame rAF per distinguere schermo 60Hz vs 120Hz; in assenza usiamo pointer dt
     const refDt = frameMedian ?? pointerMedian ?? null;
     const refreshTier = classifyRefreshTier(refDt);
@@ -201,9 +275,9 @@ export function createPenCapabilityTracker({ maxSamples = 64 } = {}) {
     // lo stilo (es. Apple Pencil USB-C / stilo capacitivo attivo) non ha dinamica di pressione.
     // Pressioni leggere reali (< 0.18) con micro-variazioni (>= 0.002) restano invece dinamiche.
     let hasDynamicPressure = null;
-    if (pressureSamples.length >= 4 && (spread >= 0.015 || (pMin < 0.18 && spread >= 0.002))) {
+    if (totalPenSamples >= 4 && (spread >= 0.015 || (pMin < 0.18 && spread >= 0.002))) {
       hasDynamicPressure = true;
-    } else if (pressureSamples.length >= 14 && spread < 0.0025 && pMin >= 0.20) {
+    } else if (totalPenSamples >= 14 && spread < 0.0025 && pMin >= 0.20) {
       hasDynamicPressure = false;
     }
 
@@ -233,13 +307,25 @@ export function createPenCapabilityTracker({ maxSamples = 64 } = {}) {
       penMovesInStroke: penMovesSinceDown
     };
     _dirty = false;
+    _forceRefresh = false;
+    _samplesSinceRefresh = 0;
     return _cachedSnapshot;
   }
 
+  function getSnapshot(opts) {
+    const force = Boolean(opts && opts.force);
+    if (_cachedSnapshot && !_dirty && !force && !_forceRefresh) {
+      return _cachedSnapshot;
+    }
+    if (_cachedSnapshot && !force && !_forceRefresh && _samplesSinceRefresh < refreshStep) {
+      return _cachedSnapshot;
+    }
+    return _rebuildSnapshot();
+  }
+
   function reset() {
-    pointerDtWindow.length = 0;
-    frameDtWindow.length = 0;
-    pressureSamples.length = 0;
+    _ringClear(pointerDtRing);
+    _ringClear(frameDtRing);
     lastPointerTs = 0;
     lastPointerId = null;
     hoverSupported = false;
@@ -253,7 +339,9 @@ export function createPenCapabilityTracker({ maxSamples = 64 } = {}) {
     minPressureStep = Infinity;
     pressureDeltaCount = 0;
     fineStepCount = 0;
-    _dirty = true;
+    _dirty = false;
+    _forceRefresh = false;
+    _samplesSinceRefresh = 0;
     _cachedSnapshot = null;
   }
 
