@@ -6,7 +6,7 @@ import { state } from '../../shared/core/state.js';
 import { sliderToBaseSize } from '../render/canvas-helpers.js';
 import { fastHypot } from '../../shared/core/helpers.js';
 import { redrawPageCanvas } from '../render/render.js';
-import { clearOverlay } from '../render/canvas-overlay.js';
+import { clearOverlay, markOverlayDirty } from '../render/canvas-overlay.js';
 import { invalidateStrokeBitmap } from '../render/stroke-cache.js';
 import { getRawStrokeBBox, invalidateStrokeBBox } from '../render/stroke-geometry.js';
 import { pushHistory } from '../history/history.js';
@@ -234,6 +234,7 @@ export function checkForScribble(pageData) {
     _lastScribbleTargetCheckTime = performance.now();
     redrawPageCanvas(pageData);
     clearOverlay(pageData);
+    markOverlayDirty(pageData);
     drawScribbleStroke(pageData.overlayCtx, state.currentStroke, overlayDpr);
   } else {
     // Throttle temporale per l'aggiornamento dei target in scribble mode.
@@ -248,6 +249,7 @@ export function checkForScribble(pageData) {
       state.scribbleTargets = newTargets;
       redrawPageCanvas(pageData);
       clearOverlay(pageData);
+      markOverlayDirty(pageData);
       drawScribbleStroke(pageData.overlayCtx, state.currentStroke, overlayDpr);
     }
   }

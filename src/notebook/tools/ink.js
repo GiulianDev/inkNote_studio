@@ -19,7 +19,13 @@ import {
   getStrokeSmoothness,
   invalidateStrokeRenderVectors
 } from '../render/stroke-renderer.js';
-import { clearOverlay } from '../render/canvas-overlay.js';
+import {
+  clearOverlay,
+  markOverlayDirty,
+  shouldRebaseAfterInitialDot,
+  trackOverlayDirtyPoints,
+  clearCommittedStrokeOverlay
+} from '../render/canvas-overlay.js';
 import {
   redrawPageCanvas,
   renderStrokeOntoHdRegion,
@@ -144,9 +150,11 @@ export function beginInkStroke(point, pageData = null) {
         : '';
       renderStrokeDot(hdLive.ctx, hdLive.region.dpr, stroke, inkDark, {
         applyHighlighterComposite: false,
+        applyOpacity: false,
         offsetX: hdLive.region.x,
         offsetY: hdLive.region.y
       });
+      trackOverlayDirtyPoints(stroke, stroke.points, { target: 'hd' });
     } else {
       stroke._useHdLive = false;
       const oc = pageData.overlayCanvas;
@@ -157,9 +165,14 @@ export function beginInkStroke(point, pageData = null) {
           : '';
       }
       const overlayDpr = pageData.overlayDpr || pageData.dpr || 1;
-      renderStrokeDot(pageData.overlayCtx, overlayDpr, stroke, inkDark, { applyHighlighterComposite: false });
+      renderStrokeDot(pageData.overlayCtx, overlayDpr, stroke, inkDark, {
+        applyHighlighterComposite: false,
+        applyOpacity: false
+      });
+      markOverlayDirty(pageData);
+      trackOverlayDirtyPoints(stroke, stroke.points, { target: 'overlay' });
     }
-    stroke._needsOverlayRebase = true;
+    stroke._needsOverlayRebase = shouldRebaseAfterInitialDot(stroke);
   }
 }
 
@@ -348,7 +361,7 @@ export function endInkStroke(pageData) {
     _renderFinalStroke(pageData, extraStrokes[i], true);
   }
   if (!state.pendingShape && !(state.selectedStrokes && state.selectedStrokes.length > 0)) {
-    clearOverlay(pageData);
+    clearCommittedStrokeOverlay(pageData, stroke, extraStrokes);
   }
   clearPredictions(pageData, true);
   scheduleSave({ pageId: pageData.pageId });

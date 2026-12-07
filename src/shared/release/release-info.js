@@ -2,21 +2,32 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.18",
-  "builtAt": "2026-12-07T12:56:09.718Z",
+  "version": "0.5.19",
+  "builtAt": "2026-12-07T13:06:37.516Z",
   "date": "2026-12-07",
   "currentNotes": [
-    "**Eliminazione del triplo ricalcolo di larghezze e vettori tra Live, `pointerup`, Zoom HD e Cache Bitmap (`stroke-renderer.js`, `stroke-geometry.js`, `ink.js`, `tool-shared.js`)**:",
-    "Introdotta la cache incrementale non-enumerabile **`_liveWidths`** (`_ensureLiveBaseWidths`, `invalidateStrokeLiveWidths`) in `src/notebook/render/stroke-renderer.js`: `drawIncrementalBatch` (inclusi matita e tratteggi) calcola lo spessore base di ogni nuovo punto una sola volta propagando `w1 = w2` lungo i segmenti ed evitando il ricalcolo tra frame `rAF` consecutivi.",
-    "Introdotta la cache non-enumerabile **`_renderVectorsCache`** (`invalidateStrokeRenderVectors`) dentro `computeFullStrokePointsAndWidths`: quando `renderPts === stroke.points` (`smoothing = 0`), riusa direttamente i valori di `_liveWidths` (senza ripetere `Math.pow`/tilt per `marker`/`pencil` e calcolando solo i 2–5 punti di taper attacco/stacco su `pen`), condividendo `renderPts` e `widths` tra canvas principale, layer Zoom HD (`renderStrokeOntoHdRegion`), `buildStrokeBitmap` ed export PDF vettoriale.",
-    "Aggiornato `_renderFinalStroke` in `src/notebook/tools/ink.js` per usare subito **`drawStrokeWithCache`** sui tratti cachabili definitivi (non in attesa di `_postSmoothPending`) e allineato `isPaperDark(state.isDarkMode, state.paperColor)`, popolando `_cacheCanvas` al `pointerup` in una sola rasterizzazione ed eliminando la ricostruzione completa al primo redraw/pan.",
-    "Estesa `invalidateStrokeBBox` in `src/notebook/render/stroke-geometry.js` (e gli hook di mutazione retroattiva in `tool-shared.js` / ritorno Worker in `ink.js`) per invalidare correttamente `_liveWidths` e `_renderVectorsCache` in caso di edit, snap o `_postSmoothCache`.",
-    "**Documentazione, Test & Release `v0.5.18` (`ALGORITMO_SCRITTURA.md`, `stroke-renderer.test.js`, `stroke-geometry.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
-    "Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari dedicati (con verifica bitwise-exact tra calcolo live riusato e calcolo da zero) e sincronizzata la versione `0.5.18` su Web e Desktop Tauri."
+    "**Eliminazione della pulizia forzata dell'intero overlay al frame 2 e al fine tratto (`ink.js`, `tool-shared.js`, `canvas-overlay.js`, `stroke-renderer.js`)**:",
+    "Sostituito `stroke._needsOverlayRebase = true` incondizionato in `beginInkStroke` (`src/notebook/tools/ink.js`) con `shouldRebaseAfterInitialDot(stroke)`: i tratti solidi di **Penna** (`marker`), **Stilografica** (`pen`) ed **Evidenziatore** (`highlighter`) con pressione reale non svuotano più l'overlay né ridisegnano da `drawnIdx = 0` al primo movimento, proseguendo subito in modalità puramente incrementale (il rebase iniziale resta attivo solo per `pencil`, stili tratteggiati/punteggiati e correzioni retroattive `_pendingInitialPressure` / `landingStabilizePx`).",
+    "Aggiunta l'opzione `applyOpacity: false` in `renderStrokeDot` per i punti iniziali su overlay (`overlayCanvas` e `.hd-live-canvas`) in modo da delegare la trasparenza al solo CSS ed evitare doppia opacità su `p0` prima del segmento successivo.",
+    "Introdotto il tracciamento incrementale del bounding box sporco live (`trackOverlayDirtyPoints`, `_overlayDirtyBBox` / `_hdDirtyBBox`) e le funzioni selettive `clearActiveOverlayDirtyRect` / `clearCommittedStrokeOverlay` (`clearOverlayBBox` e `clearHdLiveBBox` in `src/notebook/render/canvas-overlay.js`): sia gli eventuali rebase sia la pulizia a fine tratto in `endInkStroke` svuotano ora il solo rettangolo sporcato invece dell'intera pagina A4 HiDPI.",
+    "**Documentazione, Test & Release `v0.5.19` (`ALGORITMO_SCRITTURA.md`, `canvas-overlay.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti i test unitari in `src/notebook/render/canvas-overlay.test.js` e allineata la versione `0.5.19` su Web e Desktop Tauri."
   ],
-  "notesSourceVersion": "0.5.18",
+  "notesSourceVersion": "0.5.19",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.19",
+      "date": "2026-12-07",
+      "items": [
+        "**Eliminazione della pulizia forzata dell'intero overlay al frame 2 e al fine tratto (`ink.js`, `tool-shared.js`, `canvas-overlay.js`, `stroke-renderer.js`)**:",
+        "Sostituito `stroke._needsOverlayRebase = true` incondizionato in `beginInkStroke` (`src/notebook/tools/ink.js`) con `shouldRebaseAfterInitialDot(stroke)`: i tratti solidi di **Penna** (`marker`), **Stilografica** (`pen`) ed **Evidenziatore** (`highlighter`) con pressione reale non svuotano più l'overlay né ridisegnano da `drawnIdx = 0` al primo movimento, proseguendo subito in modalità puramente incrementale (il rebase iniziale resta attivo solo per `pencil`, stili tratteggiati/punteggiati e correzioni retroattive `_pendingInitialPressure` / `landingStabilizePx`).",
+        "Aggiunta l'opzione `applyOpacity: false` in `renderStrokeDot` per i punti iniziali su overlay (`overlayCanvas` e `.hd-live-canvas`) in modo da delegare la trasparenza al solo CSS ed evitare doppia opacità su `p0` prima del segmento successivo.",
+        "Introdotto il tracciamento incrementale del bounding box sporco live (`trackOverlayDirtyPoints`, `_overlayDirtyBBox` / `_hdDirtyBBox`) e le funzioni selettive `clearActiveOverlayDirtyRect` / `clearCommittedStrokeOverlay` (`clearOverlayBBox` e `clearHdLiveBBox` in `src/notebook/render/canvas-overlay.js`): sia gli eventuali rebase sia la pulizia a fine tratto in `endInkStroke` svuotano ora il solo rettangolo sporcato invece dell'intera pagina A4 HiDPI.",
+        "**Documentazione, Test & Release `v0.5.19` (`ALGORITMO_SCRITTURA.md`, `canvas-overlay.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti i test unitari in `src/notebook/render/canvas-overlay.test.js` e allineata la versione `0.5.19` su Web e Desktop Tauri."
+      ]
+    },
     {
       "version": "0.5.18",
       "date": "2026-12-07",

@@ -13,14 +13,19 @@ import {
   renderStrokeDot,
   invalidateStrokeLiveWidths
 } from '../render/stroke-renderer.js';
-import { clearOverlay } from '../render/canvas-overlay.js';
+import {
+  markOverlayDirty,
+  shouldRebaseAfterInitialDot,
+  trackOverlayDirtyPoints,
+  clearActiveOverlayDirtyRect
+} from '../render/canvas-overlay.js';
 import { releaseHdLiveSurface } from '../render/hd-zoom.js';
 import { isPointInsideHdRegion } from '../render/hd-zoom-helpers.js';
 import { state, viewport } from '../../shared/core/state.js';
 import {
   SHAPE_CAPABLE_TOOLS, isPaperDark
 } from '../render/canvas-helpers.js';
-import { fastHypot } from '../../shared/core/helpers.js';
+import { fastHypot, setNonEnumerable } from '../../shared/core/helpers.js';
 import {
   getDeviceProfile,
   getPenCapabilities,
@@ -154,7 +159,7 @@ function _processPointerPoint(rawPoint, pageData) {
     invalidateStrokeLiveWidths(stroke);
     if ((stroke._drawnIdx || 0) > 0) {
       stroke._needsOverlayRebase = true;
-    } else if (stroke.points.length === 1 && pageData && pageData.overlayCtx) {
+    } else if (stroke.points.length >= 1 && pageData && pageData.overlayCtx) {
       stroke._initialDotDirty = true;
     }
   }
@@ -248,6 +253,7 @@ function _processPointerPoint(rawPoint, pageData) {
   }
 
   if (state.scribbleMode) {
+    markOverlayDirty(pageData);
     drawScribbleSegment(pageData.overlayCtx, stroke,
                         pageData.overlayDpr || pageData.dpr);
   }
@@ -314,6 +320,7 @@ function _renderBatchTarget(pageData, drawnIdx) {
     releaseHdLiveSurface(pageData);
     stroke._useHdLive = false;
     stroke._prevOverlayBBox = null;
+    setNonEnumerable(stroke, '_hdDirtyBBox', null);
     useHdLive = false;
     drawnIdx = 0;
   }
@@ -331,6 +338,13 @@ function _renderBatchTarget(pageData, drawnIdx) {
       : '';
   }
 
+  if (!useHdLive) {
+    markOverlayDirty(pageData);
+  }
+  trackOverlayDirtyPoints(stroke, stroke.points, {
+    target: useHdLive ? 'hd' : 'overlay',
+    fromIdx: Math.max(0, drawnIdx - 1)
+  });
   drawIncrementalBatch(targetCtx, stroke, drawnIdx, dpr, offsetX, offsetY);
   stroke._drawnIdx = stroke.points.length;
 }
@@ -351,44 +365,42 @@ function _flushOverlayForActiveStroke(pageData, drawnIdx) {
   const stroke = state.currentStroke;
   if (!stroke || !state.isDrawing || state.pendingShape || state.scribbleMode) return;
   if (stroke.points.length >= 2) {
-    if (stroke._needsOverlayRebase) {
+    if (stroke._needsOverlayRebase || stroke._initialDotDirty) {
       stroke._needsOverlayRebase = false;
       stroke._initialDotDirty = false;
       stroke._dashOffset = null;
-      const keepHd = stroke._useHdLive && pageData._hdLiveActive && pageData._hdLiveCtx;
-      if (keepHd) {
-        const c = pageData._hdLiveCanvas;
-        pageData._hdLiveCtx.save();
-        pageData._hdLiveCtx.setTransform(1, 0, 0, 1, 0, 0);
-        pageData._hdLiveCtx.clearRect(0, 0, c.width, c.height);
-        pageData._hdLiveCtx.restore();
-      } else {
-        clearOverlay(pageData);
-      }
+      const keepHd = Boolean(stroke._useHdLive && pageData._hdLiveActive && pageData._hdLiveCtx);
+      clearActiveOverlayDirtyRect(pageData, stroke, {
+        target: keepHd ? 'hd' : 'overlay',
+        resetStyles: false
+      });
       drawnIdx = 0;
     }
     _renderBatchTarget(pageData, drawnIdx);
   } else if (stroke._initialDotDirty && pageData.overlayCtx) {
     stroke._initialDotDirty = false;
     const inkDark = isPaperDark(state.isDarkMode, state.paperColor);
-    const keepHd = stroke._useHdLive && pageData._hdLiveActive && pageData._hdLiveCtx && pageData._hdRegion;
+    const keepHd = Boolean(stroke._useHdLive && pageData._hdLiveActive && pageData._hdLiveCtx && pageData._hdRegion);
     if (keepHd) {
-      const c = pageData._hdLiveCanvas;
-      pageData._hdLiveCtx.save();
-      pageData._hdLiveCtx.setTransform(1, 0, 0, 1, 0, 0);
-      pageData._hdLiveCtx.clearRect(0, 0, c.width, c.height);
-      pageData._hdLiveCtx.restore();
+      clearActiveOverlayDirtyRect(pageData, stroke, { target: 'hd', resetStyles: false });
       renderStrokeDot(pageData._hdLiveCtx, pageData._hdRegion.dpr, stroke, inkDark, {
         applyHighlighterComposite: false,
+        applyOpacity: false,
         offsetX: pageData._hdRegion.x,
         offsetY: pageData._hdRegion.y
       });
+      trackOverlayDirtyPoints(stroke, stroke.points, { target: 'hd' });
     } else {
-      clearOverlay(pageData);
+      clearActiveOverlayDirtyRect(pageData, stroke, { target: 'overlay', resetStyles: false });
       const overlayDpr = pageData.overlayDpr || pageData.dpr || 1;
-      renderStrokeDot(pageData.overlayCtx, overlayDpr, stroke, inkDark, { applyHighlighterComposite: false });
+      renderStrokeDot(pageData.overlayCtx, overlayDpr, stroke, inkDark, {
+        applyHighlighterComposite: false,
+        applyOpacity: false
+      });
+      markOverlayDirty(pageData);
+      trackOverlayDirtyPoints(stroke, stroke.points, { target: 'overlay' });
     }
-    stroke._needsOverlayRebase = true;
+    stroke._needsOverlayRebase = shouldRebaseAfterInitialDot(stroke);
   }
 }
 

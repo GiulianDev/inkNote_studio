@@ -362,7 +362,9 @@ export function handlePointerDown(e, pageData) {
   }
 
   clearSelection();
-  clearOverlay(pageData);
+  if (pageData._overlayDirty || pageData._hdLiveActive) {
+    clearOverlay(pageData);
+  }
   setRenderWorkerDrawingPaused(true);
   state.isDrawing = true;
 

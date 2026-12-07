@@ -12,6 +12,7 @@ import {
 import { fastHypot } from '../../../shared/core/helpers.js';
 import { computeLineAngleDegrees } from './line-snap.js';
 import { renderFullStroke, computeStrokeWidth, _buildLineDash } from '../../render/stroke-renderer.js';
+import { markOverlayDirty } from '../../render/canvas-overlay.js';
 
 export function drawPendingShape(ctx, forceTargetDark) {
   const ps = state.pendingShape;
@@ -126,6 +127,7 @@ export function drawPendingShape(ctx, forceTargetDark) {
 
 export function renderPendingShapeOnOverlay(pageData) {
   if (!pageData.overlayCtx) return;
+  markOverlayDirty(pageData);
   const octx = pageData.overlayCtx;
   const dpr = pageData.overlayDpr || pageData.dpr || 1;
   octx.save();

@@ -9,7 +9,7 @@
 import { state, viewport } from '../../../shared/core/state.js';
 import { PAGE_WIDTH, PAGE_HEIGHT, isPaperDark, roundRect } from '../../render/canvas-helpers.js';
 import { getSelectionBBoxFromItems, getTextBoxCorners } from '../../render/stroke-geometry.js';
-import { clearOverlay } from '../../render/canvas-overlay.js';
+import { clearOverlay, markOverlayDirty } from '../../render/canvas-overlay.js';
 import { drawTextBoxOnCanvas } from '../../render/text-box-render.js';
 import { drawStrokeWithCache } from '../../render/render.js';
 import { computeLineAngleDegrees } from '../shapes/line-snap.js';
@@ -354,6 +354,7 @@ export function drawLassoIncrementalOnOverlay(pageData) {
   if (state.activeTool !== 'lasso') return;
   const n = state.lassoPath.length;
   if (n < 2) return;
+  markOverlayDirty(pageData);
   const octx = pageData.overlayCtx;
   const dpr = pageData.overlayDpr || pageData.dpr || 1;
 
@@ -412,6 +413,7 @@ export function drawSelectionBBoxOnOverlay(pageData, overrideVisualBBox = null, 
     visualBBox = getVisualBoundingBox(null, shapeGeo);
   }
   if (!visualBBox && !shapeGeo) return;
+  markOverlayDirty(pageData);
   const octx = pageData.overlayCtx;
   const dpr = pageData.overlayDpr || pageData.dpr || 1;
   const scale = viewport.scale;
@@ -462,6 +464,7 @@ export function redrawSelectionOverlay(pageData, opts = null) {
   if (!hasStrokes && !hasText) return;
   const octx = pageData.overlayCtx;
   if (octx) {
+    markOverlayDirty(pageData);
     const dpr = pageData.overlayDpr || pageData.dpr || 1;
     const targetBuildDpr = Math.max(dpr, pageData.dpr || 1);
     const inkDark = isPaperDark(state.isDarkMode, state.paperColor);

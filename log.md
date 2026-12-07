@@ -1,5 +1,13 @@
 # InkNote Studio — Changelog
 
+## v0.5.19 — 2026-12-07
+- **Eliminazione della pulizia forzata dell'intero overlay al frame 2 e al fine tratto (`ink.js`, `tool-shared.js`, `canvas-overlay.js`, `stroke-renderer.js`)**:
+  - Sostituito `stroke._needsOverlayRebase = true` incondizionato in `beginInkStroke` (`src/notebook/tools/ink.js`) con `shouldRebaseAfterInitialDot(stroke)`: i tratti solidi di **Penna** (`marker`), **Stilografica** (`pen`) ed **Evidenziatore** (`highlighter`) con pressione reale non svuotano più l'overlay né ridisegnano da `drawnIdx = 0` al primo movimento, proseguendo subito in modalità puramente incrementale (il rebase iniziale resta attivo solo per `pencil`, stili tratteggiati/punteggiati e correzioni retroattive `_pendingInitialPressure` / `landingStabilizePx`).
+  - Aggiunta l'opzione `applyOpacity: false` in `renderStrokeDot` per i punti iniziali su overlay (`overlayCanvas` e `.hd-live-canvas`) in modo da delegare la trasparenza al solo CSS ed evitare doppia opacità su `p0` prima del segmento successivo.
+  - Introdotto il tracciamento incrementale del bounding box sporco live (`trackOverlayDirtyPoints`, `_overlayDirtyBBox` / `_hdDirtyBBox`, `markOverlayDirty` / `_overlayDirty`) e le funzioni selettive `clearActiveOverlayDirtyRect` / `clearCommittedStrokeOverlay` (`clearOverlayBBox` e `clearHdLiveBBox` in `src/notebook/render/canvas-overlay.js`): sia gli eventuali rebase sia la pulizia a fine tratto in `endInkStroke` svuotano ora il solo rettangolo sporcato invece dell'intera pagina A4 HiDPI, evitando anche il `clearOverlay` ridondante al `pointerdown` successivo in `dispatcher.js` quando l'overlay è già pulito.
+- **Documentazione, Test & Release `v0.5.19` (`ALGORITMO_SCRITTURA.md`, `canvas-overlay.test.js`, `package.json`, `scripts/sync-release.mjs`)**:
+  - Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti i test unitari in `src/notebook/render/canvas-overlay.test.js` e allineata la versione `0.5.19` su Web e Desktop Tauri.
+
 ## v0.5.18 — 2026-12-07
 - **Eliminazione del triplo ricalcolo di larghezze e vettori tra Live, `pointerup`, Zoom HD e Cache Bitmap (`stroke-renderer.js`, `stroke-geometry.js`, `ink.js`, `tool-shared.js`)**:
   - Introdotta la cache incrementale non-enumerabile **`_liveWidths`** (`_ensureLiveBaseWidths`, `invalidateStrokeLiveWidths`) in `src/notebook/render/stroke-renderer.js`: `drawIncrementalBatch` (inclusi matita e tratteggi) calcola lo spessore base di ogni nuovo punto una sola volta propagando `w1 = w2` lungo i segmenti ed evitando il ricalcolo tra frame `rAF` consecutivi.

@@ -5,7 +5,7 @@
  * per le caselle di testo.
  */
 
-import { clearOverlay } from './canvas-overlay.js';
+import { clearOverlay, markOverlayDirty } from './canvas-overlay.js';
 import { state, viewport } from '../../shared/core/state.js';
 import { getEffectiveColor, isPaperDark, roundRect } from './canvas-helpers.js';
 
@@ -145,6 +145,7 @@ export function drawTextBoxOnCanvas(ctx, tb, forceTargetDark = state.isDarkMode)
 export function drawTextBoxSelectionOnOverlay(pageData, tb, opts = {}) {
   clearOverlay(pageData);
   if (!pageData || !pageData.overlayCtx || !tb) return;
+  markOverlayDirty(pageData);
 
   const octx = pageData.overlayCtx;
   const dpr = pageData.overlayDpr || pageData.dpr || 1;

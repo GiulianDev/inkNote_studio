@@ -279,11 +279,16 @@ export function getStrokeSmoothness(stroke) {
   return (stroke && Number.isFinite(stroke.smoothing)) ? stroke.smoothing : state.smoothing;
 }
 
-export function renderStrokeDot(ctx, dpr, stroke, inkDark, { applyHighlighterComposite = true, offsetX = 0, offsetY = 0 } = {}) {
+export function renderStrokeDot(ctx, dpr, stroke, inkDark, {
+  applyHighlighterComposite = true,
+  applyOpacity = true,
+  offsetX = 0,
+  offsetY = 0
+} = {}) {
   const pts = stroke?.points;
   if (!ctx || !pts || pts.length === 0) return;
   const pt = pts[0];
-  const opacity = stroke.opacity != null ? stroke.opacity : 1.0;
+  const opacity = applyOpacity && stroke.opacity != null ? stroke.opacity : 1.0;
 
   ctx.save();
   ctx.setTransform(dpr || 1, 0, 0, dpr || 1, -(offsetX || 0) * (dpr || 1), -(offsetY || 0) * (dpr || 1));
