@@ -3,7 +3,7 @@
 
 export const RELEASE_INFO = Object.freeze({
   "version": "0.5.10",
-  "builtAt": "2026-12-07T10:19:25.688Z",
+  "builtAt": "2026-12-07T10:26:52.702Z",
   "date": "2026-12-07",
   "currentNotes": [
     "**Riorganizzazione modulare filtri vs stile tratto (`tools/ink/pen-style.js`, `tools/filters/dedup.js`, `tools/filters/live-stabilizer.js`, `tools/filters/post-smoothing.js`, `tools/shapes/line-snap.js`)**:",
@@ -13,8 +13,9 @@ export const RELEASE_INFO = Object.freeze({
     "Ripristinata la vera fedeltà grezza a **`0%`**: deduplica pura in distanza adattiva allo zoom (`shouldDiscardDedupPoint` senza mai mutare XY via centroide), `timeStamp` preservato su `points[0]` e `smoothedPoint`, `landingStabilizePx` disattivato sotto `0.5%`, `prediction.js` lineare sotto `0.5%` e calibrazione più graduale sulla rampa `1..100%` di `live-stabilizer.js` (fix anche di `pressure-preview.js` con passaggio di `stabilization` e `lazyString`).",
     "**Fase 1: `Arrotondamento post-tratto` a `0` di default, classificatore `11 px`, velocità su `captureScale` & cache Worker (`toolbar-settings.js`, `toolbar.html`, `state.js`, `sync-helpers.js`, `post-smoothing.js`, `stroke-bitmap-core.js`)**:",
     "Impostato il default di `smoothing` a **`0`** in Fase 1, portata a **`11.0 px`** la corda di `classifyStrokeIntent` per resistere al jitter `120/240 Hz`, normalizzata la velocità sui segmenti sparsi per `captureScale` e serializzato/ripristinato `_postSmoothCache` tra main thread e Web Worker in `stroke-bitmap-core.js`.",
-    "**Documentazione, Test & Release `v0.5.10` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
-    "Aggiornato `ALGORITMO_SCRITTURA.md`, migrati/ampliati i test unitari nei nuovi moduli e allineata la versione `0.5.10` su Web e Desktop Tauri."
+    "**Documentazione, Regole & Release `v0.5.10` (`ALGORITMO_SCRITTURA.md`, `AGENTS.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Ristrutturato `ALGORITMO_SCRITTURA.md` con panoramica iniziale del flusso e mappa file, separando in sezioni dedicate la lettura dei dati grezzi, i tre livelli di filtraggio geometrico, la normalizzazione pressione/inchiostro (tratti leggeri e pesanti) e la guida rapida per modifiche future; aggiunta in `AGENTS.md` la regola obbligatoria di lettura e aggiornamento di `ALGORITMO_SCRITTURA.md` a ogni intervento sulla pipeline di scrittura.",
+    "Migrati/ampliati i test unitari nei nuovi moduli e allineata la versione `0.5.10` su Web e Desktop Tauri."
   ],
   "notesSourceVersion": "0.5.10",
   "hasExactChangelog": true,
@@ -30,8 +31,9 @@ export const RELEASE_INFO = Object.freeze({
         "Ripristinata la vera fedeltà grezza a **`0%`**: deduplica pura in distanza adattiva allo zoom (`shouldDiscardDedupPoint` senza mai mutare XY via centroide), `timeStamp` preservato su `points[0]` e `smoothedPoint`, `landingStabilizePx` disattivato sotto `0.5%`, `prediction.js` lineare sotto `0.5%` e calibrazione più graduale sulla rampa `1..100%` di `live-stabilizer.js` (fix anche di `pressure-preview.js` con passaggio di `stabilization` e `lazyString`).",
         "**Fase 1: `Arrotondamento post-tratto` a `0` di default, classificatore `11 px`, velocità su `captureScale` & cache Worker (`toolbar-settings.js`, `toolbar.html`, `state.js`, `sync-helpers.js`, `post-smoothing.js`, `stroke-bitmap-core.js`)**:",
         "Impostato il default di `smoothing` a **`0`** in Fase 1, portata a **`11.0 px`** la corda di `classifyStrokeIntent` per resistere al jitter `120/240 Hz`, normalizzata la velocità sui segmenti sparsi per `captureScale` e serializzato/ripristinato `_postSmoothCache` tra main thread e Web Worker in `stroke-bitmap-core.js`.",
-        "**Documentazione, Test & Release `v0.5.10` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
-        "Aggiornato `ALGORITMO_SCRITTURA.md`, migrati/ampliati i test unitari nei nuovi moduli e allineata la versione `0.5.10` su Web e Desktop Tauri."
+        "**Documentazione, Regole & Release `v0.5.10` (`ALGORITMO_SCRITTURA.md`, `AGENTS.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Ristrutturato `ALGORITMO_SCRITTURA.md` con panoramica iniziale del flusso e mappa file, separando in sezioni dedicate la lettura dei dati grezzi, i tre livelli di filtraggio geometrico, la normalizzazione pressione/inchiostro (tratti leggeri e pesanti) e la guida rapida per modifiche future; aggiunta in `AGENTS.md` la regola obbligatoria di lettura e aggiornamento di `ALGORITMO_SCRITTURA.md` a ogni intervento sulla pipeline di scrittura.",
+        "Migrati/ampliati i test unitari nei nuovi moduli e allineata la versione `0.5.10` su Web e Desktop Tauri."
       ]
     },
     {
