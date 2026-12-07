@@ -1,4 +1,4 @@
-# Algoritmo di scrittura in InkNote Studio (`v0.5.17`)
+# Algoritmo di scrittura in InkNote Studio (`v0.5.18`)
 
 Questo documento è la guida di riferimento dell'intera pipeline di scrittura a mano libera in InkNote Studio: spiega prima **in breve il flusso completo del segnale**, poi entra nel dettaglio dei tre pilastri operativi (**lettura dati grezzi**, **filtraggio geometrico** e **resa naturale dell'inchiostro in base alla pressione**), chiarendo **esattamente quali file e funzioni** intervengono in ogni passaggio per rendere semplici e sicure le modifiche future.
 
@@ -47,9 +47,9 @@ Quando la punta dello stilo tocca il foglio e si muove fino al sollevamento, il 
                                                                     │
                                                                     ▼
                                                            [8. Rendering definitivo su pagina & cache]
-                                                              Curva finale + nastro/tratti + livello evidenziatore
-                                                              └─ render/stroke-renderer.js + ink-ribbon.js +
-                                                                 pencil-grain.js + highlighter-layer.js + render.js
+                                                              Curva finale (`_renderVectorsCache`) + bitmap `_cacheCanvas`
+                                                              └─ render/stroke-renderer.js + stroke-cache.js +
+                                                                 ink-ribbon.js + pencil-grain.js + highlighter-layer.js + render.js
 ```
 
 ### Tabella riassuntiva: operazione ↔ file principale
@@ -62,7 +62,7 @@ Quando la punta dello stilo tocca il foglio e si muove fino al sollevamento, il 
 | **4a. Preview istantanea** | Ponte `bridgePoints` + predizione su `predictionCanvas` (lineare sotto `0.5%`, conica/cinematica sopra `0.5%`, sospesa con cordino attivo) | `src/notebook/render/prediction.js`<br>`src/notebook/tools/ink.js` | `drawPredictions`, `computePredictionPolylinePoints`, `computeKinematicPredictionPoints`, `moveInkStroke` |
 | **4b. Filtro LIVE** | Smorzamento geometrico (solo XY) dei micro-tremori (One Euro 2D + Cordino opzionale) | `src/notebook/tools/filters/live-stabilizer.js`<br>`src/notebook/tools/tool-shared.js` | `getStabilizerParams`, `createStrokeStabilizer`, `filterPoint`, `flushTail`, `_processPointerPoint` |
 | **5. Inchiostro & Pressione** | Normalizzazione pressione, smorzamento temporale indipendente (`0%` = 1:1) + curve spessore, tilt, velocità, pennino | `src/notebook/tools/ink/pen-style.js`<br>`src/notebook/render/canvas-helpers.js` | `normalizePenPressure`, `createPressureSmoother`, `computePressureSmoothingTauMs`, `derivePressureParams`, `computeInkStrokeWidth`, `computeDirectionalNibFactor`, `sliderToBaseSize` |
-| **6. Rendering LIVE & Finale** | Disegno incrementale lineare in live (`overlay`) e tratti definitivi su pagina/bitmap | `src/notebook/render/stroke-renderer.js`<br>`src/notebook/render/ink-ribbon.js`<br>`src/notebook/render/pencil-grain.js`<br>`src/notebook/render/highlighter-layer.js` | `drawIncrementalBatch`, `renderFullStroke`, `computeFullStrokePointsAndWidths`, `computeDynamicExitTaper`, `_renderPencilGraphiteStroke`, `computeHighlighterLayerParams` |
+| **6. Rendering LIVE & Finale** | Disegno incrementale lineare in live (`_liveWidths` su `overlay`) e tratti definitivi con cache vettori/bitmap immediata | `src/notebook/render/stroke-renderer.js`<br>`src/notebook/render/stroke-cache.js`<br>`src/notebook/render/ink-ribbon.js`<br>`src/notebook/render/pencil-grain.js`<br>`src/notebook/render/highlighter-layer.js` | `drawIncrementalBatch`, `renderFullStroke`, `computeFullStrokePointsAndWidths`, `_liveWidths`, `_renderVectorsCache`, `computeDynamicExitTaper`, `_renderPencilGraphiteStroke`, `computeHighlighterLayerParams` |
 | **7. Filtro POST-TRATTO** | Arrotondamento/vettorializzazione opzionale (default `0%`) eseguito su Web Worker | `src/notebook/tools/filters/post-smoothing.js`<br>`src/notebook/render/render.worker.js`<br>`src/notebook/render/stroke-bitmap-core.js` | `computePostSmoothedPoints`, `classifyStrokeIntent`, `fitHybridGoodNotesStroke`, `fitPolynomialStroke`, `getPostSmoothedStrokePoints` |
 | **8. Geometria, Snap & Profili** | Pulizia code stazionarie, snap linee/forme, parametri per Desktop/iOS/Android | `src/notebook/tools/shapes/line-snap.js`<br>`src/notebook/platform/profiles/{desktop,ios,android}.js` | `trimStationaryTail`, `desktopProfile`, `iosProfile`, `androidProfile` |
 
@@ -173,12 +173,13 @@ La funzione **`computeInkStrokeWidth(tool, baseSize, pressure, tiltNorm, speedNo
 4. **Evidenziatore (`'highlighter'`)**:
    - Larghezza `baseSize * 4.0`, modulazione leggera (`0.85..1.15x` con pressione, `-15%` con velocità) e micro-jitter organico sui bordi (`getDisplayPoints` in `stroke-renderer.js`).
 
-### 4.3 Come viene disegnato lo spessore variabile su canvas (`stroke-renderer.js`, `ink-ribbon.js`, `highlighter-layer.js`)
+### 4.3 Come viene disegnato lo spessore variabile su canvas e cache (`stroke-renderer.js`, `stroke-cache.js`, `ink-ribbon.js`, `highlighter-layer.js`)
 - **In tempo reale (`drawIncrementalBatch` in `stroke-renderer.js`)**:
-  Su tutte le piattaforme disegna **solo i nuovi segmenti** da `fromIdx` a `n` in modalità lineare pura (zero curve Catmull-Rom in live) tramite trapezi rastremati (`addTaperedSegmentPolygon`) + cerchi di giunzione (`getInkCircleBuffer`) riempiti in passata unificata sull'`overlayCanvas` (o su `.hd-live-canvas` ad alto zoom).
-- **Render definitivo / Bitmap cache (`renderFullStroke` in `stroke-renderer.js` + `ink-ribbon.js`)**:
-  - Chiama `computeFullStrokePointsAndWidths`: applica eventuale `_postSmoothCache` (se `smoothing > 0`), calcola le larghezze con `computeDynamicExitTaper(..., true)` e `getPointNibFactor`, e se `smoothing > 0` suddivide e curva i segmenti con *Centripetal Catmull-Rom* (`computePlatformSegmentSteps`, `prepareSegmentCurve`, `evalSegmentCurveInto` in `stroke-geometry.js`).
-  - Per `Penna` (`100%` opacità default) e `Stilografica` opache disegna direttamente il percorso unificato; se l'opacità è `< 100%`, usa `_strokeScratchCanvas` (`acquireClearedStrokeScratch`) per evitare pallini più scuri ai giunti tra un trapezio e il successivo.
+  Su tutte le piattaforme disegna **solo i nuovi segmenti** da `fromIdx` a `n` in modalità lineare pura (zero curve Catmull-Rom in live) tramite trapezi rastremati (`addTaperedSegmentPolygon`) + cerchi di giunzione (`getInkCircleBuffer`) riempiti in passata unificata sull'`overlayCanvas` (o su `.hd-live-canvas` ad alto zoom). Gli spessori base per punto vengono calcolati in modo incrementale e memorizzati nella cache non-enumerabile **`_liveWidths`** (riportata a `null` da `invalidateStrokeLiveWidths` su correzioni retroattive iniziali in `tool-shared.js` o da `invalidateStrokeBBox`), evitando doppi ricalcoli tra `w1`/`w2` adiacenti e tra frame `rAF` successivi.
+- **Render definitivo, Zoom HD & Bitmap cache (`_renderFinalStroke`, `computeFullStrokePointsAndWidths`, `drawStrokeWithCache`)**:
+  - `computeFullStrokePointsAndWidths` riusa direttamente **`_liveWidths`** quando `renderPts === stroke.points` (es. `smoothing = 0`), evitando di ricalcolare curve di pressione/tilt sui punti già disegnati in live, e salva i vettori risultanti (`renderPts`, `widths`) nella cache non-enumerabile **`_renderVectorsCache`** (condivisa tra canvas principale, `renderStrokeOntoHdRegion`, `buildStrokeBitmap` e export PDF vettoriale, e invalidata automaticamente al ritorno di `_postSmoothCache` dal Worker o via `invalidateStrokeBBox`).
+  - Al `pointerup` (`_renderFinalStroke` in `ink.js`), i tratti cachabili definitivi passano subito da **`drawStrokeWithCache`**: una singola rasterizzazione popola `_cacheCanvas` (riutilizzata immediatamente in pan/zoom/redraw/lazo) e `_renderVectorsCache` (riutilizzata subito dal layer `.hd-canvas` senza un secondo pass matematico). I tratti in attesa del Worker post-tratto (`_postSmoothPending`) disegnano prima direttamente su `pageData.ctx` e scaldano `_cacheCanvas` al completamento del Worker.
+  - Per `Penna` (`100%` opacità default) e `Stilografica` opache il percorso viene riempito in passata unificata; se l'opacità è `< 100%`, `_cacheCanvas` (o `_strokeScratchCanvas`) evita pallini più scuri ai giunti tra un trapezio e il successivo.
   - Per l'`Evidenziatore`, `src/notebook/render/highlighter-layer.js` (`computeHighlighterLayerParams`, `acquireClearedHighlighterLayer`) fonde tutti i tratti evidenziatore della pagina su un livello offscreen unificato sotto l'inchiostro in `multiply`/`screen`, mantenendo colore uniforme alle sovrapposizioni.
 
 ---

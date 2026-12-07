@@ -103,6 +103,8 @@ describe('stroke-geometry: translateStrokeInPlace & invalidation', () => {
       canvas: fakeCanvas,
       bbox: { x: -10, y: -5, w: 80, h: 90 }
     });
+    setNonEnumerable(stroke, '_liveWidths', { len: 2, baseWidths: [3, 4] });
+    setNonEnumerable(stroke, '_renderVectorsCache', { key: 'k', widths: [3, 4] });
 
     translateStrokeInPlace(stroke, 25, -10);
 
@@ -118,6 +120,8 @@ describe('stroke-geometry: translateStrokeInPlace & invalidation', () => {
     assert.equal(stroke._hlPts, null);
     assert.equal(stroke._hlPtsLen, 0);
     assert.equal(stroke._postSmoothCache, null);
+    assert.equal(stroke._liveWidths, null);
+    assert.equal(stroke._renderVectorsCache, null);
   });
 });
 

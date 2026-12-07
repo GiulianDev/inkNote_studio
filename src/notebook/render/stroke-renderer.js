@@ -14,7 +14,11 @@ import {
   prepareSegmentCurve,
   evalSegmentCurveInto
 } from './stroke-geometry.js';
-import { getPostSmoothedStrokePoints, DEFAULT_SMOOTHING_ALGORITHM } from '../tools/filters/post-smoothing.js';
+import {
+  getPostSmoothedStrokePoints,
+  normalizeSmoothingAlgorithm,
+  DEFAULT_SMOOTHING_ALGORITHM
+} from '../tools/filters/post-smoothing.js';
 import { state } from '../../shared/core/state.js';
 import {
   hexToRgbA,
@@ -359,6 +363,70 @@ export function computeAverageStrokeWidth(stroke) {
   return Math.max(0.6, sumW / n);
 }
 
+export function invalidateStrokeLiveWidths(stroke) {
+  if (!stroke || typeof stroke !== 'object') return;
+  if (stroke._liveWidths !== undefined && stroke._liveWidths !== null) {
+    setNonEnumerable(stroke, '_liveWidths', null);
+  }
+  if (stroke._renderVectorsCache !== undefined && stroke._renderVectorsCache !== null) {
+    setNonEnumerable(stroke, '_renderVectorsCache', null);
+  }
+}
+
+export function invalidateStrokeRenderVectors(stroke) {
+  if (!stroke || typeof stroke !== 'object') return;
+  if (stroke._renderVectorsCache !== undefined && stroke._renderVectorsCache !== null) {
+    setNonEnumerable(stroke, '_renderVectorsCache', null);
+  }
+}
+
+function _ensureLiveBaseWidths(stroke, baseSize, inkParams) {
+  const pts = stroke?.points;
+  const n = pts ? pts.length : 0;
+  let cache = stroke?._liveWidths;
+  if (
+    !cache ||
+    cache.ptsRef !== pts ||
+    cache.tool !== stroke.tool ||
+    cache.size !== stroke.size ||
+    cache.inkParamsRef !== inkParams ||
+    cache.len > n
+  ) {
+    const reuseBuf = (cache && Array.isArray(cache.baseWidths)) ? cache.baseWidths : [];
+    reuseBuf.length = 0;
+    cache = {
+      ptsRef: pts,
+      tool: stroke.tool,
+      size: stroke.size,
+      inkParamsRef: inkParams,
+      len: 0,
+      baseWidths: reuseBuf
+    };
+    if (stroke && typeof stroke === 'object') {
+      setNonEnumerable(stroke, '_liveWidths', cache);
+    }
+  }
+  const baseWidths = cache.baseWidths;
+  if (cache.len < n) {
+    if (baseWidths.length < n) baseWidths.length = n;
+    for (let i = cache.len; i < n; i++) {
+      const pt = pts[i];
+      baseWidths[i] = computeStrokeWidth(
+        stroke.tool,
+        stroke.size,
+        pt.pressure,
+        getTiltNorm(pt),
+        getSpeedNorm(pt),
+        1.0,
+        baseSize,
+        inkParams
+      );
+    }
+    cache.len = n;
+  }
+  return baseWidths;
+}
+
 export function computeFullStrokePointsAndWidths(
   stroke,
   platformFamily = state.platform?.family,
@@ -367,32 +435,111 @@ export function computeFullStrokePointsAndWidths(
 ) {
   const pts = stroke?.points || [];
   const profile = getDeviceProfile(platformFamily);
+  const resolvedPlatform = profile.family;
   const minRenderWidth = profile.pressure.minRenderWidthPx;
   const nibMinSpan = profile.rendering.nibTangentMinSpanPx || 0;
   const smoothness = (stroke && Number.isFinite(stroke.smoothing)) ? stroke.smoothing : defaultSmoothing;
-  const defaultAlgo = opts?.defaultSmoothingAlgorithm || state.smoothingAlgorithm || DEFAULT_SMOOTHING_ALGORITHM;
+  const defaultAlgo = normalizeSmoothingAlgorithm(
+    opts?.defaultSmoothingAlgorithm || state.smoothingAlgorithm || DEFAULT_SMOOTHING_ALGORITHM
+  );
+  const algo = normalizeSmoothingAlgorithm(stroke?.smoothingAlgorithm || defaultAlgo);
   const skipPostSmooth = Boolean(opts?.skipPostSmooth || stroke?._postSmoothPending);
   const renderPts = skipPostSmooth
     ? pts
-    : getPostSmoothedStrokePoints(stroke, smoothness, platformFamily, defaultAlgo);
+    : getPostSmoothedStrokePoints(stroke, smoothness, resolvedPlatform, algo);
   const rn = renderPts.length;
   const baseSize = sliderToBaseSize(stroke.size);
   const inkParams = stroke.inkParams || LEGACY_PRESSURE_PARAMS;
-  const widths = new Array(rn);
-  for (let i = 0; i < rn; i++) {
-    const pt = renderPts[i];
-    const wRaw = computeStrokeWidth(
-      stroke.tool,
-      stroke.size,
-      pt.pressure,
-      getTiltNorm(pt),
-      getSpeedNorm(pt),
-      getTaper(i, rn, stroke.tool, true, renderPts),
+
+  const smoothKey = Math.round((Number.isFinite(smoothness) ? smoothness : 0) * 100);
+  const vecKey = `${resolvedPlatform}|${smoothKey}|${algo}|${skipPostSmooth ? 1 : 0}|${stroke.tool}|${stroke.size}|${pts.length}|${rn}`;
+  const cachedVec = stroke?._renderVectorsCache;
+  if (
+    cachedVec &&
+    cachedVec.key === vecKey &&
+    cachedVec.ptsRef === pts &&
+    cachedVec.renderPtsRef === renderPts &&
+    cachedVec.inkParamsRef === inkParams &&
+    cachedVec.widths.length === rn
+  ) {
+    return {
+      profile,
+      minRenderWidth,
+      nibMinSpan,
+      smoothness,
+      renderPts,
+      widths: cachedVec.widths,
       baseSize,
       inkParams
-    );
-    widths[i] = Math.max(minRenderWidth, wRaw * getPointNibFactor(renderPts, i, stroke.tool, nibMinSpan));
+    };
   }
+
+  const liveCache = stroke?._liveWidths;
+  const canReuseLiveBase = (
+    renderPts === pts &&
+    liveCache &&
+    liveCache.ptsRef === pts &&
+    liveCache.tool === stroke.tool &&
+    liveCache.size === stroke.size &&
+    liveCache.inkParamsRef === inkParams &&
+    liveCache.len >= rn
+  );
+  const liveBaseWidths = canReuseLiveBase ? liveCache.baseWidths : null;
+
+  const widths = new Array(rn);
+  const isPen = stroke.tool === 'pen';
+  if (liveBaseWidths && !isPen) {
+    for (let i = 0; i < rn; i++) {
+      widths[i] = Math.max(minRenderWidth, liveBaseWidths[i]);
+    }
+  } else if (liveBaseWidths && isPen) {
+    for (let i = 0; i < rn; i++) {
+      const taper = getTaper(i, rn, 'pen', true, renderPts);
+      let wRaw;
+      if (taper === 1.0) {
+        wRaw = liveBaseWidths[i];
+      } else {
+        const pt = renderPts[i];
+        wRaw = computeStrokeWidth(
+          'pen',
+          stroke.size,
+          pt.pressure,
+          getTiltNorm(pt),
+          getSpeedNorm(pt),
+          taper,
+          baseSize,
+          inkParams
+        );
+      }
+      widths[i] = Math.max(minRenderWidth, wRaw * getPointNibFactor(renderPts, i, 'pen', nibMinSpan));
+    }
+  } else {
+    for (let i = 0; i < rn; i++) {
+      const pt = renderPts[i];
+      const wRaw = computeStrokeWidth(
+        stroke.tool,
+        stroke.size,
+        pt.pressure,
+        getTiltNorm(pt),
+        getSpeedNorm(pt),
+        getTaper(i, rn, stroke.tool, true, renderPts),
+        baseSize,
+        inkParams
+      );
+      widths[i] = Math.max(minRenderWidth, wRaw * getPointNibFactor(renderPts, i, stroke.tool, nibMinSpan));
+    }
+  }
+
+  if (stroke && typeof stroke === 'object') {
+    setNonEnumerable(stroke, '_renderVectorsCache', {
+      key: vecKey,
+      ptsRef: pts,
+      renderPtsRef: renderPts,
+      inkParamsRef: inkParams,
+      widths
+    });
+  }
+
   return {
     profile,
     minRenderWidth,
@@ -677,11 +824,10 @@ export function drawIncrementalBatch(ctx, stroke, fromIdx, dpr = 1, offsetX = 0,
   if (styleInfo.lineDash && stroke.tool !== 'highlighter') {
     const baseSize = sliderToBaseSize(stroke.size);
     const inkParams = stroke.inkParams || LEGACY_PRESSURE_PARAMS;
+    const baseWidths = _ensureLiveBaseWidths(stroke, baseSize, inkParams);
     let sumW = 0;
     for (let i = 0; i < n; i++) {
-      const pt = pts[i];
-      sumW += computeStrokeWidth(stroke.tool, stroke.size, pt.pressure,
-        getTiltNorm(pt), getSpeedNorm(pt), 1.0, baseSize, inkParams);
+      sumW += baseWidths[i];
     }
     const avgW = Math.max(0.6, sumW / n);
 
@@ -735,15 +881,9 @@ export function drawIncrementalBatch(ctx, stroke, fromIdx, dpr = 1, offsetX = 0,
   const inkParams = stroke.inkParams || LEGACY_PRESSURE_PARAMS;
 
   if (stroke.tool === 'pencil') {
-    const startIdx = Math.max(0, firstSegEnd - 1);
-    const batchWidths = new Array(n);
-    for (let i = startIdx; i < n; i++) {
-      const pt = pts[i];
-      batchWidths[i] = computeStrokeWidth(stroke.tool, stroke.size, pt.pressure,
-        getTiltNorm(pt), getSpeedNorm(pt), 1.0, baseSize, inkParams);
-    }
+    const baseWidths = _ensureLiveBaseWidths(stroke, baseSize, inkParams);
     const resolved = getEffectiveColor(stroke.color, inkDark);
-    _renderPencilIncrementalSegment(ctx, stroke, pts, batchWidths, firstSegEnd, n, 0, resolved);
+    _renderPencilIncrementalSegment(ctx, stroke, pts, baseWidths, firstSegEnd, n, 0, resolved);
     ctx.restore();
     return;
   }
@@ -754,27 +894,33 @@ export function drawIncrementalBatch(ctx, stroke, fromIdx, dpr = 1, offsetX = 0,
 
   setupStrokeStyle(ctx, stroke, inkDark);
   const unified = canUnifyFillIncremental(stroke.tool);
+  const baseWidths = _ensureLiveBaseWidths(stroke, baseSize, inkParams);
+  const isPen = stroke.tool === 'pen';
+  const computeLiveWidthAt = (idx) => {
+    const rawW = baseWidths[idx];
+    if (!isPen) return Math.max(minRenderWidth, rawW);
+    const taper = getTaper(idx, n, stroke.tool, false);
+    const nib = getPointNibFactor(pts, idx, stroke.tool, nibMinSpan);
+    return Math.max(minRenderWidth, rawW * taper * nib);
+  };
 
   // Scrittura live: rendering incrementale puro (nessuna suddivisione/curva di post-smoothing)
   if (unified) {
     let cIdx = 0;
     const buf = getInkCircleBuffer(Math.max(3, (n - firstSegEnd) * 3));
 
+    let w1 = computeLiveWidthAt(firstSegEnd - 1);
     ctx.beginPath();
     for (let i = firstSegEnd; i < n; i++) {
       const p1 = pts[i - 1];
       const p2 = pts[i];
-      const w1 = Math.max(minRenderWidth, computeStrokeWidth(stroke.tool, stroke.size, p1.pressure,
-        getTiltNorm(p1), getSpeedNorm(p1), getTaper(i - 1, n, stroke.tool, false), baseSize, inkParams) *
-        getPointNibFactor(pts, i - 1, stroke.tool, nibMinSpan));
-      const w2 = Math.max(minRenderWidth, computeStrokeWidth(stroke.tool, stroke.size, p2.pressure,
-        getTiltNorm(p2), getSpeedNorm(p2), getTaper(i, n, stroke.tool, false), baseSize, inkParams) *
-        getPointNibFactor(pts, i, stroke.tool, nibMinSpan));
+      const w2 = computeLiveWidthAt(i);
 
       addTaperedSegmentPolygon(ctx, p1, p2, w1, w2, minRenderWidth);
       buf[cIdx++] = p1.x;
       buf[cIdx++] = p1.y;
       buf[cIdx++] = Math.max(w1, minRenderWidth) * 0.5;
+      w1 = w2;
     }
     ctx.fill();
 
@@ -792,24 +938,18 @@ export function drawIncrementalBatch(ctx, stroke, fromIdx, dpr = 1, offsetX = 0,
 
     if (n >= 2) {
       const tipP2 = pts[n - 1];
-      const tipW2 = Math.max(minRenderWidth, computeStrokeWidth(stroke.tool, stroke.size, tipP2.pressure,
-        getTiltNorm(tipP2), getSpeedNorm(tipP2), 1.0, baseSize, inkParams) *
-        getPointNibFactor(pts, n - 1, stroke.tool, nibMinSpan));
       ctx.beginPath();
-      addTaperedSegmentCircle(ctx, tipP2, tipW2, minRenderWidth);
+      addTaperedSegmentCircle(ctx, tipP2, w1, minRenderWidth);
       ctx.fill();
     }
   } else {
+    let w1 = computeLiveWidthAt(firstSegEnd - 1);
     for (let i = firstSegEnd; i < n; i++) {
       const p1 = pts[i - 1];
       const p2 = pts[i];
-      const w1 = Math.max(minRenderWidth, computeStrokeWidth(stroke.tool, stroke.size, p1.pressure,
-        getTiltNorm(p1), getSpeedNorm(p1), getTaper(i - 1, n, stroke.tool, false), baseSize, inkParams) *
-        getPointNibFactor(pts, i - 1, stroke.tool, nibMinSpan));
-      const w2 = Math.max(minRenderWidth, computeStrokeWidth(stroke.tool, stroke.size, p2.pressure,
-        getTiltNorm(p2), getSpeedNorm(p2), getTaper(i, n, stroke.tool, false), baseSize, inkParams) *
-        getPointNibFactor(pts, i, stroke.tool, nibMinSpan));
+      const w2 = computeLiveWidthAt(i);
       drawTaperedSegment(ctx, p1, p2, w1, w2, minRenderWidth);
+      w1 = w2;
     }
   }
 
@@ -823,12 +963,11 @@ function _renderDashedStroke(ctx, stroke, styleInfo, _isDark, opacity) {
 
   const baseSize = sliderToBaseSize(stroke.size);
   const inkParams = stroke.inkParams || LEGACY_PRESSURE_PARAMS;
+  const baseWidths = _ensureLiveBaseWidths(stroke, baseSize, inkParams);
 
   let sumW = 0;
   for (let i = 0; i < n; i++) {
-    const pt = pts[i];
-    sumW += computeStrokeWidth(stroke.tool, stroke.size, pt.pressure,
-      getTiltNorm(pt), getSpeedNorm(pt), 1.0, baseSize, inkParams);
+    sumW += baseWidths[i];
   }
   const avgW = Math.max(0.6, sumW / n);
 

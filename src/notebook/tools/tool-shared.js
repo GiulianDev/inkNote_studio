@@ -8,7 +8,11 @@ import {
   clearPredictions,
   isPredictionSupported
 } from '../render/prediction.js';
-import { drawIncrementalBatch, renderStrokeDot } from '../render/stroke-renderer.js';
+import {
+  drawIncrementalBatch,
+  renderStrokeDot,
+  invalidateStrokeLiveWidths
+} from '../render/stroke-renderer.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
 import { releaseHdLiveSurface } from '../render/hd-zoom.js';
 import { isPointInsideHdRegion } from '../render/hd-zoom-helpers.js';
@@ -147,6 +151,7 @@ function _processPointerPoint(rawPoint, pageData) {
       stroke._pressureSmoother.seedInitialPressure(rawPoint.pressure);
     }
     seedLastValidPenPressure(rawPoint.pressure);
+    invalidateStrokeLiveWidths(stroke);
     if ((stroke._drawnIdx || 0) > 0) {
       stroke._needsOverlayRebase = true;
     } else if (stroke.points.length === 1 && pageData && pageData.overlayCtx) {
@@ -212,6 +217,7 @@ function _processPointerPoint(rawPoint, pageData) {
         p0.pressure = p1.pressure;
         stroke._pathLen = fastHypot(p1.x - p0.x, p1.y - p0.y) + d12;
         stroke._needsOverlayRebase = true;
+        invalidateStrokeLiveWidths(stroke);
       }
     }
   }

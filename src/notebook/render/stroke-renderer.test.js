@@ -4,8 +4,11 @@ import assert from 'node:assert/strict';
 import {
   computeDynamicExitTaper,
   computeFullStrokePointsAndWidths,
-  drawIncrementalBatch
+  drawIncrementalBatch,
+  invalidateStrokeLiveWidths,
+  invalidateStrokeRenderVectors
 } from './stroke-renderer.js';
+import { invalidateStrokeBBox, setNonEnumerable } from './stroke-geometry.js';
 
 describe('dynamic exit taper on fountain pen strokes', () => {
   it('tapers fast lift-off flicks sharply while keeping slow firm stops full', () => {
@@ -149,5 +152,102 @@ describe('dynamic exit taper on fountain pen strokes', () => {
     const lineCount = polyOps.filter((o) => o.op === 'L').length;
     assert.equal(quadCount, 3, 'live incremental batch must emit exactly 1 linear quad per raw point pair');
     assert.equal(lineCount, 9, 'live incremental batch must not subdivide segments into Bezier/Catmull-Rom arcs');
+  });
+
+  it('populates non-enumerable _liveWidths incrementally and reuses _renderVectorsCache identically across tools', () => {
+    const createNoopCtx = () => ({
+      save() {},
+      restore() {},
+      setTransform() {},
+      setLineDash() {},
+      beginPath() {},
+      moveTo() {},
+      lineTo() {},
+      arc() {},
+      closePath() {},
+      fill() {}
+    });
+
+    for (const tool of ['marker', 'pen']) {
+      const points = [];
+      for (let i = 0; i < 12; i++) {
+        points.push({
+          x: 10 + i * 8,
+          y: 25 + Math.sin(i * 0.4) * 5,
+          pressure: 0.2 + (i % 5) * 0.14,
+          tiltX: tool === 'pen' ? 28 : 0,
+          tiltY: 0,
+          speed: 2.5 + (i % 3),
+          pointerType: 'pen'
+        });
+      }
+
+      const liveStroke = {
+        tool,
+        color: '#111111',
+        size: 5,
+        opacity: 1,
+        style: 'solid',
+        smoothing: 0,
+        smoothingAlgorithm: 'auto',
+        points: points.slice(0, 5)
+      };
+
+      const ctx = createNoopCtx();
+      drawIncrementalBatch(ctx, liveStroke, 1, 1, 0, 0);
+      assert.ok(liveStroke._liveWidths);
+      assert.equal(liveStroke._liveWidths.len, 5);
+      assert.equal(Object.keys(liveStroke).includes('_liveWidths'), false);
+
+      const firstBatchRef = liveStroke._liveWidths.baseWidths;
+      for (let i = 5; i < points.length; i++) {
+        liveStroke.points.push(points[i]);
+      }
+      drawIncrementalBatch(ctx, liveStroke, 5, 1, 0, 0);
+      assert.equal(liveStroke._liveWidths.len, 12);
+      assert.equal(liveStroke._liveWidths.baseWidths, firstBatchRef, '_liveWidths buffer must grow in place without reallocating');
+
+      const cachedFull = computeFullStrokePointsAndWidths(liveStroke, 'desktop', 0);
+      const uncachedFull = computeFullStrokePointsAndWidths({
+        tool,
+        color: '#111111',
+        size: 5,
+        opacity: 1,
+        style: 'solid',
+        smoothing: 0,
+        smoothingAlgorithm: 'auto',
+        points: points.map((p) => ({ ...p }))
+      }, 'desktop', 0);
+
+      assert.deepEqual(cachedFull.widths, uncachedFull.widths, `${tool} widths reusing _liveWidths must match fresh calculation bit-for-bit`);
+      assert.ok(liveStroke._renderVectorsCache);
+      assert.equal(Object.keys(liveStroke).includes('_renderVectorsCache'), false);
+
+      // Repeat call (e.g. HD zoom layer or buildStrokeBitmap) must return exact cached widths array
+      const secondFull = computeFullStrokePointsAndWidths(liveStroke, 'desktop', 0);
+      assert.equal(secondFull.widths, cachedFull.widths);
+
+      // Updating _postSmoothCache or changing platform must invalidate _renderVectorsCache automatically
+      const iosFull = computeFullStrokePointsAndWidths(liveStroke, 'ios', 0);
+      assert.notEqual(iosFull.widths, cachedFull.widths);
+
+      const smoothedPts = points.map((p) => ({ ...p, x: p.x + 1 }));
+      setNonEnumerable(liveStroke, '_postSmoothCache', {
+        key: '12|50|auto|desktop|100',
+        points: smoothedPts
+      });
+      liveStroke.smoothing = 0.5;
+      invalidateStrokeRenderVectors(liveStroke);
+      const postRes = computeFullStrokePointsAndWidths(liveStroke, 'desktop', 0.5);
+      assert.equal(postRes.renderPts, smoothedPts);
+
+      liveStroke.points[0].pressure = 0.95;
+      invalidateStrokeLiveWidths(liveStroke);
+      assert.equal(liveStroke._liveWidths, null);
+      assert.equal(liveStroke._renderVectorsCache, null);
+
+      invalidateStrokeBBox(liveStroke);
+      assert.equal(liveStroke._postSmoothCache, null);
+    }
   });
 });

@@ -1,5 +1,14 @@
 # InkNote Studio — Changelog
 
+## v0.5.18 — 2026-12-07
+- **Eliminazione del triplo ricalcolo di larghezze e vettori tra Live, `pointerup`, Zoom HD e Cache Bitmap (`stroke-renderer.js`, `stroke-geometry.js`, `ink.js`, `tool-shared.js`)**:
+  - Introdotta la cache incrementale non-enumerabile **`_liveWidths`** (`_ensureLiveBaseWidths`, `invalidateStrokeLiveWidths`) in `src/notebook/render/stroke-renderer.js`: `drawIncrementalBatch` (inclusi matita e tratteggi) calcola lo spessore base di ogni nuovo punto una sola volta propagando `w1 = w2` lungo i segmenti ed evitando il ricalcolo tra frame `rAF` consecutivi.
+  - Introdotta la cache non-enumerabile **`_renderVectorsCache`** (`invalidateStrokeRenderVectors`) dentro `computeFullStrokePointsAndWidths`: quando `renderPts === stroke.points` (`smoothing = 0`), riusa direttamente i valori di `_liveWidths` (senza ripetere `Math.pow`/tilt per `marker`/`pencil` e calcolando solo i 2–5 punti di taper attacco/stacco su `pen`), condividendo `renderPts` e `widths` tra canvas principale, layer Zoom HD (`renderStrokeOntoHdRegion`), `buildStrokeBitmap` ed export PDF vettoriale.
+  - Aggiornato `_renderFinalStroke` in `src/notebook/tools/ink.js` per usare subito **`drawStrokeWithCache`** sui tratti cachabili definitivi (non in attesa di `_postSmoothPending`) e allineato `isPaperDark(state.isDarkMode, state.paperColor)`, popolando `_cacheCanvas` al `pointerup` in una sola rasterizzazione ed eliminando la ricostruzione completa al primo redraw/pan.
+  - Estesa `invalidateStrokeBBox` in `src/notebook/render/stroke-geometry.js` (e gli hook di mutazione retroattiva in `tool-shared.js` / ritorno Worker in `ink.js`) per invalidare correttamente `_liveWidths` e `_renderVectorsCache` in caso di edit, snap o `_postSmoothCache`.
+- **Documentazione, Test & Release `v0.5.18` (`ALGORITMO_SCRITTURA.md`, `stroke-renderer.test.js`, `stroke-geometry.test.js`, `package.json`, `scripts/sync-release.mjs`)**:
+  - Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari dedicati (con verifica bitwise-exact tra calcolo live riusato e calcolo da zero) e sincronizzata la versione `0.5.18` su Web e Desktop Tauri.
+
 ## v0.5.17 — 2026-12-07
 - **Separazione netta tra filtro geometrico XY (`live-stabilizer.js`) e smorzamento pressione (`pen-style.js`) (`live-stabilizer.js`, `pen-style.js`, `ink.js`, `tool-shared.js`, `pressure-preview.js`)**:
   - Rimosso `_blendPressure`, `pressureTauMs` e `pressureNewWeight` da `src/notebook/tools/filters/live-stabilizer.js`: **Stabilizzazione live** ora agisce esclusivamente sulle coordinate `(x, y)` e lascia passare la pressione 1:1 senza introdurre ritardi.

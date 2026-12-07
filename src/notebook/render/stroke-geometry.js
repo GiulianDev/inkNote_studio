@@ -96,6 +96,12 @@ export function invalidateStrokeBBox(stroke) {
   if (stroke._postSmoothCache !== undefined && stroke._postSmoothCache !== null) {
     setNonEnumerable(stroke, '_postSmoothCache', null);
   }
+  if (stroke._liveWidths !== undefined && stroke._liveWidths !== null) {
+    setNonEnumerable(stroke, '_liveWidths', null);
+  }
+  if (stroke._renderVectorsCache !== undefined && stroke._renderVectorsCache !== null) {
+    setNonEnumerable(stroke, '_renderVectorsCache', null);
+  }
   invalidateStrokePacked(stroke);
 }
 

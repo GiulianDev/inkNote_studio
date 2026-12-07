@@ -2,21 +2,34 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.17",
-  "builtAt": "2026-12-07T12:11:06.696Z",
+  "version": "0.5.18",
+  "builtAt": "2026-12-07T12:56:09.718Z",
   "date": "2026-12-07",
   "currentNotes": [
-    "**Separazione netta tra filtro geometrico XY (`live-stabilizer.js`) e smorzamento pressione (`pen-style.js`) (`live-stabilizer.js`, `pen-style.js`, `ink.js`, `tool-shared.js`, `pressure-preview.js`)**:",
-    "Rimosso `_blendPressure`, `pressureTauMs` e `pressureNewWeight` da `src/notebook/tools/filters/live-stabilizer.js`: **Stabilizzazione live** ora agisce esclusivamente sulle coordinate `(x, y)` e lascia passare la pressione 1:1 senza introdurre ritardi.",
-    "Spostato lo smoothing temporale EMA della pressione (`createPressureSmoother`, `computePressureSmoothingTauMs`) in `src/notebook/tools/ink/pen-style.js` e corretto il fallback `0.80` in `pressure-preview.js`. A `0%` la risposta della pressione è sempre `1:1` istantanea (`tauMs = 0 ms`) su Desktop/Surface, iPadOS e Android; tra `1%` e `100%` applica una rampa progressiva `2..45 ms` invariante al refresh rate.",
-    "**Nuovo slider per singolo strumento «Smorzamento pressione» (`toolbar.html`, `toolbar.js`, `toolbar-settings.js`, `ui-bindings.js`, `editor.js`, `state.js`, `types.js`)**:",
-    "Aggiunto nel menu configurazione strumento (`#toolConfigPopover`) lo slider indipendente per ogni strumento di scrittura (`Penna`, `Matita`, `Stilografica`, `Evidenziatore`) con valore predefinito `0` (`0–100`), persistito in `toolbarSettings.tools[tool].pressureSmoothing`.",
-    "**Documentazione, Test & Release `v0.5.17` (`ALGORITMO_SCRITTURA.md`, `live-stabilizer.test.js`, `pen-style.test.js`, `toolbar-settings.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
-    "Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari dedicati e sincronizzata la versione `0.5.17` su Web e Desktop Tauri."
+    "**Eliminazione del triplo ricalcolo di larghezze e vettori tra Live, `pointerup`, Zoom HD e Cache Bitmap (`stroke-renderer.js`, `stroke-geometry.js`, `ink.js`, `tool-shared.js`)**:",
+    "Introdotta la cache incrementale non-enumerabile **`_liveWidths`** (`_ensureLiveBaseWidths`, `invalidateStrokeLiveWidths`) in `src/notebook/render/stroke-renderer.js`: `drawIncrementalBatch` (inclusi matita e tratteggi) calcola lo spessore base di ogni nuovo punto una sola volta propagando `w1 = w2` lungo i segmenti ed evitando il ricalcolo tra frame `rAF` consecutivi.",
+    "Introdotta la cache non-enumerabile **`_renderVectorsCache`** (`invalidateStrokeRenderVectors`) dentro `computeFullStrokePointsAndWidths`: quando `renderPts === stroke.points` (`smoothing = 0`), riusa direttamente i valori di `_liveWidths` (senza ripetere `Math.pow`/tilt per `marker`/`pencil` e calcolando solo i 2–5 punti di taper attacco/stacco su `pen`), condividendo `renderPts` e `widths` tra canvas principale, layer Zoom HD (`renderStrokeOntoHdRegion`), `buildStrokeBitmap` ed export PDF vettoriale.",
+    "Aggiornato `_renderFinalStroke` in `src/notebook/tools/ink.js` per usare subito **`drawStrokeWithCache`** sui tratti cachabili definitivi (non in attesa di `_postSmoothPending`) e allineato `isPaperDark(state.isDarkMode, state.paperColor)`, popolando `_cacheCanvas` al `pointerup` in una sola rasterizzazione ed eliminando la ricostruzione completa al primo redraw/pan.",
+    "Estesa `invalidateStrokeBBox` in `src/notebook/render/stroke-geometry.js` (e gli hook di mutazione retroattiva in `tool-shared.js` / ritorno Worker in `ink.js`) per invalidare correttamente `_liveWidths` e `_renderVectorsCache` in caso di edit, snap o `_postSmoothCache`.",
+    "**Documentazione, Test & Release `v0.5.18` (`ALGORITMO_SCRITTURA.md`, `stroke-renderer.test.js`, `stroke-geometry.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari dedicati (con verifica bitwise-exact tra calcolo live riusato e calcolo da zero) e sincronizzata la versione `0.5.18` su Web e Desktop Tauri."
   ],
-  "notesSourceVersion": "0.5.17",
+  "notesSourceVersion": "0.5.18",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.18",
+      "date": "2026-12-07",
+      "items": [
+        "**Eliminazione del triplo ricalcolo di larghezze e vettori tra Live, `pointerup`, Zoom HD e Cache Bitmap (`stroke-renderer.js`, `stroke-geometry.js`, `ink.js`, `tool-shared.js`)**:",
+        "Introdotta la cache incrementale non-enumerabile **`_liveWidths`** (`_ensureLiveBaseWidths`, `invalidateStrokeLiveWidths`) in `src/notebook/render/stroke-renderer.js`: `drawIncrementalBatch` (inclusi matita e tratteggi) calcola lo spessore base di ogni nuovo punto una sola volta propagando `w1 = w2` lungo i segmenti ed evitando il ricalcolo tra frame `rAF` consecutivi.",
+        "Introdotta la cache non-enumerabile **`_renderVectorsCache`** (`invalidateStrokeRenderVectors`) dentro `computeFullStrokePointsAndWidths`: quando `renderPts === stroke.points` (`smoothing = 0`), riusa direttamente i valori di `_liveWidths` (senza ripetere `Math.pow`/tilt per `marker`/`pencil` e calcolando solo i 2–5 punti di taper attacco/stacco su `pen`), condividendo `renderPts` e `widths` tra canvas principale, layer Zoom HD (`renderStrokeOntoHdRegion`), `buildStrokeBitmap` ed export PDF vettoriale.",
+        "Aggiornato `_renderFinalStroke` in `src/notebook/tools/ink.js` per usare subito **`drawStrokeWithCache`** sui tratti cachabili definitivi (non in attesa di `_postSmoothPending`) e allineato `isPaperDark(state.isDarkMode, state.paperColor)`, popolando `_cacheCanvas` al `pointerup` in una sola rasterizzazione ed eliminando la ricostruzione completa al primo redraw/pan.",
+        "Estesa `invalidateStrokeBBox` in `src/notebook/render/stroke-geometry.js` (e gli hook di mutazione retroattiva in `tool-shared.js` / ritorno Worker in `ink.js`) per invalidare correttamente `_liveWidths` e `_renderVectorsCache` in caso di edit, snap o `_postSmoothCache`.",
+        "**Documentazione, Test & Release `v0.5.18` (`ALGORITMO_SCRITTURA.md`, `stroke-renderer.test.js`, `stroke-geometry.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari dedicati (con verifica bitwise-exact tra calcolo live riusato e calcolo da zero) e sincronizzata la versione `0.5.18` su Web e Desktop Tauri."
+      ]
+    },
     {
       "version": "0.5.17",
       "date": "2026-12-07",

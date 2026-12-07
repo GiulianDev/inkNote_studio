@@ -12,15 +12,25 @@ import {
 import { SHAPE_CAPABLE_TOOLS, isPaperDark, sliderToBaseSize } from '../render/canvas-helpers.js';
 import { emit } from '../../shared/core/events.js';
 import { showToast } from '../../shared/ui-components/toast.js';
-import { drawDotOnly, renderFullStroke, renderStrokeDot, getStrokeSmoothness } from '../render/stroke-renderer.js';
+import {
+  drawDotOnly,
+  renderFullStroke,
+  renderStrokeDot,
+  getStrokeSmoothness,
+  invalidateStrokeRenderVectors
+} from '../render/stroke-renderer.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
-import { redrawPageCanvas, renderStrokeOntoHdRegion } from '../render/render.js';
+import {
+  redrawPageCanvas,
+  renderStrokeOntoHdRegion,
+  drawStrokeWithCache
+} from '../render/render.js';
 import {
   getStrokeBBox,
   invalidateStrokePacked,
   setNonEnumerable
 } from '../render/stroke-geometry.js';
-import { invalidateStrokeBitmap } from '../render/stroke-cache.js';
+import { invalidateStrokeBitmap, isStrokeCacheable } from '../render/stroke-cache.js';
 import {
   isSmoothWorkerAvailable,
   schedulePostSmoothStrokeInWorker
@@ -364,6 +374,7 @@ export function endInkStroke(pageData) {
       }
       invalidateStrokeBitmap(stroke);
       invalidateStrokePacked(stroke);
+      invalidateStrokeRenderVectors(stroke);
       const pad = Math.max(28, Math.ceil(sliderToBaseSize(stroke.size) * 4 + 14));
       const dirtyRect = getStrokeBBox(stroke, pad);
       if (dirtyRect && pageData.ctx && pageData.canvas) {
@@ -383,6 +394,8 @@ function _renderFinalStroke(pageData, stroke, _snapped) {
     pageData.overlayCanvas.style.mixBlendMode = '';
   }
 
+  const inkDark = isPaperDark(state.isDarkMode, state.paperColor);
+
   if (stroke.tool === 'highlighter' && pageData.ctx && pageData.canvas) {
     const pad = Math.max(28, Math.ceil(sliderToBaseSize(stroke.size) * 4 + 14));
     const dirtyRect = getStrokeBBox(stroke, pad);
@@ -392,8 +405,9 @@ function _renderFinalStroke(pageData, stroke, _snapped) {
     }
   }
 
-  // Ridisegna sempre in piena risoluzione sul canvas principale evitando blit 1.5x sfocati
-  // (Android/Surface Go 1 con zoom) e garantendo coerenza su punta finale e trasparenza.
+  // Usa subito drawStrokeWithCache quando il tratto è cachabile e definitivo:
+  // popola _cacheCanvas e _renderVectorsCache in una sola rasterizzazione, evitando
+  // un secondo pass completo al primo pan/redraw e riusando i vettori sul layer HD.
   const pctx = pageData.ctx;
   const dpr = pageData.dpr || 1;
   if (pctx) {
@@ -401,8 +415,10 @@ function _renderFinalStroke(pageData, stroke, _snapped) {
     pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (stroke.points.length === 1) {
       drawDotOnly(pageData, stroke);
+    } else if (!stroke._postSmoothPending && isStrokeCacheable(stroke)) {
+      drawStrokeWithCache(pctx, stroke, dpr, inkDark, false, dpr);
     } else {
-      renderFullStroke(pctx, stroke, state.isDarkMode);
+      renderFullStroke(pctx, stroke, inkDark);
     }
     pctx.restore();
   }
