@@ -53,7 +53,8 @@ import {
 import {
   getPressureParams,
   cloneInkParams,
-  createPressureSmoother
+  createPressureSmoother,
+  resolvePressureNormalizationContext
 } from './ink/pen-style.js';
 import {
   getZoomAwareDedupMinDistPx,
@@ -80,6 +81,36 @@ import {
   markRawPointerUpdateProcessed
 } from './raw-pointer-helpers.js';
 
+function _ensureStrokePressureContext(stroke, preloadedParams = null, preloadedCaps = null) {
+  const params = preloadedParams || getPressureParams();
+  const caps = preloadedCaps || getPenCapabilities();
+  const adaptivePressure = state.settings?.adaptivePressure !== false;
+  const plat = state.platform.family;
+  const sens = params.sensitivity;
+  const existing = stroke?._pressureNormCtx;
+  if (existing &&
+      existing._capsRef === caps &&
+      existing.sensitivity === sens &&
+      existing.platform === plat &&
+      existing.adaptivePressure === adaptivePressure) {
+    return existing;
+  }
+  const resolved = resolvePressureNormalizationContext({
+    platform: plat,
+    sensitivity: sens,
+    hasDynamicPressure: caps.hasDynamicPressure,
+    observedPressureMin: caps.pressureMin,
+    observedPressureMax: caps.pressureMax,
+    adaptivePressure,
+    capsRef: caps,
+    target: existing || {}
+  });
+  if (stroke && !existing) {
+    setNonEnumerable(stroke, '_pressureNormCtx', resolved);
+  }
+  return resolved;
+}
+
 export function beginInkStroke(point, pageData = null) {
   clearLineHoldTimer();
   resetLastValidPenPressure();
@@ -88,6 +119,8 @@ export function beginInkStroke(point, pageData = null) {
     seedLastValidPenPressure(point.pressure);
   }
   const now = performance.now();
+  const startInkParams = getPressureParams();
+  const startCaps = getPenCapabilities();
   const initialPt = {
     x: point.x, y: point.y, pressure: point.pressure,
     tiltX: point.tiltX, tiltY: point.tiltY, speed: 0, pointerType: point.pointerType,
@@ -105,7 +138,7 @@ export function beginInkStroke(point, pageData = null) {
     smoothing: state.smoothing,
     smoothingAlgorithm: state.smoothingAlgorithm || 'auto',
     captureScale: viewport.scale || 1.0,
-    inkParams: cloneInkParams(getPressureParams()),
+    inkParams: cloneInkParams(startInkParams),
     startTime: now,
     _lastMoveTime: now,
     _holdAnchorX: point.x,
@@ -114,20 +147,14 @@ export function beginInkStroke(point, pageData = null) {
     _hasSeenRealPressure: point.pointerType === 'pen' && !hasSyntheticInitial,
     _syntheticPointCount: hasSyntheticInitial ? 1 : 0,
     _needsOverlayRebase: false,
-    _pressureSmoother: (() => {
-      const caps = getPenCapabilities();
-      return createPressureSmoother(initialPt.pressure, {
-        initialTimeStamp: initialPt.timeStamp,
-        dtMsHint: caps.pointerMedianDtMs || caps.frameMedianDtMs
-      });
-    })(),
-    _stabilizer: (() => {
-      const caps = getPenCapabilities();
-      return createStrokeStabilizer(initialPt, {
-        platform: state.platform.family,
-        dtMsHint: caps.pointerMedianDtMs || caps.frameMedianDtMs
-      });
-    })(),
+    _pressureSmoother: createPressureSmoother(initialPt.pressure, {
+      initialTimeStamp: initialPt.timeStamp,
+      dtMsHint: startCaps.pointerMedianDtMs || startCaps.frameMedianDtMs
+    }),
+    _stabilizer: createStrokeStabilizer(initialPt, {
+      platform: state.platform.family,
+      dtMsHint: startCaps.pointerMedianDtMs || startCaps.frameMedianDtMs
+    }),
     _drawnIdx: 0,
     _lastSnapCheck: 0,
     points: [{
@@ -136,6 +163,7 @@ export function beginInkStroke(point, pageData = null) {
       timeStamp: point.timeStamp || 0
     }]
   };
+  _ensureStrokePressureContext(state.currentStroke, startInkParams, startCaps);
 
   if (pageData && pageData.overlayCtx) {
     const stroke = state.currentStroke;
@@ -236,9 +264,10 @@ export function moveInkStroke(pageData, e, { fromRawUpdate = false } = {}) {
     const strokePts = state.currentStroke.points;
     const lastStrokePt = strokePts && strokePts.length > 0 ? strokePts[strokePts.length - 1] : null;
     const pending = getPendingBatchPoints();
+    const pressureCtx = _ensureStrokePressureContext(state.currentStroke, null, caps);
     const points = [];
     for (const ev of events) {
-      const pt = getCanvasCoords(ev, pageData.canvas, e.pointerType);
+      const pt = getCanvasCoords(ev, pageData.canvas, e.pointerType, pressureCtx);
       if (pt.pointerType === 'pen' && !pt._pressureFallback) {
         state.currentStroke._hasSeenRealPressure = true;
       }

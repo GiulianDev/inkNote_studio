@@ -9,6 +9,8 @@ import {
   getPressureParams,
   cloneInkParams,
   normalizePenPressure,
+  resolvePressureNormalizationContext,
+  normalizePenPressureFast,
   computeInkStrokeWidth,
   samplePressureCurve,
   extractEventTilt,
@@ -352,4 +354,59 @@ describe('pen-style: cross-device pressure normalization, curve, tilt & nib cont
     assert.ok(out60 > 0.25 && out60 < 0.78, `expected eased step at 65% (${out60})`);
     assert.ok(Math.abs(out60 - out240) < 0.04, `60Hz vs 240Hz EMA after equal elapsed ms must closely match (${out60} vs ${out240})`);
   });
+
+  it('pre-resolved normalizePenPressureFast matches normalizePenPressure bit-for-bit across all profiles and adaptive boundaries', () => {
+    const platforms = ['desktop', 'ios', 'android'];
+    const sensitivities = [0, 25, 50, 85, 100];
+    const dynStates = [null, true, false];
+    const adaptiveFlags = [true, false];
+    const minObsList = [null, 0.03, 0.08, 0.20];
+    const maxObsList = [null, 0.58, 0.90, 0.98];
+    const raws = [0, 0.006, 0.045, 0.06, 0.08, 0.15, 0.35, 0.62, 0.95];
+
+    const reusableCtx = {};
+    for (const platform of platforms) {
+      for (const sensitivity of sensitivities) {
+        for (const hasDynamicPressure of dynStates) {
+          for (const adaptivePressure of adaptiveFlags) {
+            for (const observedPressureMin of minObsList) {
+              for (const observedPressureMax of maxObsList) {
+                const ctx = resolvePressureNormalizationContext({
+                  platform,
+                  sensitivity,
+                  hasDynamicPressure,
+                  observedPressureMin,
+                  observedPressureMax,
+                  adaptivePressure,
+                  target: reusableCtx
+                });
+                assert.equal(ctx, reusableCtx, 'should reuse pre-allocated context object when target provided');
+                for (const raw of raws) {
+                  for (const isDrawing of [false, true]) {
+                    const lastValidPressure = isDrawing ? 0.42 : 0;
+                    const ref = normalizePenPressure(raw, {
+                      platform,
+                      sensitivity,
+                      isDrawing,
+                      lastValidPressure,
+                      hasDynamicPressure,
+                      observedPressureMin,
+                      observedPressureMax,
+                      adaptivePressure
+                    });
+                    const fast = normalizePenPressureFast(raw, ctx, isDrawing, lastValidPressure);
+                    assert.ok(
+                      Math.abs(fast - ref) <= 1e-12,
+                      `mismatch for ${platform} sens=${sensitivity} dyn=${hasDynamicPressure} adap=${adaptivePressure} min=${observedPressureMin} max=${observedPressureMax} raw=${raw} draw=${isDrawing}: ${fast} !== ${ref}`
+                    );
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  });
 });
+

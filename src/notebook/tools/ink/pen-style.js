@@ -112,6 +112,170 @@ export function cloneInkParams(params) {
   };
 }
 
+let _lastGainSens = NaN;
+let _lastUserGain = 1.0;
+
+function _getUserGain(sens) {
+  if (sens === 50) return 1.0;
+  if (sens === _lastGainSens) return _lastUserGain;
+  const g = Math.pow(2.2, (sens - 50) / 50); // 0 -> ~0.45x, 50 -> 1.0x, 100 -> 2.2x
+  _lastGainSens = sens;
+  _lastUserGain = g;
+  return g;
+}
+
+function _computeAdaptivePlatformGain(profile, hasEligibleMax, effectiveMax, effectiveFloor) {
+  let platformBaseGain = profile.pressure.baseGain;
+  if (profile.family === 'ios') {
+    if (hasEligibleMax) {
+      const adaptiveGain = _clamp(0.82 / Math.max(0.32, effectiveMax), 1.05, 1.85);
+      platformBaseGain = platformBaseGain * 0.55 + adaptiveGain * 0.45;
+    }
+  } else if (hasEligibleMax || effectiveFloor > 0) {
+    const maxGain = profile.family === 'android' ? 1.55 : 1.45;
+    const adaptiveGain = _clamp(0.90 / Math.max(0.32, effectiveMax), profile.pressure.baseGain, maxGain);
+    platformBaseGain = platformBaseGain * 0.50 + adaptiveGain * 0.50;
+  }
+  return platformBaseGain;
+}
+
+/**
+ * Pre-risolve una sola volta per tratto (o al cambio di snapshot capabilities) tutti i
+ * parametri statici di normalizzazione pressione (`Math.pow(2.2, ...)`, `getDeviceProfile`,
+ * guadagni adattivi), evitando ricalcoli e allocazioni su ogni campione coalesced.
+ */
+export function resolvePressureNormalizationContext({
+  platform = 'desktop',
+  sensitivity = DEFAULT_PRESSURE_SENSITIVITY,
+  hasDynamicPressure = null,
+  observedPressureMin = null,
+  observedPressureMax = null,
+  adaptivePressure = true,
+  capsRef = null,
+  target = null
+} = {}) {
+  const sens = _clamp(Number.isFinite(sensitivity) ? sensitivity : DEFAULT_PRESSURE_SENSITIVITY, 0, 100);
+  const userGain = _getUserGain(sens);
+  const profile = getDeviceProfile(platform);
+  const baseGain = profile.pressure.baseGain;
+  const gamma = (Number.isFinite(profile.pressure.responseGamma) && profile.pressure.responseGamma > 0 && profile.pressure.responseGamma !== 1)
+    ? profile.pressure.responseGamma
+    : 1;
+  const zeroFallback = profile.pressure.zeroPressureFallback;
+
+  const flatNeutral = hasDynamicPressure === false
+    ? _clamp(0.38 * (userGain === 1.0 ? 1.0 : Math.pow(userGain, 0.35)), 0.16, 0.72)
+    : 0;
+
+  const adaptiveEnabled = adaptivePressure !== false;
+  const adaptiveActive = adaptiveEnabled && hasDynamicPressure === true;
+
+  let minObs = null;
+  let maxObs = null;
+  let hasFloor = false;
+  let rawFloor = 0;
+  let halfMinObs = 0;
+  let hasEligibleMax = false;
+  let fullFloorTotalGain = baseGain * userGain;
+  let noFloorTotalGain = baseGain * userGain;
+
+  if (adaptiveActive) {
+    minObs = Number.isFinite(observedPressureMin) ? observedPressureMin : null;
+    maxObs = Number.isFinite(observedPressureMax) ? observedPressureMax : null;
+    const validSpan = maxObs === null || minObs === null || (maxObs - minObs) >= 0.22;
+    hasFloor = minObs !== null && minObs >= 0.045 && minObs <= 0.24 && validSpan;
+    if (hasFloor) {
+      rawFloor = minObs * 0.75;
+      halfMinObs = minObs * 0.5;
+    }
+
+    if (profile.family === 'ios') {
+      hasEligibleMax = maxObs !== null && maxObs >= 0.25 && maxObs <= 0.95;
+    } else {
+      hasEligibleMax = maxObs !== null && maxObs >= 0.28 && maxObs <= 0.93;
+    }
+
+    const noFloorEffMax = maxObs !== null ? Math.max(0.25, maxObs) : 1.0;
+    noFloorTotalGain = _computeAdaptivePlatformGain(profile, hasEligibleMax, noFloorEffMax, 0) * userGain;
+
+    if (hasFloor) {
+      const fullEffMax = maxObs !== null ? Math.max(0.25, maxObs - rawFloor) : 1.0;
+      fullFloorTotalGain = _computeAdaptivePlatformGain(profile, hasEligibleMax, fullEffMax, rawFloor) * userGain;
+    } else {
+      fullFloorTotalGain = noFloorTotalGain;
+    }
+  }
+
+  const out = target || {};
+  out._capsRef = capsRef;
+  out.platform = profile.family;
+  out.profile = profile;
+  out.sensitivity = sens;
+  out.adaptivePressure = adaptiveEnabled;
+  out.hasDynamicPressure = hasDynamicPressure;
+  out.userGain = userGain;
+  out.flatNeutral = flatNeutral;
+  out.adaptiveActive = adaptiveActive;
+  out.minObs = minObs;
+  out.maxObs = maxObs;
+  out.hasFloor = hasFloor;
+  out.rawFloor = rawFloor;
+  out.halfMinObs = halfMinObs;
+  out.hasEligibleMax = hasEligibleMax;
+  out.fullFloorTotalGain = fullFloorTotalGain;
+  out.noFloorTotalGain = noFloorTotalGain;
+  out.gamma = gamma;
+  out.zeroFallback = zeroFallback;
+  return out;
+}
+
+/**
+ * Fast-path zero-allocazione di `normalizePenPressure` usando un contesto
+ * pre-risolto da `resolvePressureNormalizationContext`. Identico bit-a-bit.
+ */
+export function normalizePenPressureFast(rawPressure, ctx, isDrawing = false, lastValidPressure = 0) {
+  const raw = Number.isFinite(rawPressure) ? rawPressure : 0;
+
+  if (ctx.hasDynamicPressure === false && raw > 0) {
+    return ctx.flatNeutral;
+  }
+
+  let effectiveRaw = raw;
+  let totalGain = ctx.noFloorTotalGain;
+
+  if (ctx.adaptiveActive && raw > 0) {
+    if (ctx.hasFloor) {
+      if (raw >= ctx.minObs) {
+        effectiveRaw = Math.max(raw * 0.65, raw - ctx.rawFloor);
+        totalGain = ctx.fullFloorTotalGain;
+      } else if (raw > ctx.halfMinObs) {
+        const t = (raw - ctx.halfMinObs) / ctx.halfMinObs;
+        const effectiveFloor = ctx.rawFloor * t;
+        effectiveRaw = Math.max(raw * 0.65, raw - effectiveFloor);
+        const maxObs = ctx.maxObs;
+        const effectiveMax = maxObs !== null ? Math.max(0.25, maxObs - effectiveFloor) : 1.0;
+        totalGain = _computeAdaptivePlatformGain(ctx.profile, ctx.hasEligibleMax, effectiveMax, effectiveFloor) * ctx.userGain;
+      }
+    }
+  }
+
+  if (effectiveRaw > 0) {
+    const scaled = effectiveRaw * totalGain;
+    let shaped = scaled <= 0.80
+      ? scaled
+      : 0.80 + (scaled - 0.80) / (1 + (scaled - 0.80) * 1.4);
+    if (ctx.gamma !== 1) {
+      shaped = Math.pow(_clamp01(shaped), ctx.gamma);
+    }
+    return _clamp(shaped, 0.005, 1.0);
+  }
+
+  if (isDrawing && lastValidPressure > 0) {
+    return _clamp(lastValidPressure, 0.005, 1.0);
+  }
+  return ctx.zeroFallback;
+}
+
 /**
  * Normalizza la pressione grezza del PointerEvent in [0..1] compensando:
  *   - differenza hardware Apple Pencil (Safari/iPadOS emette tipicamente 0.06..0.58)
@@ -130,13 +294,13 @@ export function normalizePenPressure(rawPressure, {
   adaptivePressure = true
 } = {}) {
   const sens = _clamp(Number.isFinite(sensitivity) ? sensitivity : DEFAULT_PRESSURE_SENSITIVITY, 0, 100);
-  const userGain = Math.pow(2.2, (sens - 50) / 50); // 0 -> ~0.45x, 50 -> 1.0x, 100 -> 2.2x
+  const userGain = _getUserGain(sens);
   const profile = getDeviceProfile(platform);
   const raw = Number.isFinite(rawPressure) ? rawPressure : 0;
 
   // Stilo a pressione costante (es. Apple Pencil USB-C / capacitivo senza sensore)
   if (hasDynamicPressure === false && raw > 0) {
-    const neutral = _clamp(0.38 * Math.pow(userGain, 0.35), 0.16, 0.72);
+    const neutral = _clamp(0.38 * (userGain === 1.0 ? 1.0 : Math.pow(userGain, 0.35)), 0.16, 0.72);
     return neutral;
   }
 

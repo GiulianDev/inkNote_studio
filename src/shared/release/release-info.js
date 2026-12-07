@@ -2,20 +2,30 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.21",
-  "builtAt": "2026-12-07T13:49:16.827Z",
+  "version": "0.5.22",
+  "builtAt": "2026-12-07T13:54:08.219Z",
   "date": "2026-12-07",
   "currentNotes": [
-    "**Ottimizzazione zero-alloc e snapshot throttled per `getPenCapabilities()` (`capabilities.js`, `dispatcher.js`, `platform/profiles/index.js`)**:",
-    "Sostituiti gli array dinamici con `.shift()` e `pressureSamples` in `createPenCapabilityTracker` (`src/notebook/platform/profiles/capabilities.js`) con buffer circolari preallocati `Float64Array` (`_ringPush` in `O(1)` senza allocazioni) e calcolo mediana zero-GC tramite buffer scratch preallocato con insertion sort in-place (`_ringMedian`).",
-    "Eliminato il ricalcolo/allocazione dello snapshot ad ogni `pointermove` e ad ogni tick `rAF` (`recordPointerEvent` non invoca più `getSnapshot()` durante i move; `_cachedSnapshot` viene aggiornato in modalità piggyback/throttled ogni `14` campioni oppure ai confini `pointerdown` / `pointerup` / `pointercancel`, oltre ai primi `3` frame rAF e al primo rilevamento di hover/tilt).",
-    "Ottimizzato `src/notebook/tools/dispatcher.js` per registrare la telemetria solo su eventi stilo (`pen` / `eraser`), evitare chiamate ridondanti durante l'hover continuo a penna sollevata una volta rilevato `hoverSupported`, e chiudere/aggiornare in modo sicuro anche su `pointerup` e `pointercancel` (senza falsi positivi di `hoverSupported` al rilascio).",
-    "**Documentazione, Test & Release `v0.5.21` (`ALGORITMO_SCRITTURA.md`, `capabilities.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
-    "Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti test di regressione per wrap-around circolare e throttling in `src/notebook/platform/profiles/capabilities.test.js`, e allineata la versione `0.5.21` su Web e Desktop Tauri."
+    "**Memoizzazione parametri filtro live & pre-risoluzione pressione per singolo tratto (`live-stabilizer.js`, `pen-style.js`, `pointer-utils.js`, `ink.js`)**:",
+    "Memoizzato `cfg` all'interno di `createStrokeStabilizer` (`src/notebook/tools/filters/live-stabilizer.js`) in base a `(stabilization, scale, platform, lazyString)`: `getStabilizerParams(...)`, le relative potenze `Math.pow(...)` e `getDeviceProfile(...)` vengono ora calcolati una sola volta per tratto (o al reale cambio di zoom/impostazioni) anziché su ogni singolo punto coalesced; rimossa inoltre l'allocazione di `getStabilizerParams` dentro `shouldSuspendPredictionForLazyString`.",
+    "Aggiunti `resolvePressureNormalizationContext` e `normalizePenPressureFast` in `src/notebook/tools/ink/pen-style.js` (con memoizzazione di `userGain` su `Math.pow(2.2, ...)`): `beginInkStroke` e `moveInkStroke` (`src/notebook/tools/ink.js`) pre-risolvono `_pressureNormCtx` una sola volta per tratto/batch (invalidato solo al cambio riferimento snapshot di `getPenCapabilities()` o impostazioni) e lo passano a `getCanvasCoords` (`src/notebook/tools/pointer-utils.js`, con contesto fallback memoizzato anche fuori tratto), eliminando letture ripetute, chiamate `Math.pow` e allocazioni di oggetti su ogni campione coalesced.",
+    "**Documentazione, Test & Release `v0.5.22` (`ALGORITMO_SCRITTURA.md`, `live-stabilizer.test.js`, `pen-style.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti test di memoizzazione (`live-stabilizer.test.js`) e di equivalenza bit-a-bit (`pen-style.test.js`), e sincronizzata la versione `0.5.22` su Web e Desktop Tauri."
   ],
-  "notesSourceVersion": "0.5.21",
+  "notesSourceVersion": "0.5.22",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.22",
+      "date": "2026-12-07",
+      "items": [
+        "**Memoizzazione parametri filtro live & pre-risoluzione pressione per singolo tratto (`live-stabilizer.js`, `pen-style.js`, `pointer-utils.js`, `ink.js`)**:",
+        "Memoizzato `cfg` all'interno di `createStrokeStabilizer` (`src/notebook/tools/filters/live-stabilizer.js`) in base a `(stabilization, scale, platform, lazyString)`: `getStabilizerParams(...)`, le relative potenze `Math.pow(...)` e `getDeviceProfile(...)` vengono ora calcolati una sola volta per tratto (o al reale cambio di zoom/impostazioni) anziché su ogni singolo punto coalesced; rimossa inoltre l'allocazione di `getStabilizerParams` dentro `shouldSuspendPredictionForLazyString`.",
+        "Aggiunti `resolvePressureNormalizationContext` e `normalizePenPressureFast` in `src/notebook/tools/ink/pen-style.js` (con memoizzazione di `userGain` su `Math.pow(2.2, ...)`): `beginInkStroke` e `moveInkStroke` (`src/notebook/tools/ink.js`) pre-risolvono `_pressureNormCtx` una sola volta per tratto/batch (invalidato solo al cambio riferimento snapshot di `getPenCapabilities()` o impostazioni) e lo passano a `getCanvasCoords` (`src/notebook/tools/pointer-utils.js`, con contesto fallback memoizzato anche fuori tratto), eliminando letture ripetute, chiamate `Math.pow` e allocazioni di oggetti su ogni campione coalesced.",
+        "**Documentazione, Test & Release `v0.5.22` (`ALGORITMO_SCRITTURA.md`, `live-stabilizer.test.js`, `pen-style.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti test di memoizzazione (`live-stabilizer.test.js`) e di equivalenza bit-a-bit (`pen-style.test.js`), e sincronizzata la versione `0.5.22` su Web e Desktop Tauri."
+      ]
+    },
     {
       "version": "0.5.21",
       "date": "2026-12-07",

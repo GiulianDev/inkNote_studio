@@ -464,4 +464,22 @@ describe('filters/live-stabilizer: One Euro FOH, progressive ramp, bypass 0%, an
     });
     assert.equal(slowTail.length, 0, 'Stationary slow lift-off must not jump across cord radius');
   });
+
+  it('memoizes stabilizer cfg across constant samples and updates immediately when level, scale, platform, or lazyString changes', () => {
+    const stab = createStrokeStabilizer({ x: 0, y: 0, pressure: 0.5, timeStamp: 1000 }, { platform: 'desktop' });
+    // Constant parameters across multiple points (uses memoized cfg)
+    const r1 = stab.filterPoint({ x: 10, y: 0, pressure: 0.5, timeStamp: 1016 }, { stabilization: 0.45, scale: 1.0, lazyString: false });
+    const r2 = stab.filterPoint({ x: 20, y: 0, pressure: 0.5, timeStamp: 1032 }, { stabilization: 0.45, scale: 1.0, lazyString: false });
+    assert.ok(r1.accepted && r2.accepted && r2.x > r1.x);
+
+    // Switching to bypass (0) mid-stroke must immediately bypass 1:1
+    const rBypass = stab.filterPoint({ x: 40, y: 12, pressure: 0.5, timeStamp: 1048 }, { stabilization: 0, scale: 1.0, lazyString: false });
+    assert.equal(rBypass.x, 40);
+    assert.equal(rBypass.y, 12);
+
+    // Switching to lazyString=true at high stabilization & scale change must immediately engage cord radius
+    const rLazy = stab.filterPoint({ x: 41, y: 12, pressure: 0.5, timeStamp: 1064 }, { stabilization: 1.0, scale: 0.5, lazyString: true });
+    assert.equal(rLazy.accepted, false, 'switching scale/level/lazyString must invalidate memoized cfg immediately');
+  });
 });
+

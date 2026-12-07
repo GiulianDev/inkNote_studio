@@ -11,7 +11,8 @@ import { getPenCapabilities } from '../platform/profiles/index.js';
 import { PAGE_WIDTH, PAGE_HEIGHT } from '../render/canvas-helpers.js';
 import {
   getPressureParams,
-  normalizePenPressure,
+  normalizePenPressureFast,
+  resolvePressureNormalizationContext,
   extractEventTilt
 } from './ink/pen-style.js';
 
@@ -79,7 +80,35 @@ export function getCanvasRect(canvas) {
   return _strokeRect;
 }
 
-export function getCanvasCoords(e, canvas, fallbackPointerType = null) {
+const _sharedPressureCtx = {};
+let _hasSharedPressureCtx = false;
+
+function _getSharedPressureCtx() {
+  const sens = getPressureParams().sensitivity;
+  const caps = getPenCapabilities();
+  const adaptivePressure = state.settings?.adaptivePressure !== false;
+  const plat = state.platform.family;
+  if (_hasSharedPressureCtx &&
+      _sharedPressureCtx._capsRef === caps &&
+      _sharedPressureCtx.sensitivity === sens &&
+      _sharedPressureCtx.platform === plat &&
+      _sharedPressureCtx.adaptivePressure === adaptivePressure) {
+    return _sharedPressureCtx;
+  }
+  _hasSharedPressureCtx = true;
+  return resolvePressureNormalizationContext({
+    platform: plat,
+    sensitivity: sens,
+    hasDynamicPressure: caps.hasDynamicPressure,
+    observedPressureMin: caps.pressureMin,
+    observedPressureMax: caps.pressureMax,
+    adaptivePressure,
+    capsRef: caps,
+    target: _sharedPressureCtx
+  });
+}
+
+export function getCanvasCoords(e, canvas, fallbackPointerType = null, pressureCtx = null) {
   const rect = getCanvasRect(canvas);
 
   let p;
@@ -101,21 +130,15 @@ export function getCanvasCoords(e, canvas, fallbackPointerType = null) {
   p._pressureFallback = false;
 
   if (ptrType === 'pen') {
-    const sens = getPressureParams().sensitivity;
     const rawP = Number.isFinite(e.pressure) ? e.pressure : 0;
     const isFallback = rawP <= 0;
-    const caps = getPenCapabilities();
-    const adaptivePressure = state.settings?.adaptivePressure !== false;
-    const norm = normalizePenPressure(rawP, {
-      platform: state.platform.family,
-      sensitivity: sens,
-      isDrawing: state.isDrawing,
-      lastValidPressure: state.isDrawing ? _lastValidPenPressure : 0,
-      hasDynamicPressure: caps.hasDynamicPressure,
-      observedPressureMin: caps.pressureMin,
-      observedPressureMax: caps.pressureMax,
-      adaptivePressure
-    });
+    const ctx = pressureCtx || _getSharedPressureCtx();
+    const norm = normalizePenPressureFast(
+      rawP,
+      ctx,
+      state.isDrawing,
+      state.isDrawing ? _lastValidPenPressure : 0
+    );
     p._pressureFallback = isFallback;
     if (state.isDrawing && !isFallback) {
       _lastValidPenPressure = norm;

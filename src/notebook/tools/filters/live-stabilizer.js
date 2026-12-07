@@ -104,12 +104,11 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
  * del cordino (`lazyRadius * vpScale`) è percettibile (>= 0.35 px), evitando uno scatto
  * di latenza tra `0%` e i bassissimi valori (`1..14%`) quando il cordino è quasi nullo.
  */
-export function shouldSuspendPredictionForLazyString(stabilization = 0.30, scale = 1.0, platform = 'desktop') {
+export function shouldSuspendPredictionForLazyString(stabilization = 0.30, _scale = 1.0) {
   const s = _clamp01(stabilization == null ? 0.30 : stabilization);
   if (s < 0.005) return false;
-  const vpScale = Math.max(0.25, Number.isFinite(scale) ? scale : 1.0);
-  const { lazyRadius } = getStabilizerParams(s, vpScale, platform, true);
-  return (lazyRadius * vpScale) >= 0.35;
+  const t = _clamp01((s - 0.005) / 0.995);
+  return (Math.pow(t, 1.55) * 7.20) >= 0.35;
 }
 
 /**
@@ -199,14 +198,36 @@ export function createStrokeStabilizer(initialPoint = null, {
     return lastRawPressure;
   };
 
+  let _cachedCfg = null;
+  let _cachedCfgLevel = NaN;
+  let _cachedCfgScale = NaN;
+  let _cachedCfgPlat = '';
+  let _cachedCfgLazy = null;
+
   return {
 
     filterPoint(rawPoint, { stabilization, smoothing, scale = 1.0, platform: overridePlat = null, lazyString = false } = {}) {
-      const level = stabilization !== undefined
+      const rawLevel = stabilization !== undefined
         ? stabilization
         : (smoothing !== undefined ? smoothing : 0.30);
+      const effLevel = rawLevel == null ? 0.30 : (Number.isFinite(rawLevel) ? rawLevel : 0.30);
       const vpScale = Math.max(0.25, Number.isFinite(scale) ? scale : 1.0);
-      const cfg = getStabilizerParams(level, vpScale, overridePlat || defaultPlatform, lazyString);
+      const effPlat = overridePlat || defaultPlatform;
+      const isLazy = !!lazyString;
+
+      let cfg = _cachedCfg;
+      if (!cfg ||
+          effLevel !== _cachedCfgLevel ||
+          vpScale !== _cachedCfgScale ||
+          effPlat !== _cachedCfgPlat ||
+          isLazy !== _cachedCfgLazy) {
+        cfg = getStabilizerParams(effLevel, vpScale, effPlat, isLazy);
+        _cachedCfg = cfg;
+        _cachedCfgLevel = effLevel;
+        _cachedCfgScale = vpScale;
+        _cachedCfgPlat = effPlat;
+        _cachedCfgLazy = isLazy;
+      }
       const ts = Number.isFinite(rawPoint.timeStamp) ? rawPoint.timeStamp : 0;
 
       if (!hasInit) {
