@@ -18,15 +18,16 @@ import {
   releaseCanvasSurface
 } from './canvas-factory.js';
 import {
-  isStrokeCacheable,
   computeStrokeBitmapSpec,
   serializeStrokeForRenderWorker,
   renderStrokeOntoSurface
 } from './stroke-bitmap-core.js';
 import {
-  getStrokeBitmap,
-  installStrokeBitmapEntry
+  installStrokeBitmapEntry,
+  shouldPrewarmStrokeInWorker
 } from './stroke-cache.js';
+
+export { shouldPrewarmStrokeInWorker };
 import { normalizeSmoothingAlgorithm, DEFAULT_SMOOTHING_ALGORITHM } from '../tools/filters/post-smoothing.js';
 import { paintLibraryThumbnailOntoSurface } from '../../library/library-thumbnail-core.js';
 
@@ -47,6 +48,7 @@ const _pending = new Map();
 let _pausedForDrawing = false;
 let _resumeTimer = null;
 let _prewarmGen = 0;
+let _cancelGen = 0;
 
 /** @type {Array<object>} */
 const _prewarmQueue = [];
@@ -205,6 +207,11 @@ export function setRenderWorkerDrawingPaused(paused) {
  */
 export function cancelBackgroundPagePrewarm() {
   _prewarmGen++;
+  _cancelGen++;
+  if (_resumeTimer !== null) {
+    clearTimeout(_resumeTimer);
+    _resumeTimer = null;
+  }
   _prewarmQueue.length = 0;
 }
 
@@ -216,7 +223,8 @@ export function cancelBackgroundPagePrewarm() {
 export function schedulePagePrewarmInWorker(page, {
   dpr = page?.dpr || 1,
   inkDark = isPaperDark(state.isDarkMode, state.paperColor),
-  onComplete = null
+  onComplete = null,
+  delayMs = 0
 } = {}) {
   if (!page || !Array.isArray(page.strokes) || page.strokes.length === 0) {
     if (onComplete) onComplete(page, 0);
@@ -234,13 +242,25 @@ export function schedulePagePrewarmInWorker(page, {
     page,
     dpr,
     inkDark: !!inkDark,
-    gen: _prewarmGen,
+    cancelGen: _cancelGen,
     onComplete,
     renderContext: _getRenderContextSnapshot()
   });
 
   if (!_pausedForDrawing && !state.isDrawing) {
-    _drainPrewarmQueue();
+    const safeDelay = Number.isFinite(delayMs) && delayMs > 0 ? delayMs : 0;
+    if (safeDelay > 0) {
+      if (_resumeTimer !== null) {
+        clearTimeout(_resumeTimer);
+      }
+      _resumeTimer = setTimeout(() => {
+        _resumeTimer = null;
+        if (_pausedForDrawing || state.isDrawing) return;
+        _drainPrewarmQueue();
+      }, safeDelay);
+    } else {
+      _drainPrewarmQueue();
+    }
   }
 }
 
@@ -262,7 +282,7 @@ async function _drainPrewarmQueue() {
       if (_pausedForDrawing || state.isDrawing) break;
 
       const job = _prewarmQueue[0];
-      if (!job || job.gen !== _prewarmGen || !job.page || !Array.isArray(job.page.strokes)) {
+      if (!job || job.cancelGen !== _cancelGen || !job.page || !Array.isArray(job.page.strokes)) {
         _prewarmQueue.shift();
         continue;
       }
@@ -275,9 +295,8 @@ async function _drainPrewarmQueue() {
 
       for (let i = 0; i < page.strokes.length && batchTasks.length < PREWARM_BATCH_SIZE; i++) {
         const stroke = page.strokes[i];
-        if (!isStrokeCacheable(stroke)) continue;
         const smooth = _getStrokeSmoothness(stroke, defaultSmooth);
-        if (getStrokeBitmap(stroke, dpr, inkDark, smooth, defaultAlgo)) continue;
+        if (!shouldPrewarmStrokeInWorker(stroke, dpr, inkDark, smooth, defaultAlgo)) continue;
         const spec = computeStrokeBitmapSpec(stroke, dpr, inkDark, smooth, defaultAlgo);
         if (!spec) continue;
         const serialized = serializeStrokeForRenderWorker(stroke);

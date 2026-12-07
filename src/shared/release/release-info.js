@@ -2,19 +2,32 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.23",
-  "builtAt": "2026-12-07T14:13:26.113Z",
+  "version": "0.5.24",
+  "builtAt": "2026-12-07T14:19:55.441Z",
   "date": "2026-12-07",
   "currentNotes": [
-    "**Ottimizzazione trigger, allocazioni e path canvas di `drawPredictions` su ogni `pointermove` (`ink.js`, `prediction.js`, `pen-style.js`)**:",
-    "**Trigger condizionato e guard sub-pixel**: rimossa in `moveInkStroke` (`src/notebook/tools/ink.js`) l'invocazione incondizionata `stroke.points.length >= 2` su ogni `pointermove` (anche a penna ferma o su campioni deduplicati/sub-soglia); `drawPredictions` viene ora chiamata solo con `e.getPredictedEvents()` o `bridgePoints` visibili (`>= 0.75 px` o `>= 2` punti), ripulendo l'eventuale `_lastPredBBox` solo quando serve (inclusa la sospensione per cordino). Aggiunto inoltre `shouldSkipSubpixelPredictionRedraw` in `src/notebook/render/prediction.js` per saltare clear+ridisegno quando, senza predizioni hardware native, la punta avanza di `< 0.45 px` su schermo sullo stesso tratto.",
-    "**Zero-GC su `Float64Array`, riuso contesto pre-risolto e path unificati**: `moveInkStroke` inoltra `profile`, `caps`, `_pressureNormCtx` e `viewport.scale` a `drawPredictions` ed estende `computePredictionWidth` (`src/notebook/tools/ink/pen-style.js`) con `pressureCtx` (`normalizePenPressureFast`), evitando lookup ripetuti di profilo/capability/parametri pressione e allocazioni per frame. Sostituiti gli array temporanei in `drawPredictions` (`computePredictionPolylinePoints` / cinematica / `rawSegs`) con buffer `Float64Array` riutilizzabili (`_predPtsX`/`_predPtsY`, `_kinTrailX`/`Y`/`Ts`), fusi `clearRect` e disegno in un unico `ctx.save()/restore()`, e accorpati in un solo `beginPath()/stroke()` sia la modalità lineare (`stabilization < 0.5%`) sia gli strumenti a larghezza costante (`highlighter`).",
-    "**Documentazione, Test & Release `v0.5.23` (`ALGORITMO_SCRITTURA.md`, `prediction.test.js`, `pen-style.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
-    "Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti test di batching/save-restore/guard sub-pixel (`prediction.test.js`) ed equivalenza `computePredictionWidth` con `pressureCtx` (`pen-style.test.js`), e allineata la versione `0.5.23` su Web e Desktop Tauri."
+    "**Spostamento della rasterizzazione `_cacheCanvas` fuori dal `pointerup` (`ink.js`, `render-worker-client.js`, `render.js`, `stroke-cache.js`)**:",
+    "**Disegno immediato a singola passata su `pointerup`**: in `_renderFinalStroke` (`src/notebook/tools/ink.js`), i tratti definitivi vengono ora disegnati direttamente sul canvas principale con **`renderFullStroke`** (popolando subito `_renderVectorsCache` per il layer HD), eliminando `drawStrokeWithCache` e l'allocazione/rasterizzazione sincrona di `_cacheCanvas` al sollevamento della punta.",
+    "**Flag `skipCacheBuild` per evidenziazioni e post-smoothing**: aggiunta l'opzione `skipCacheBuild` a `redrawPageCanvas`, `drawStrokeWithCache` e `_drawUnifiedHighlighterPass` (`src/notebook/render/render.js`) usata sia dal percorso `highlighter` in `_renderFinalStroke` sia dal callback asincrono di `_postSmoothCache`, riutilizzando le bitmap già pronte senza mai bloccare il main thread con `buildStrokeBitmap`.",
+    "**Pre-warm asincrono in background su `render.worker.js`**: `endInkStroke` accoda `schedulePagePrewarmInWorker` (`src/notebook/render/render-worker-client.js`) con ritardo `180 ms` dopo la fine del tratto (e al completamento di `schedulePostSmoothStrokeInWorker`). Estratto `shouldPrewarmStrokeInWorker` in `src/notebook/render/stroke-cache.js` per saltare i tratti in `_postSmoothPending` e disaccoppiato `_cancelGen` da `_prewarmGen` per preservare la coda della pagina attiva tra pause brevi scartando comunque i risultati in-flight obsoleti.",
+    "**Documentazione, Test & Release `v0.5.24` (`ALGORITMO_SCRITTURA.md`, `render.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti test unitari dedicati in `src/notebook/render/render.test.js` e allineata la versione `0.5.24` su Web e Desktop Tauri."
   ],
-  "notesSourceVersion": "0.5.23",
+  "notesSourceVersion": "0.5.24",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.24",
+      "date": "2026-12-07",
+      "items": [
+        "**Spostamento della rasterizzazione `_cacheCanvas` fuori dal `pointerup` (`ink.js`, `render-worker-client.js`, `render.js`, `stroke-cache.js`)**:",
+        "**Disegno immediato a singola passata su `pointerup`**: in `_renderFinalStroke` (`src/notebook/tools/ink.js`), i tratti definitivi vengono ora disegnati direttamente sul canvas principale con **`renderFullStroke`** (popolando subito `_renderVectorsCache` per il layer HD), eliminando `drawStrokeWithCache` e l'allocazione/rasterizzazione sincrona di `_cacheCanvas` al sollevamento della punta.",
+        "**Flag `skipCacheBuild` per evidenziazioni e post-smoothing**: aggiunta l'opzione `skipCacheBuild` a `redrawPageCanvas`, `drawStrokeWithCache` e `_drawUnifiedHighlighterPass` (`src/notebook/render/render.js`) usata sia dal percorso `highlighter` in `_renderFinalStroke` sia dal callback asincrono di `_postSmoothCache`, riutilizzando le bitmap già pronte senza mai bloccare il main thread con `buildStrokeBitmap`.",
+        "**Pre-warm asincrono in background su `render.worker.js`**: `endInkStroke` accoda `schedulePagePrewarmInWorker` (`src/notebook/render/render-worker-client.js`) con ritardo `180 ms` dopo la fine del tratto (e al completamento di `schedulePostSmoothStrokeInWorker`). Estratto `shouldPrewarmStrokeInWorker` in `src/notebook/render/stroke-cache.js` per saltare i tratti in `_postSmoothPending` e disaccoppiato `_cancelGen` da `_prewarmGen` per preservare la coda della pagina attiva tra pause brevi scartando comunque i risultati in-flight obsoleti.",
+        "**Documentazione, Test & Release `v0.5.24` (`ALGORITMO_SCRITTURA.md`, `render.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti test unitari dedicati in `src/notebook/render/render.test.js` e allineata la versione `0.5.24` su Web e Desktop Tauri."
+      ]
+    },
     {
       "version": "0.5.23",
       "date": "2026-12-07",

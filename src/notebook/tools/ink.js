@@ -28,8 +28,7 @@ import {
 } from '../render/canvas-overlay.js';
 import {
   redrawPageCanvas,
-  renderStrokeOntoHdRegion,
-  drawStrokeWithCache
+  renderStrokeOntoHdRegion
 } from '../render/render.js';
 import {
   getStrokeBBox,
@@ -39,7 +38,8 @@ import {
 import { invalidateStrokeBitmap, isStrokeCacheable } from '../render/stroke-cache.js';
 import {
   isSmoothWorkerAvailable,
-  schedulePostSmoothStrokeInWorker
+  schedulePostSmoothStrokeInWorker,
+  schedulePagePrewarmInWorker
 } from '../render/render-worker-client.js';
 import { acquireHdLiveSurface } from '../render/hd-zoom.js';
 import { isPointInsideHdRegion } from '../render/hd-zoom-helpers.js';
@@ -419,6 +419,17 @@ export function endInkStroke(pageData) {
   emit('ink:color-used', { color: stroke.color, tool: stroke.tool });
   state.currentStroke = null;
 
+  const prewarmInkDark = isPaperDark(state.isDarkMode, state.paperColor);
+  let hasCacheableNewStroke = isStrokeCacheable(stroke);
+  if (!hasCacheableNewStroke) {
+    for (let i = 0; i < extraStrokes.length; i++) {
+      if (isStrokeCacheable(extraStrokes[i])) {
+        hasCacheableNewStroke = true;
+        break;
+      }
+    }
+  }
+
   if (shouldOffloadSmooth) {
     const origLen = pts.length;
     const origX0 = pts[0].x;
@@ -441,10 +452,30 @@ export function endInkStroke(pageData) {
       const pad = Math.max(28, Math.ceil(sliderToBaseSize(stroke.size) * 4 + 14));
       const dirtyRect = getStrokeBBox(stroke, pad);
       if (dirtyRect && pageData.ctx && pageData.canvas) {
-        redrawPageCanvas(pageData, state.isDarkMode, { dirtyRect });
+        redrawPageCanvas(pageData, state.isDarkMode, { dirtyRect, skipCacheBuild: true });
+      }
+      if (hasCacheableNewStroke) {
+        schedulePagePrewarmInWorker(pageData, {
+          dpr: pageData.dpr || 1,
+          inkDark: isPaperDark(state.isDarkMode, state.paperColor),
+          delayMs: 180
+        });
       }
     }).catch(() => {
       setNonEnumerable(stroke, '_postSmoothPending', false);
+      if (hasCacheableNewStroke && pageData && Array.isArray(pageData.strokes) && pageData.strokes.includes(stroke)) {
+        schedulePagePrewarmInWorker(pageData, {
+          dpr: pageData.dpr || 1,
+          inkDark: isPaperDark(state.isDarkMode, state.paperColor),
+          delayMs: 180
+        });
+      }
+    });
+  } else if (hasCacheableNewStroke) {
+    schedulePagePrewarmInWorker(pageData, {
+      dpr: pageData.dpr || 1,
+      inkDark: prewarmInkDark,
+      delayMs: 180
     });
   }
 
@@ -463,14 +494,14 @@ function _renderFinalStroke(pageData, stroke, _snapped) {
     const pad = Math.max(28, Math.ceil(sliderToBaseSize(stroke.size) * 4 + 14));
     const dirtyRect = getStrokeBBox(stroke, pad);
     if (dirtyRect) {
-      redrawPageCanvas(pageData, state.isDarkMode, { dirtyRect });
+      redrawPageCanvas(pageData, state.isDarkMode, { dirtyRect, skipCacheBuild: true });
       return;
     }
   }
 
-  // Usa subito drawStrokeWithCache quando il tratto è cachabile e definitivo:
-  // popola _cacheCanvas e _renderVectorsCache in una sola rasterizzazione, evitando
-  // un secondo pass completo al primo pan/redraw e riusando i vettori sul layer HD.
+  // Disegno diretto sul canvas principale in un'unica passata immediata
+  // (popola anche _renderVectorsCache riusabile sul layer HD); la rasterizzazione
+  // di _cacheCanvas avviene in background su render.worker.js 180 ms dopo pointerup.
   const pctx = pageData.ctx;
   const dpr = pageData.dpr || 1;
   if (pctx) {
@@ -478,8 +509,6 @@ function _renderFinalStroke(pageData, stroke, _snapped) {
     pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (stroke.points.length === 1) {
       drawDotOnly(pageData, stroke);
-    } else if (!stroke._postSmoothPending && isStrokeCacheable(stroke)) {
-      drawStrokeWithCache(pctx, stroke, dpr, inkDark, false, dpr);
     } else {
       renderFullStroke(pctx, stroke, inkDark);
     }

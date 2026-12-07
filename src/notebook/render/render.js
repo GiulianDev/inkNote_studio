@@ -117,11 +117,11 @@ export function blitAndClearBBox(pageData, bbox, opts = {}) {
 // REDRAW PAGE
 // ============================================================
 
-export function drawStrokeWithCache(ctx, stroke, drawDpr, inkDark, isTarget = false, buildDpr = drawDpr) {
+export function drawStrokeWithCache(ctx, stroke, drawDpr, inkDark, isTarget = false, buildDpr = drawDpr, skipCacheBuild = false) {
   if (!isTarget) {
     const strokeSmooth = getStrokeSmoothness(stroke);
     let cached = getStrokeBitmap(stroke, drawDpr, inkDark, strokeSmooth);
-    if (!cached) {
+    if (!cached && !skipCacheBuild) {
       cached = buildStrokeBitmap(stroke, buildDpr, inkDark, strokeSmooth);
     }
     if (cached) {
@@ -179,13 +179,14 @@ function _drawUnifiedHighlighterPass(
   pw,
   ph,
   useCache,
-  renderOpts = null
+  renderOpts = null,
+  skipCacheBuild = false
 ) {
   if (!hlStrokes || hlStrokes.length === 0) return;
   if (hlStrokes.length === 1) {
     const stroke = hlStrokes[0];
     if (useCache) {
-      drawStrokeWithCache(ctx, stroke, dpr, inkDark, false, dpr);
+      drawStrokeWithCache(ctx, stroke, dpr, inkDark, false, dpr, skipCacheBuild);
     } else {
       renderFullStroke(ctx, stroke, inkDark, null, renderOpts);
     }
@@ -242,7 +243,7 @@ function _drawUnifiedHighlighterPass(
     if (useCache) {
       const strokeSmooth = getStrokeSmoothness(stroke);
       cached = getStrokeBitmap(stroke, dpr, inkDark, strokeSmooth);
-      if (!cached) {
+      if (!cached && !skipCacheBuild) {
         cached = buildStrokeBitmap(stroke, dpr, inkDark, strokeSmooth);
       }
     }
@@ -276,6 +277,7 @@ export function redrawPageCanvas(pageData, forceTargetDark = state.isDarkMode, o
   const dpr = pageData.dpr || 1;
   const skipBackground = !!opts.skipBackground;
   const skipTextBoxes = !!opts.skipTextBoxes;
+  const skipCacheBuild = !!opts.skipCacheBuild;
   const textBoxFilter = typeof opts.textBoxFilter === 'function' ? opts.textBoxFilter : null;
   const inkDark = opts.inkDark != null
     ? !!opts.inkDark
@@ -356,7 +358,8 @@ export function redrawPageCanvas(pageData, forceTargetDark = state.isDarkMode, o
       destPw,
       destPh,
       !isExport,
-      opts.renderOpts || null
+      opts.renderOpts || null,
+      skipCacheBuild
     );
   }
 
@@ -366,7 +369,7 @@ export function redrawPageCanvas(pageData, forceTargetDark = state.isDarkMode, o
     if (isExport) {
       renderFullStroke(ctx, stroke, inkDark, null, opts.renderOpts || null);
     } else {
-      drawStrokeWithCache(ctx, stroke, dpr, inkDark, isTarget, dpr);
+      drawStrokeWithCache(ctx, stroke, dpr, inkDark, isTarget, dpr, skipCacheBuild);
     }
   }
 

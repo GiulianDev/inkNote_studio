@@ -82,6 +82,21 @@ export function getStrokeBitmap(
   return entry;
 }
 
+/**
+ * Stabilisce se uno stroke deve essere rasterizzato dal worker in background:
+ * salta tratti non cachabili, tratti ancora in post-smoothing asincrono e tratti già in cache.
+ */
+export function shouldPrewarmStrokeInWorker(
+  stroke,
+  dpr,
+  isDark,
+  smoothness = state.smoothing,
+  defaultAlgorithm = state.smoothingAlgorithm || DEFAULT_SMOOTHING_ALGORITHM
+) {
+  if (!isStrokeCacheable(stroke) || stroke._postSmoothPending) return false;
+  return !getStrokeBitmap(stroke, dpr, isDark, smoothness, defaultAlgorithm);
+}
+
 export function installStrokeBitmapEntry(stroke, surface, spec) {
   if (!stroke || !surface || !spec || !isStrokeCacheable(stroke) || stroke.points.length !== spec.len) {
     releaseCanvasSurface(surface);

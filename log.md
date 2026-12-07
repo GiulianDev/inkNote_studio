@@ -1,5 +1,13 @@
 # InkNote Studio — Changelog
 
+## v0.5.24 — 2026-12-07
+- **Spostamento della rasterizzazione `_cacheCanvas` fuori dal `pointerup` (`ink.js`, `render-worker-client.js`, `render.js`, `stroke-cache.js`)**:
+  - **Disegno immediato a singola passata su `pointerup`**: in `_renderFinalStroke` (`src/notebook/tools/ink.js`), i tratti definitivi vengono ora disegnati direttamente sul canvas principale con **`renderFullStroke`** (popolando subito `_renderVectorsCache` per il layer HD), eliminando `drawStrokeWithCache` e l'allocazione/rasterizzazione sincrona di `_cacheCanvas` al sollevamento della punta.
+  - **Flag `skipCacheBuild` per evidenziazioni e post-smoothing**: aggiunta l'opzione `skipCacheBuild` a `redrawPageCanvas`, `drawStrokeWithCache` e `_drawUnifiedHighlighterPass` (`src/notebook/render/render.js`) usata sia dal percorso `highlighter` in `_renderFinalStroke` sia dal callback asincrono di `_postSmoothCache`, riutilizzando le bitmap già pronte senza mai bloccare il main thread con `buildStrokeBitmap`.
+  - **Pre-warm asincrono in background su `render.worker.js`**: `endInkStroke` accoda `schedulePagePrewarmInWorker` (`src/notebook/render/render-worker-client.js`) con ritardo `180 ms` dopo la fine del tratto (e al completamento di `schedulePostSmoothStrokeInWorker`). Estratto `shouldPrewarmStrokeInWorker` in `src/notebook/render/stroke-cache.js` per saltare i tratti in `_postSmoothPending` e disaccoppiato `_cancelGen` da `_prewarmGen` per preservare la coda della pagina attiva tra pause brevi scartando comunque i risultati in-flight obsoleti.
+- **Documentazione, Test & Release `v0.5.24` (`ALGORITMO_SCRITTURA.md`, `render.test.js`, `package.json`, `scripts/sync-release.mjs`)**:
+  - Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti test unitari dedicati in `src/notebook/render/render.test.js` e allineata la versione `0.5.24` su Web e Desktop Tauri.
+
 ## v0.5.23 — 2026-12-07
 - **Ottimizzazione trigger, allocazioni e path canvas di `drawPredictions` su ogni `pointermove` (`ink.js`, `prediction.js`, `pen-style.js`)**:
   - **Trigger condizionato e guard sub-pixel**: rimossa in `moveInkStroke` (`src/notebook/tools/ink.js`) l'invocazione incondizionata `stroke.points.length >= 2` su ogni `pointermove` (anche a penna ferma o su campioni deduplicati/sub-soglia); `drawPredictions` viene ora chiamata solo con `e.getPredictedEvents()` o `bridgePoints` visibili (`>= 0.75 px` o `>= 2` punti), ripulendo l'eventuale `_lastPredBBox` solo quando serve (inclusa la sospensione per cordino). Aggiunto inoltre `shouldSkipSubpixelPredictionRedraw` in `src/notebook/render/prediction.js` per saltare clear+ridisegno quando, senza predizioni hardware native, la punta avanza di `< 0.45 px` su schermo sullo stesso tratto.
