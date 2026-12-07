@@ -144,6 +144,8 @@ export const state = {
   stabilization: 0.30,
   /** @type {boolean} effetto cordino / lazy string opzionale sullo stabilizzatore live */
   lazyString: false,
+  /** @type {number} 0..1 (frazione dello slider 0..100 smorzamento temporale pressione) */
+  pressureSmoothing: 0,
   /** @type {number} 0..1 (frazione dello slider 0..100 arrotondamento post-tratto) */
   smoothing: 0,
   /** @type {'auto'|'hybrid'|'polynomial'} algoritmo di arrotondamento post-tratto */

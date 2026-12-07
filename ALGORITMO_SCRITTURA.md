@@ -1,4 +1,4 @@
-# Algoritmo di scrittura in InkNote Studio (`v0.5.16`)
+# Algoritmo di scrittura in InkNote Studio (`v0.5.17`)
 
 Questo documento è la guida di riferimento dell'intera pipeline di scrittura a mano libera in InkNote Studio: spiega prima **in breve il flusso completo del segnale**, poi entra nel dettaglio dei tre pilastri operativi (**lettura dati grezzi**, **filtraggio geometrico** e **resa naturale dell'inchiostro in base alla pressione**), chiarendo **esattamente quali file e funzioni** intervengono in ogni passaggio per rendere semplici e sicure le modifiche future.
 
@@ -25,14 +25,14 @@ Quando la punta dello stilo tocca il foglio e si muove fino al sollevamento, il 
         │
         ├──────────────────────────────────────────────────────────┐
         ▼ (in attesa del frame successivo rAF, zero latenza)       ▼ (al tick rAF, batch max 16 pt)
-[4a. Preview software a bassa latenza]                             [4b. Filtraggio LIVE geometrico + pressione]
+[4a. Preview software a bassa latenza]                             [4b. Filtraggio LIVE geometrico (solo XY)]
    predictionCanvas (bridgePoints + getPredictedEvents / cinematica) 0%: bypass puro 1:1 | 1–100%: One Euro 2D (+ cordino)
    └─ src/notebook/render/prediction.js                              └─ src/notebook/tools/filters/live-stabilizer.js
                                                                     │
                                                                     ▼
-                                                           [5. Espressività inchiostro & Rendering LIVE lineare]
-                                                              calcolo spessore (pressione/tilt/velocità/pennino)
-                                                              + disegno segmenti incrementali O(1) su overlay
+                                                           [5. Smorzamento pressione & Espressività inchiostro LIVE]
+                                                              createPressureSmoother (0% = 1:1, #pressureSmoothingSlider)
+                                                              + spessore (pressione/tilt/velocità/pennino) su overlay
                                                               └─ tools/ink/pen-style.js + render/stroke-renderer.js
                                                                     │
                                                                     ▼ (al pointerup)
@@ -60,11 +60,11 @@ Quando la punta dello stilo tocca il foglio e si muove fino al sollevamento, il 
 | **2. Dati grezzi & Telemetria** | Proiezione su foglio A4, tilt, pool oggetti, telemetria Hz/quantizzazione | `src/notebook/tools/pointer-utils.js`<br>`src/notebook/platform/profiles/capabilities.js` | `getCanvasCoords`, `getCanvasRect`, `isPenEraser`, `createPenCapabilityTracker` |
 | **3. Deduplica pura** | Scarto punti duplicati/troppo vicini senza spostare `(x, y)` | `src/notebook/tools/filters/dedup.js`<br>`src/notebook/tools/ink.js` | `getZoomAwareDedupMinDistPx`, `shouldDiscardDedupPoint`, `moveInkStroke` |
 | **4a. Preview istantanea** | Ponte `bridgePoints` + predizione su `predictionCanvas` (lineare sotto `0.5%`, conica/cinematica sopra `0.5%`, sospesa con cordino attivo) | `src/notebook/render/prediction.js`<br>`src/notebook/tools/ink.js` | `drawPredictions`, `computePredictionPolylinePoints`, `computeKinematicPredictionPoints`, `moveInkStroke` |
-| **4b. Filtro LIVE** | Smorzamento micro-tremori in tempo reale (One Euro 2D + Cordino opzionale) | `src/notebook/tools/filters/live-stabilizer.js`<br>`src/notebook/tools/tool-shared.js` | `getStabilizerParams`, `createStrokeStabilizer`, `filterPoint`, `flushTail`, `_processPointerPoint` |
-| **5. Inchiostro & Pressione** | Normalizzazione pressione + curve spessore (leggero/pesante), tilt, velocità, pennino | `src/notebook/tools/ink/pen-style.js`<br>`src/notebook/render/canvas-helpers.js` | `normalizePenPressure`, `derivePressureParams`, `computeInkStrokeWidth`, `computeDirectionalNibFactor`, `sliderToBaseSize` |
+| **4b. Filtro LIVE** | Smorzamento geometrico (solo XY) dei micro-tremori (One Euro 2D + Cordino opzionale) | `src/notebook/tools/filters/live-stabilizer.js`<br>`src/notebook/tools/tool-shared.js` | `getStabilizerParams`, `createStrokeStabilizer`, `filterPoint`, `flushTail`, `_processPointerPoint` |
+| **5. Inchiostro & Pressione** | Normalizzazione pressione, smorzamento temporale indipendente (`0%` = 1:1) + curve spessore, tilt, velocità, pennino | `src/notebook/tools/ink/pen-style.js`<br>`src/notebook/render/canvas-helpers.js` | `normalizePenPressure`, `createPressureSmoother`, `computePressureSmoothingTauMs`, `derivePressureParams`, `computeInkStrokeWidth`, `computeDirectionalNibFactor`, `sliderToBaseSize` |
 | **6. Rendering LIVE & Finale** | Disegno incrementale lineare in live (`overlay`) e tratti definitivi su pagina/bitmap | `src/notebook/render/stroke-renderer.js`<br>`src/notebook/render/ink-ribbon.js`<br>`src/notebook/render/pencil-grain.js`<br>`src/notebook/render/highlighter-layer.js` | `drawIncrementalBatch`, `renderFullStroke`, `computeFullStrokePointsAndWidths`, `computeDynamicExitTaper`, `_renderPencilGraphiteStroke`, `computeHighlighterLayerParams` |
 | **7. Filtro POST-TRATTO** | Arrotondamento/vettorializzazione opzionale (default `0%`) eseguito su Web Worker | `src/notebook/tools/filters/post-smoothing.js`<br>`src/notebook/render/render.worker.js`<br>`src/notebook/render/stroke-bitmap-core.js` | `computePostSmoothedPoints`, `classifyStrokeIntent`, `fitHybridGoodNotesStroke`, `fitPolynomialStroke`, `getPostSmoothedStrokePoints` |
-| **8. Geometria, Snap & Profili** | Pulizia code stazionarie, snap linee/forme, parametri per Desktop/iOS/Android | `src/notebook/tools/shapes/line-snap.js`<br>`src/notebook/platform/profiles/{desktop,ios,android}.js` | `trimStationaryTail`, `desktopProfile`, `iosProfile`, `androidProfile`, `getAdaptivePressureTauMs` |
+| **8. Geometria, Snap & Profili** | Pulizia code stazionarie, snap linee/forme, parametri per Desktop/iOS/Android | `src/notebook/tools/shapes/line-snap.js`<br>`src/notebook/platform/profiles/{desktop,ios,android}.js` | `trimStationaryTail`, `desktopProfile`, `iosProfile`, `androidProfile` |
 
 ---
 
@@ -103,11 +103,11 @@ Chiamata **immediatamente** in `moveInkStroke` (`src/notebook/tools/ink.js`) pri
 - **`shouldDiscardDedupPoint(prevPt, nextPt, minDist, 0.004)`**: restituisce `true` **solo** se `hypot(dx, dy) < minDist` **e** la variazione di pressione `|Δp| < 0.004`.
 - **Garanzia a `0%`**: nessuna coordinata `(x, y)` già catturata viene spostata o mediata (niente centroidi nascosti).
 
-### 3.2 Livello 2 — Filtro LIVE durante la scrittura (`src/notebook/tools/filters/live-stabilizer.js`)
-Eseguito al tick di `requestAnimationFrame` dentro `_processPointerPoint` (`src/notebook/tools/tool-shared.js`) mentre i punti vengono aggiunti al tratto corrente (`stroke.points`). È pilotato dallo slider **Stabilizzazione live (`#stabilizationSlider`, `0–100%`, default `30`)** e dalla spunta **Effetto cordino (`#lazyStringToggle`)**:
+### 3.2 Livello 2 — Filtro LIVE geometrico (solo XY) durante la scrittura (`src/notebook/tools/filters/live-stabilizer.js`)
+Eseguito al tick di `requestAnimationFrame` dentro `_processPointerPoint` (`src/notebook/tools/tool-shared.js`) mentre i punti vengono aggiunti al tratto corrente (`stroke.points`). Regola **esclusivamente le coordinate `(x, y)`** lasciando intatta la pressione (gestita separatamente in § 4.1) ed è pilotato dallo slider per-strumento **Stabilizzazione live (`#stabilizationSlider`, `0–100%`, default `30`)** e dalla spunta **Effetto cordino (`#lazyStringToggle`)**:
 
 1. **A `0%` (`stabilization < 0.005`) — Modalità `bypass`**:
-   - Nessun filtro su `(x, y)`, nessun cordino, nessuna correzione d'atterraggio (`landingStabilizePx` in `tool-shared.js` è disattivato sotto `0.5%`), deadzone ridotta a `0.01 px`. Le coordinate restano **1:1 grezze** (al netto della sola deduplica § 3.1).
+   - Nessun filtro su `(x, y)`, nessun cordino, nessuna correzione d'atterraggio (`landingStabilizePx` in `tool-shared.js` è disattivato sotto `0.5%`), deadzone ridotta a `0.01 px`. Le coordinate e la pressione restano **1:1 grezze** (al netto della sola deduplica § 3.1).
 2. **Tra `1%` e `100%` — One Euro Filter 2D isotropico con discretizzazione FOH (`filterPoint`)**:
    - Calcola la velocità vettoriale filtrata $\|\vec{v}_{\text{filt}}\|_2$ (`EMA` con `dCutoff: 7.0 → 2.8 Hz`):
      $$f_c = f_{\min} + \beta \cdot \|\vec{v}_{\text{filt}}\|_2 + k_{\text{fast}} \cdot \max\bigl(0,\ \|\vec{v}_{\text{filt}}\|_2 - 140\bigr)$$
@@ -145,11 +145,10 @@ La resa espressiva del tratto (linee sottili a sfioramento, corpose premendo, va
      - Se **attiva (`true`, consigliata su iPad / Apple Pencil)**: legge `pressureMin` e `pressureMax` osservati nella sessione in `capabilities.js` per sottrarre un eventuale pavimento minimo residuo (`0.045..0.24`) ed espandere dinamicamente i driver che saturano sotto `1.0` (es. Safari/iPadOS che si ferma intorno a `0.58`).
      - Se **disattivata (`false`, consigliata su Surface / PC per controllo rigoroso)**: usa direttamente i parametri fissi del profilo piattaforma (`baseGain`: `1.0` Desktop/Surface 1:1, `1.12` Android, `1.54` iOS + `responseGamma = 0.94`).
    - **Soft-knee dolce sopra `0.80`**: evita che premendo forte il tratto saturi di colpo al massimo spessore (`0.80 + (scaled - 0.80) / (1 + (scaled - 0.80) * 1.4)`).
-2. **Smoothing temporale della sola pressione (`_blendPressure` in `live-stabilizer.js` + `getAdaptivePressureTauMs` in `capabilities.js`)**:
-   - Anche con **Stabilizzazione live = `0%`**, la sola pressione può essere leggermente smorzata se lo stilo ha pochi livelli discreti (quantizzazione rilevata da `classifyPressureResolution`):
-     - **Stili ad alta risoluzione (`high`: 1024–4096+ livelli)**: `pressureTauMs = 0` su Desktop/Android (**zero ritardo** sulla pressione), `~20 ms` su iOS;
-     - **`medium` (~512 livelli)**: `10 ms` su Desktop/Android (`28 ms` su iOS);
-     - **`low` (<= 256 livelli)**: `18 ms` su Desktop/Android (`30 ms` su iOS) per evitare scalini visibili nello spessore.
+2. **Smorzamento temporale della sola pressione (`createPressureSmoother` & `computePressureSmoothingTauMs` in `src/notebook/tools/ink/pen-style.js`, invocati in `tool-shared.js::_processPointerPoint` e `pressure-preview.js`)**:
+   - Completamente disaccoppiato dalla **Stabilizzazione live** XY: è regolato dallo slider indipendente per singolo strumento **Smorzamento pressione** (`#pressureSmoothingSlider`, `0–100%`, **default `0`** salvato su `toolbarSettings.tools[tool].pressureSmoothing`).
+   - **A `0%` (`pressureSmoothing <= 0.005`)**: `tauMs = 0 ms`, **bypass puro 1:1** della pressione normalizzata su tutte le piattaforme (Desktop/Surface, iPadOS, Android), zero media temporale e zero ritardo sulle variazioni di spessore.
+   - **Tra `1%` e `100%`**: calcola $\tau = 2 + t^{1.35} \cdot 43\text{ ms}$ (`2..45 ms`) e applica la media mobile esponenziale invariante al refresh rate $w = 1 - e^{-\Delta t / \tau}$ preservando i campioni `_pressureFallback`.
 
 ### 4.2 Stadio B — Da pressione/tilt/velocità allo spessore naturale (`pen-style.js` & `stroke-renderer.js`)
 Al `pointerdown` (`beginInkStroke` in `ink.js`), i 5 slider delle Impostazioni inchiostro (`pressureLight`, `pressureHeavy`, `pressureCurve`, `pressureSensitivity`, `pressureSpeedWeight`) vengono convertiti da **`derivePressureParams`** (`pen-style.js`) e salvati sullo stroke via **`cloneInkParams`** (così cambiare le impostazioni dopo non altera i vecchi appunti):
@@ -214,7 +213,8 @@ La famiglia piattaforma è rilevata allo startup in `src/shared/core/platform.js
 
 - **Cambiare come arrivano gli eventi stilo, palm rejection o anti-hover**: `src/notebook/tools/dispatcher.js` + `src/notebook/platform/profiles/{desktop,ios,android}.js`.
 - **Cambiare la distanza minima di deduplica grezza**: `src/notebook/tools/filters/dedup.js` (`getZoomAwareDedupMinDistPx`, `shouldDiscardDedupPoint`).
-- **Tarare quanto smorza lo slider «Stabilizzazione live» o il cordino**: `src/notebook/tools/filters/live-stabilizer.js` (`getStabilizerParams`, `createStrokeStabilizer`, `flushTail`).
+- **Tarare quanto smorza lo slider «Stabilizzazione live» (solo XY) o il cordino**: `src/notebook/tools/filters/live-stabilizer.js` (`getStabilizerParams`, `createStrokeStabilizer`, `flushTail`).
+- **Tarare lo slider per-strumento «Smorzamento pressione»**: `src/notebook/tools/ink/pen-style.js` (`computePressureSmoothingTauMs`, `createPressureSmoother`).
 - **Tarare i filtri post-scrittura (`Automatico`, `Scrittura`, `Disegno`) o il classificatore scrittura/disegno**: `src/notebook/tools/filters/post-smoothing.js` (`classifyStrokeIntent`, `fitHybridGoodNotesStroke`, `fitPolynomialStroke`, `buildGaussianSmoothedPoints`).
 - **Modificare come la pressione, l'inclinazione, la velocità o il pennino rendono i tratti leggeri o pesanti**: `src/notebook/tools/ink/pen-style.js` (`normalizePenPressure`, `derivePressureParams`, `computeInkStrokeWidth`, `computeDirectionalNibFactor`) e, per il taper d'uscita/disegno poligoni, `src/notebook/render/stroke-renderer.js` (`computeDynamicExitTaper`, `drawIncrementalBatch`, `renderFullStroke`).
 - **Modificare grana della Matita o fusione uniforme dell'Evidenziatore**: rispettivamente `src/notebook/render/pencil-grain.js` e `src/notebook/render/highlighter-layer.js`.

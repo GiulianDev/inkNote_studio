@@ -20,12 +20,12 @@ import { fastHypot } from '../../shared/core/helpers.js';
 import {
   getDeviceProfile,
   getPenCapabilities,
-  getAdaptivePressureTauMs,
   recordDisplayFrameInterval
 } from '../platform/profiles/index.js';
 import { checkForScribble, drawScribbleSegment } from './scribble.js';
 import { trySnapLineDuringDraw, trySnapGeometricShapeDuringDraw } from './shapes/shapes.js';
 import { createStrokeStabilizer } from './filters/live-stabilizer.js';
+import { createPressureSmoother } from './ink/pen-style.js';
 import { getHoldMoveTolerancePx } from './shapes/line-snap.js';
 import { resetPointPool, seedLastValidPenPressure } from './pointer-utils.js';
 
@@ -111,14 +111,21 @@ function _processPointerPoint(rawPoint, pageData) {
   if (!state.currentStroke || !state.isDrawing) return;
   const stroke = state.currentStroke;
 
+  if (!stroke._pressureSmoother) {
+    const firstPt = stroke.points[0] || rawPoint;
+    const caps = getPenCapabilities();
+    stroke._pressureSmoother = createPressureSmoother(firstPt.pressure, {
+      initialTimeStamp: firstPt.timeStamp,
+      dtMsHint: caps.pointerMedianDtMs || caps.frameMedianDtMs
+    });
+  }
+
   if (!stroke._stabilizer) {
     const firstPt = stroke.points[0] || rawPoint;
     const caps = getPenCapabilities();
-    const profile = getDeviceProfile(state.platform?.family);
     stroke._stabilizer = createStrokeStabilizer(firstPt, {
       platform: state.platform.family,
-      dtMsHint: caps.pointerMedianDtMs || caps.frameMedianDtMs,
-      pressureTauMs: getAdaptivePressureTauMs(profile, caps)
+      dtMsHint: caps.pointerMedianDtMs || caps.frameMedianDtMs
     });
   }
 
@@ -136,8 +143,8 @@ function _processPointerPoint(rawPoint, pageData) {
     }
     stroke._pendingInitialPressure = false;
     stroke._syntheticPointCount = 0;
-    if (typeof stroke._stabilizer.seedInitialPressure === 'function') {
-      stroke._stabilizer.seedInitialPressure(rawPoint.pressure);
+    if (typeof stroke._pressureSmoother.seedInitialPressure === 'function') {
+      stroke._pressureSmoother.seedInitialPressure(rawPoint.pressure);
     }
     seedLastValidPenPressure(rawPoint.pressure);
     if ((stroke._drawnIdx || 0) > 0) {
@@ -151,6 +158,12 @@ function _processPointerPoint(rawPoint, pageData) {
     stabilization: state.stabilization,
     scale: viewport.scale,
     lazyString: stroke.lazyString !== undefined ? !!stroke.lazyString : !!state.lazyString
+  });
+  const smoothedPressure = stroke._pressureSmoother.filterPressure(rawPoint, {
+    pressureSmoothing: stroke.pressureSmoothing != null
+      ? stroke.pressureSmoothing
+      : (state.pressureSmoothing ?? 0),
+    dtMs: filt.dtMs
   });
   if (!filt.accepted) return;
 
@@ -171,7 +184,7 @@ function _processPointerPoint(rawPoint, pageData) {
   const smoothedPoint = {
     x: filt.x,
     y: filt.y,
-    pressure: rawPoint.pointerType === 'pen' ? filt.pressure : rawPoint.pressure,
+    pressure: rawPoint.pointerType === 'pen' ? smoothedPressure : rawPoint.pressure,
     tiltX: rawPoint.tiltX,
     tiltY: rawPoint.tiltY,
     speed: speedPx,

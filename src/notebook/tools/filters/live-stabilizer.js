@@ -1,7 +1,7 @@
 /**
  * @module notebook/tools/filters/live-stabilizer
  *
- * Logica pura (zero DOM / zero store globale) per il filtro live durante la scrittura:
+ * Logica pura (zero DOM / zero store globale) per il filtro geometrico live XY durante la scrittura:
  *   - 0% (`stabilization < 0.005`): bypass puro 1:1 senza alcun filtro sulle coordinate né lag
  *   - 1..100%: One Euro Filter 2D isotropico O(1) con discretizzazione continua esatta
  *     First-Order Hold (FOH) invariante al refresh rate (60Hz / 120Hz / 240Hz) e deadzone
@@ -9,8 +9,9 @@
  *   - `lazyString=true`: aggiunge un cordino virtuale O(1) modulato dallo slider live con
  *     chiusura dolce guidata dalla velocità allo stacco (`flushTail`)
  *
- * I parametri del filtro sono agnostici allo strumento (identici per Penna, Matita e Stilografica)
- * e dipendono solo dalle impostazioni di stabilizzazione, dal profilo dispositivo e dallo zoom.
+ * La stabilizzazione live gestisce esclusivamente le coordinate `(x, y)` lasciando invariata
+ * la pressione (regolata separatamente in `tools/ink/pen-style.js`). I parametri sono agnostici
+ * allo strumento (identici per Penna, Matita e Stilografica).
  */
 
 import { getDeviceProfile } from '../../platform/profiles/index.js';
@@ -43,9 +44,7 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
       lazyString: false,
       lazyRadius: 0,
       deadzone: 0.01,
-      restDeadzone: 0.01,
-      pressureNewWeight: 0.80,
-      pressureTauMs: stabCfg.pressureTauMs || 0
+      restDeadzone: 0.01
     };
   }
 
@@ -93,9 +92,7 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
     lazyString: isLazy,
     lazyRadius,
     deadzone,
-    restDeadzone,
-    pressureNewWeight: 0.78 - s * 0.24,
-    pressureTauMs: stabCfg.pressureTauMs || 0
+    restDeadzone
   };
 }
 
@@ -107,12 +104,10 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
  */
 export function createStrokeStabilizer(initialPoint = null, {
   platform = 'desktop',
-  dtMsHint = null,
-  pressureTauMs = null
+  dtMsHint = null
 } = {}) {
   const defaultProfile = getDeviceProfile(platform);
   const defaultPlatform = defaultProfile.family;
-  const customPressureTauMs = (Number.isFinite(pressureTauMs) && pressureTauMs >= 0) ? pressureTauMs : null;
 
   const RING_CAP = 16;
   const ringX = new Float64Array(RING_CAP);
@@ -137,7 +132,7 @@ export function createStrokeStabilizer(initialPoint = null, {
   let edy = 0;
   let lastAcceptX = 0;
   let lastAcceptY = 0;
-  let lastPressure = 0.5;
+  let lastRawPressure = 0.5;
   let lastTiltX = 0;
   let lastTiltY = 0;
   let lastPointerType = 'pen';
@@ -173,7 +168,7 @@ export function createStrokeStabilizer(initialPoint = null, {
     edy = 0;
     lastAcceptX = initialPoint.x;
     lastAcceptY = initialPoint.y;
-    lastPressure = initialPoint.pressure != null ? initialPoint.pressure : 0.5;
+    lastRawPressure = initialPoint.pressure != null ? initialPoint.pressure : 0.5;
     lastTiltX = initialPoint.tiltX || 0;
     lastTiltY = initialPoint.tiltY || 0;
     lastPointerType = initialPoint.pointerType || 'pen';
@@ -181,29 +176,14 @@ export function createStrokeStabilizer(initialPoint = null, {
     _pushRing(initialPoint.x, initialPoint.y, 0);
   }
 
-  const _blendPressure = (rawPoint, cfg, dtMs = 16.67) => {
-    if (!rawPoint || rawPoint._pressureFallback) return;
-    if (Number.isFinite(rawPoint.pressure)) {
-      const effectiveTau = customPressureTauMs !== null ? customPressureTauMs : cfg.pressureTauMs;
-      const w = customPressureTauMs === 0
-        ? 1.0
-        : (effectiveTau > 0
-            ? (1 - Math.exp(-Math.max(1, dtMs) / effectiveTau))
-            : cfg.pressureNewWeight);
-      lastPressure = _clamp(
-        lastPressure * (1 - w) + rawPoint.pressure * w,
-        0.005,
-        1.0
-      );
+  const _resolveRawPressure = (rawPoint) => {
+    if (rawPoint && !rawPoint._pressureFallback && Number.isFinite(rawPoint.pressure)) {
+      lastRawPressure = rawPoint.pressure;
     }
+    return lastRawPressure;
   };
 
   return {
-    seedInitialPressure(p) {
-      if (Number.isFinite(p)) {
-        lastPressure = _clamp(p, 0.005, 1.0);
-      }
-    },
 
     filterPoint(rawPoint, { stabilization, smoothing, scale = 1.0, platform: overridePlat = null, lazyString = false } = {}) {
       const level = stabilization !== undefined
@@ -229,7 +209,7 @@ export function createStrokeStabilizer(initialPoint = null, {
         edy = 0;
         lastAcceptX = rawPoint.x;
         lastAcceptY = rawPoint.y;
-        lastPressure = rawPoint.pressure != null ? rawPoint.pressure : 0.5;
+        lastRawPressure = rawPoint.pressure != null ? rawPoint.pressure : 0.5;
         lastTiltX = rawPoint.tiltX || 0;
         lastTiltY = rawPoint.tiltY || 0;
         lastPointerType = rawPoint.pointerType || 'pen';
@@ -239,7 +219,7 @@ export function createStrokeStabilizer(initialPoint = null, {
           accepted: true,
           x: rawPoint.x,
           y: rawPoint.y,
-          pressure: lastPressure,
+          pressure: lastRawPressure,
           distFromAccepted: 0,
           dtMs: observedDtMs
         };
@@ -273,7 +253,7 @@ export function createStrokeStabilizer(initialPoint = null, {
         lastInputY = rawPoint.y;
         anchorX = rawPoint.x;
         anchorY = rawPoint.y;
-        _blendPressure(rawPoint, cfg, effectiveDtMs);
+        const passPressure = _resolveRawPressure(rawPoint);
         const outX = rawPoint.x;
         const outY = rawPoint.y;
         lastFilteredX = outX;
@@ -285,7 +265,7 @@ export function createStrokeStabilizer(initialPoint = null, {
             accepted: false,
             x: lastAcceptX,
             y: lastAcceptY,
-            pressure: lastPressure,
+            pressure: passPressure,
             distFromAccepted: dist,
             dtMs: effectiveDtMs
           };
@@ -296,7 +276,7 @@ export function createStrokeStabilizer(initialPoint = null, {
           accepted: true,
           x: outX,
           y: outY,
-          pressure: lastPressure,
+          pressure: passPressure,
           distFromAccepted: dist,
           dtMs: effectiveDtMs
         };
@@ -316,12 +296,12 @@ export function createStrokeStabilizer(initialPoint = null, {
           const alphaDecay = 1 - Math.exp(-slackDtSec * 2 * Math.PI * cfg.dCutoff);
           edx *= (1 - alphaDecay);
           edy *= (1 - alphaDecay);
-          _blendPressure(rawPoint, cfg, effectiveDtMs);
+          const passPressure = _resolveRawPressure(rawPoint);
           return {
             accepted: false,
             x: lastAcceptX,
             y: lastAcceptY,
-            pressure: lastPressure,
+            pressure: passPressure,
             distFromAccepted: 0,
             dtMs: effectiveDtMs
           };
@@ -400,7 +380,7 @@ export function createStrokeStabilizer(initialPoint = null, {
       const filteredX = e * lastFilteredX + (1 - phi) * inputX + (phi - e) * prevInputX;
       const filteredY = e * lastFilteredY + (1 - phi) * inputY + (phi - e) * prevInputY;
 
-      _blendPressure(rawPoint, cfg, effectiveDtMs);
+      const passPressure = _resolveRawPressure(rawPoint);
 
       if (isResting) {
         lastFilteredX = lastAcceptX;
@@ -409,7 +389,7 @@ export function createStrokeStabilizer(initialPoint = null, {
           accepted: false,
           x: filteredX,
           y: filteredY,
-          pressure: lastPressure,
+          pressure: passPressure,
           distFromAccepted: distInput,
           dtMs: effectiveDtMs
         };
@@ -424,7 +404,7 @@ export function createStrokeStabilizer(initialPoint = null, {
           accepted: false,
           x: filteredX,
           y: filteredY,
-          pressure: lastPressure,
+          pressure: passPressure,
           distFromAccepted: dist,
           dtMs: effectiveDtMs
         };
@@ -437,7 +417,7 @@ export function createStrokeStabilizer(initialPoint = null, {
         accepted: true,
         x: filteredX,
         y: filteredY,
-        pressure: lastPressure,
+        pressure: passPressure,
         distFromAccepted: dist,
         dtMs: effectiveDtMs
       };
@@ -449,7 +429,7 @@ export function createStrokeStabilizer(initialPoint = null, {
      *   - stacco lento/fermo (<= 35 px/s) -> nessuno scatto sulla punta
      *   - stacco fluido/veloce -> arco quadratico tangente in 2–5 punti verso `lastRaw`
      */
-    flushTail({ lazyString = false, stabilization = 0.30, scale = 1.0, speedPx = 0, prevPoint = null } = {}) {
+    flushTail({ lazyString = false, stabilization = 0.30, scale = 1.0, speedPx = 0, prevPoint = null, lastPressure = null } = {}) {
       if (!hasInit || !hasLazyUsed || !lazyString || stabilization < 0.005) return [];
       const gx = lastRawX - lastAcceptX;
       const gy = lastRawY - lastAcceptY;
@@ -493,13 +473,14 @@ export function createStrokeStabilizer(initialPoint = null, {
       const steps = Math.max(2, Math.min(5, Math.ceil(reach / 3.5)));
       const out = [];
       const baseSpeed = Number.isFinite(speedPx) ? speedPx : (vScreen / (60 * vpScale));
+      const basePressure = Number.isFinite(lastPressure) ? lastPressure : lastRawPressure;
       for (let k = 1; k <= steps; k++) {
         const u = k / steps;
         const inv = 1 - u;
         out.push({
           x: inv * inv * p0x + 2 * inv * u * p1x + u * u * p2x,
           y: inv * inv * p0y + 2 * inv * u * p1y + u * u * p2y,
-          pressure: _clamp(lastPressure * (1 - 0.14 * catchRatio * u), 0.005, 1.0),
+          pressure: _clamp(basePressure * (1 - 0.14 * catchRatio * u), 0.005, 1.0),
           tiltX: lastTiltX,
           tiltY: lastTiltY,
           speed: baseSpeed * (1 - 0.12 * u),

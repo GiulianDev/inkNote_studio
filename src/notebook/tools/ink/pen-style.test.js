@@ -14,7 +14,9 @@ import {
   extractEventTilt,
   computeTiltNorm,
   computePredictionWidth,
-  computeDirectionalNibFactor
+  computeDirectionalNibFactor,
+  computePressureSmoothingTauMs,
+  createPressureSmoother
 } from './pen-style.js';
 import { state } from '../../../shared/core/state.js';
 
@@ -313,5 +315,41 @@ describe('pen-style: cross-device pressure normalization, curve, tilt & nib cont
     });
     assert.ok(adaptedHeavy > fixedHeavy + 0.05, `expected adaptive stretch above 1:1 desktop response (${adaptedHeavy} vs ${fixedHeavy})`);
     assert.ok(Math.abs(fixedHeavy - 0.64) < 1e-6, `adaptivePressure=false must preserve raw 1:1 desktop response (got ${fixedHeavy})`);
+  });
+
+  it('provides decoupled temporal pressure smoothing in pen-style (0% = 1:1 instant, >0% = dt-invariant EMA)', () => {
+    assert.equal(computePressureSmoothingTauMs(0), 0);
+    assert.equal(computePressureSmoothingTauMs(0.004), 0);
+    const tauLow = computePressureSmoothingTauMs(0.15);
+    const tauMid = computePressureSmoothingTauMs(0.50);
+    const tauMax = computePressureSmoothingTauMs(1.0);
+    assert.ok(tauLow > 0 && tauLow < tauMid && tauMid < tauMax && tauMax <= 46);
+
+    // 0% -> exact 1:1 bypass, preserves sub-0.02 granularity and fallback safety
+    const rawSmoother = createPressureSmoother(0.006, { initialTimeStamp: 100 });
+    assert.ok(Math.abs(rawSmoother.filterPressure({ pressure: 0.011, _pressureFallback: false, timeStamp: 116.67 }, { pressureSmoothing: 0 }) - 0.011) < 1e-6);
+    assert.ok(Math.abs(rawSmoother.filterPressure({ pressure: 0.78, _pressureFallback: false, timeStamp: 125 }, { pressureSmoothing: 0 }) - 0.78) < 1e-6);
+    assert.ok(Math.abs(rawSmoother.filterPressure({ pressure: 0.28, _pressureFallback: true, timeStamp: 133 }, { pressureSmoothing: 0 }) - 0.78) < 1e-6);
+
+    // seedInitialPressure resets synthetic initial pressure cleanly
+    const seeded = createPressureSmoother(0.28, { initialTimeStamp: 100 });
+    seeded.seedInitialPressure(0.07);
+    assert.ok(Math.abs(seeded.getLastPressure() - 0.07) < 1e-6);
+    assert.ok(Math.abs(seeded.filterPressure({ pressure: 0.28, _pressureFallback: true, timeStamp: 108 }, { pressureSmoothing: 0.5 }) - 0.07) < 1e-6);
+
+    // >0% -> smooth step ramp, frequency-invariant between 60Hz (16.67ms) and 240Hz (4.17ms)
+    const runRamp = (dtMs, level) => {
+      const s = createPressureSmoother(0.2, { initialTimeStamp: 1000, dtMsHint: dtMs });
+      const steps = Math.round(33.34 / dtMs);
+      let out = 0.2;
+      for (let i = 1; i <= steps; i++) {
+        out = s.filterPressure({ pressure: 0.8, _pressureFallback: false, timeStamp: 1000 + i * dtMs }, { pressureSmoothing: level });
+      }
+      return out;
+    };
+    const out60 = runRamp(16.67, 0.65);
+    const out240 = runRamp(4.17, 0.65);
+    assert.ok(out60 > 0.25 && out60 < 0.78, `expected eased step at 65% (${out60})`);
+    assert.ok(Math.abs(out60 - out240) < 0.04, `60Hz vs 240Hz EMA after equal elapsed ms must closely match (${out60} vs ${out240})`);
   });
 });

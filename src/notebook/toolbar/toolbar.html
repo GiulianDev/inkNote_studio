@@ -472,6 +472,14 @@
       </label>
     </div>
 
+    <div class="tool-config-field" title="Ammorbidisce le variazioni brusche o a gradini della pressione nel tempo (0 = risposta pura istantanea 1:1)">
+      <div class="tool-config-field-head">
+        <label for="pressureSmoothingSlider" class="tool-config-label">Smorzamento pressione</label>
+        <span id="pressureSmoothingValue" class="ui-dock-value tabular-nums">0</span>
+      </div>
+      <input type="range" id="pressureSmoothingSlider" min="0" max="100" value="0" class="w-full" aria-label="Smorzamento pressione">
+    </div>
+
     <div class="tool-config-field" title="Arrotonda e rende più armoniose le curve al rilascio della penna (elaborato in background)">
       <div class="tool-config-field-head">
         <label for="smoothingSlider" class="tool-config-label">Arrotondamento post-tratto</label>

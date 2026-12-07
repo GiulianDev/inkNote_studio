@@ -4,9 +4,10 @@
  * Logica pura (zero DOM) dedicata esclusivamente allo stile del tratto e alla
  * risposta espressiva dello strumento:
  *   1. Normalizzazione pressione cross-device (Apple Pencil iPadOS vs Surface/Desktop vs Android)
- *   2. Curva pressione, spessore min/max e influenza velocità per Penna, Stilografica, Matita, Evidenziatore
- *   3. Modulazione direzionale del pennino e normalizzazione inclinazione (`tiltX`/`tiltY`/`altitudeAngle`)
- *   4. Larghezza dinamica per l'anteprima predittiva e campionamento SVG della curva in Impostazioni
+ *   2. Smorzamento temporale indipendente della pressione (0% = bypass puro 1:1)
+ *   3. Curva pressione, spessore min/max e influenza velocità per Penna, Stilografica, Matita, Evidenziatore
+ *   4. Modulazione direzionale del pennino e normalizzazione inclinazione (`tiltX`/`tiltY`/`altitudeAngle`)
+ *   5. Larghezza dinamica per l'anteprima predittiva e campionamento SVG della curva in Impostazioni
  */
 
 import { detectPlatformInfo } from '../../../shared/core/platform.js';
@@ -192,6 +193,96 @@ export function normalizePenPressure(rawPressure, {
     return _clamp(lastValidPressure, 0.005, 1.0);
   }
   return profile.pressure.zeroPressureFallback;
+}
+
+/**
+ * Converte lo slider utente "Smorzamento pressione" (`0..1`, default `0`)
+ * nella costante temporale EMA `tauMs` (in millisecondi):
+ *   - `<= 0.005` (`0%`): `0 ms` -> risposta pura 1:1 senza alcun filtro temporale
+ *   - `1..100%`: rampa continua progressiva da `2 ms` a `45 ms` per smorzare i
+ *     gradini dei digitizer a bassa risoluzione o la trepidazione sulla pressione.
+ */
+export function computePressureSmoothingTauMs(level = 0) {
+  const s = _clamp01(Number.isFinite(level) ? level : 0);
+  if (s <= 0.005) return 0;
+  const t = _clamp01((s - 0.005) / 0.995);
+  return 2 + Math.pow(t, 1.35) * 43;
+}
+
+/**
+ * Filtro temporale O(1) dedicato esclusivamente alla pressione dello stilo,
+ * disaccoppiato dallo stabilizzatore geometrico XY (`live-stabilizer.js`):
+ *   - `pressureSmoothing <= 0.005` (`0%`): bypass 1:1 della pressione normalizzata
+ *   - `pressureSmoothing > 0.005`: EMA temporale `w = 1 - exp(-dtMs / tauMs)`
+ *     invariante al refresh rate (60Hz / 120Hz / 240Hz)
+ *   - `rawPoint._pressureFallback === true`: preserva l'ultima pressione valida.
+ */
+export function createPressureSmoother(initialPressure = 0.5, {
+  initialTimeStamp = 0,
+  dtMsHint = null
+} = {}) {
+  let lastPressure = _clamp(
+    Number.isFinite(initialPressure) ? initialPressure : 0.5,
+    0.005,
+    1.0
+  );
+  let lastRawTs = Number.isFinite(initialTimeStamp) && initialTimeStamp > 0 ? initialTimeStamp : 0;
+  let observedDtMs = (Number.isFinite(dtMsHint) && dtMsHint >= 2 && dtMsHint <= 48) ? dtMsHint : 8.33;
+
+  return {
+    seedInitialPressure(p) {
+      if (Number.isFinite(p)) {
+        lastPressure = _clamp(p, 0.005, 1.0);
+      }
+    },
+
+    getLastPressure() {
+      return lastPressure;
+    },
+
+    filterPressure(rawPoint, { pressureSmoothing = 0, dtMs = null } = {}) {
+      const ts = rawPoint && Number.isFinite(rawPoint.timeStamp) ? rawPoint.timeStamp : 0;
+      let effectiveDtMs;
+      if (Number.isFinite(dtMs) && dtMs > 0) {
+        effectiveDtMs = _clamp(dtMs, 2, 48);
+        if (ts > 0) {
+          if (lastRawTs > 0 && ts > lastRawTs) {
+            observedDtMs = observedDtMs * 0.7 + _clamp(ts - lastRawTs, 2, 34) * 0.3;
+          }
+          lastRawTs = ts;
+        }
+      } else {
+        let rawDtMs;
+        if (ts > 0 && lastRawTs > 0) {
+          if (ts > lastRawTs) {
+            rawDtMs = ts - lastRawTs;
+            observedDtMs = observedDtMs * 0.7 + _clamp(rawDtMs, 2, 34) * 0.3;
+          } else {
+            rawDtMs = 4.0;
+          }
+        } else {
+          rawDtMs = observedDtMs;
+        }
+        effectiveDtMs = _clamp(rawDtMs * 0.75 + observedDtMs * 0.25, 2, 48);
+        if (ts > 0) lastRawTs = ts;
+      }
+
+      if (!rawPoint || rawPoint._pressureFallback || !Number.isFinite(rawPoint.pressure)) {
+        return lastPressure;
+      }
+
+      const nextP = _clamp(rawPoint.pressure, 0.005, 1.0);
+      const tauMs = computePressureSmoothingTauMs(pressureSmoothing);
+      if (tauMs <= 0) {
+        lastPressure = nextP;
+        return lastPressure;
+      }
+
+      const w = 1 - Math.exp(-Math.max(1, effectiveDtMs) / tauMs);
+      lastPressure = _clamp(lastPressure * (1 - w) + nextP * w, 0.005, 1.0);
+      return lastPressure;
+    }
+  };
 }
 
 /**

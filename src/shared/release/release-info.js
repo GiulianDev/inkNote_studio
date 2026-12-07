@@ -2,19 +2,34 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.16",
-  "builtAt": "2026-12-07T11:55:35.106Z",
+  "version": "0.5.17",
+  "builtAt": "2026-12-07T12:11:06.696Z",
   "date": "2026-12-07",
   "currentNotes": [
-    "**Rimozione definitiva di `DelegatedInkTrailPresenter` (`navigator.ink`) (`delegated-ink.js`, `prediction.js`, `tool-shared.js`, `ink.js`, `pages.js`, `desktop.js`, `app-settings.js`, `settings-modal.html`, `settings-modal.js`)**:",
-    "Eliminata l'integrazione sperimentale `DelegatedInkTrailPresenter` (compresi il file dedicato `src/notebook/render/delegated-ink.js`, i relativi test `delegated-ink.test.js`, la preferenza `delegatedInk` e il toggle diagnostico nella scheda **Impostazioni → Input & Penna**).",
-    "La pipeline resta unificata sul solo percorso software a bassa latenza su `overlayCanvas` + `.prediction-canvas` (`bridgePoints` + `getPredictedEvents()` / estrapolazione cinematica), senza doppie scie o discrepanze visive di spessore rispetto alla resa finale dell'inchiostro.",
-    "**Documentazione & Release `v0.5.16` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
-    "Aggiornato `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.16` su Web e Desktop Tauri."
+    "**Separazione netta tra filtro geometrico XY (`live-stabilizer.js`) e smorzamento pressione (`pen-style.js`) (`live-stabilizer.js`, `pen-style.js`, `ink.js`, `tool-shared.js`, `pressure-preview.js`)**:",
+    "Rimosso `_blendPressure`, `pressureTauMs` e `pressureNewWeight` da `src/notebook/tools/filters/live-stabilizer.js`: **Stabilizzazione live** ora agisce esclusivamente sulle coordinate `(x, y)` e lascia passare la pressione 1:1 senza introdurre ritardi.",
+    "Spostato lo smoothing temporale EMA della pressione (`createPressureSmoother`, `computePressureSmoothingTauMs`) in `src/notebook/tools/ink/pen-style.js` e corretto il fallback `0.80` in `pressure-preview.js`. A `0%` la risposta della pressione è sempre `1:1` istantanea (`tauMs = 0 ms`) su Desktop/Surface, iPadOS e Android; tra `1%` e `100%` applica una rampa progressiva `2..45 ms` invariante al refresh rate.",
+    "**Nuovo slider per singolo strumento «Smorzamento pressione» (`toolbar.html`, `toolbar.js`, `toolbar-settings.js`, `ui-bindings.js`, `editor.js`, `state.js`, `types.js`)**:",
+    "Aggiunto nel menu configurazione strumento (`#toolConfigPopover`) lo slider indipendente per ogni strumento di scrittura (`Penna`, `Matita`, `Stilografica`, `Evidenziatore`) con valore predefinito `0` (`0–100`), persistito in `toolbarSettings.tools[tool].pressureSmoothing`.",
+    "**Documentazione, Test & Release `v0.5.17` (`ALGORITMO_SCRITTURA.md`, `live-stabilizer.test.js`, `pen-style.test.js`, `toolbar-settings.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari dedicati e sincronizzata la versione `0.5.17` su Web e Desktop Tauri."
   ],
-  "notesSourceVersion": "0.5.16",
+  "notesSourceVersion": "0.5.17",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.17",
+      "date": "2026-12-07",
+      "items": [
+        "**Separazione netta tra filtro geometrico XY (`live-stabilizer.js`) e smorzamento pressione (`pen-style.js`) (`live-stabilizer.js`, `pen-style.js`, `ink.js`, `tool-shared.js`, `pressure-preview.js`)**:",
+        "Rimosso `_blendPressure`, `pressureTauMs` e `pressureNewWeight` da `src/notebook/tools/filters/live-stabilizer.js`: **Stabilizzazione live** ora agisce esclusivamente sulle coordinate `(x, y)` e lascia passare la pressione 1:1 senza introdurre ritardi.",
+        "Spostato lo smoothing temporale EMA della pressione (`createPressureSmoother`, `computePressureSmoothingTauMs`) in `src/notebook/tools/ink/pen-style.js` e corretto il fallback `0.80` in `pressure-preview.js`. A `0%` la risposta della pressione è sempre `1:1` istantanea (`tauMs = 0 ms`) su Desktop/Surface, iPadOS e Android; tra `1%` e `100%` applica una rampa progressiva `2..45 ms` invariante al refresh rate.",
+        "**Nuovo slider per singolo strumento «Smorzamento pressione» (`toolbar.html`, `toolbar.js`, `toolbar-settings.js`, `ui-bindings.js`, `editor.js`, `state.js`, `types.js`)**:",
+        "Aggiunto nel menu configurazione strumento (`#toolConfigPopover`) lo slider indipendente per ogni strumento di scrittura (`Penna`, `Matita`, `Stilografica`, `Evidenziatore`) con valore predefinito `0` (`0–100`), persistito in `toolbarSettings.tools[tool].pressureSmoothing`.",
+        "**Documentazione, Test & Release `v0.5.17` (`ALGORITMO_SCRITTURA.md`, `live-stabilizer.test.js`, `pen-style.test.js`, `toolbar-settings.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari dedicati e sincronizzata la versione `0.5.17` su Web e Desktop Tauri."
+      ]
+    },
     {
       "version": "0.5.16",
       "date": "2026-12-07",

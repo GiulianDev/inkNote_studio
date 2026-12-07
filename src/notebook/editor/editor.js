@@ -540,6 +540,14 @@ function applyToolbarControlsToUI() {
       : !!s.lazyString;
   }
 
+  const activePressureSmoothing = (conf && typeof conf.pressureSmoothing === 'number')
+    ? conf.pressureSmoothing
+    : (s.pressureSmoothing ?? 0);
+  const psSlider = document.getElementById('pressureSmoothingSlider');
+  const psLabel  = document.getElementById('pressureSmoothingValue');
+  if (psSlider) psSlider.value = activePressureSmoothing;
+  if (psLabel)  psLabel.innerText = activePressureSmoothing;
+
   const activeSmoothing = (conf && typeof conf.smoothing === 'number')
     ? conf.smoothing
     : s.smoothing;

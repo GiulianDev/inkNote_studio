@@ -286,4 +286,27 @@ describe('toolbar-settings: activeTool & last-saved persistence', () => {
     updateToolbarSettings({ activeTool: 'pen' });
     assert.equal(state.lazyString, true);
   });
+
+  it('stores pressureSmoothing independently per writing tool with 0 default (1:1)', () => {
+    const def = initToolbarSettings(null);
+    assert.equal(def.pressureSmoothing, 0);
+    assert.equal(state.pressureSmoothing, 0);
+    assert.equal(def.tools.pen.pressureSmoothing, 0);
+    assert.equal(def.tools.marker.pressureSmoothing, 0);
+    assert.equal(def.tools.pencil.pressureSmoothing, 0);
+    assert.equal(def.tools.highlighter.pressureSmoothing, 0);
+
+    updateToolbarSettings({ activeTool: 'pen', pressureSmoothing: 42 });
+    assert.equal(state.pressureSmoothing, 0.42);
+    assert.equal(getToolbarSettingsForSave().pressureSmoothing, 42);
+    assert.equal(getToolbarSettingsForSave().tools.pen.pressureSmoothing, 42);
+    assert.equal(getToolbarSettingsForSave().tools.marker.pressureSmoothing, 0);
+
+    updateToolbarSettings({ activeTool: 'marker' });
+    assert.equal(state.pressureSmoothing, 0);
+    assert.equal(getToolbarSettingsForSave().pressureSmoothing, 0);
+
+    updateToolbarSettings({ activeTool: 'pen' });
+    assert.equal(state.pressureSmoothing, 0.42);
+  });
 });

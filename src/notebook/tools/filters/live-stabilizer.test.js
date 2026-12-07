@@ -186,35 +186,36 @@ describe('filters/live-stabilizer: One Euro FOH, progressive ramp, bypass 0%, an
     assert.ok(euroPerp75 < rawPerp * 0.65 && euroPerp75 < euroPerp45, `One Euro 75% must cut slow diagonal MPP wobble strongly (got ${euroPerp75} vs ${rawPerp})`);
   });
 
-  it('reseeds synthetic initial pressure and preserves sub-0.02 granularity cleanly', () => {
-    const stab = createStrokeStabilizer({ x: 50, y: 50, pressure: 0.28, timeStamp: 100 });
-    stab.seedInitialPressure(0.07);
-    const sub1 = stab.filterPoint({ x: 50.05, y: 50, pressure: 0.45, _pressureFallback: false, timeStamp: 108 }, { stabilization: 0.5, scale: 1 });
-    assert.equal(sub1.accepted, false);
-    const subFallback = stab.filterPoint({ x: 50.10, y: 50, pressure: 0.28, _pressureFallback: true, timeStamp: 116 }, { stabilization: 0.5, scale: 1 });
-    assert.equal(subFallback.accepted, false);
-    assert.ok(Math.abs(subFallback.pressure - sub1.pressure) < 1e-6);
-    const acc = stab.filterPoint({ x: 62, y: 50, pressure: 0.65, _pressureFallback: false, timeStamp: 124 }, { stabilization: 0.5, scale: 1 });
-    assert.equal(acc.accepted, true);
-    assert.ok(acc.pressure > 0.40, `expected continuous sub-deadzone + move pressure ramp > 0.40, got ${acc.pressure}`);
+  it('passes raw pressure through 1:1 without temporal blending at both 0% and high XY stabilization', () => {
+    for (const platform of ['desktop', 'ios', 'android']) {
+      for (const stabilization of [0, 0.50, 0.90]) {
+        const stab = createStrokeStabilizer({ x: 0, y: 0, pressure: 0.2, timeStamp: 0 }, { platform });
+        const sub = stab.filterPoint(
+          { x: 0.05, y: 0, pressure: 0.45, _pressureFallback: false, timeStamp: 8 },
+          { stabilization, scale: 1 }
+        );
+        assert.ok(Math.abs(sub.pressure - 0.45) < 1e-6);
 
-    const microStab = createStrokeStabilizer({ x: 0, y: 0, pressure: 0.006, timeStamp: 0 }, { platform: 'desktop', pressureTauMs: 0 });
+        const fb = stab.filterPoint(
+          { x: 0.10, y: 0, pressure: 0.28, _pressureFallback: true, timeStamp: 16 },
+          { stabilization, scale: 1 }
+        );
+        assert.ok(Math.abs(fb.pressure - 0.45) < 1e-6);
+
+        const acc = stab.filterPoint(
+          { x: 16, y: 0, pressure: 0.80, _pressureFallback: false, timeStamp: 24 },
+          { stabilization, scale: 1 }
+        );
+        assert.equal(acc.accepted, true);
+        assert.ok(Math.abs(acc.pressure - 0.80) < 1e-6);
+      }
+    }
+
+    const microStab = createStrokeStabilizer({ x: 0, y: 0, pressure: 0.006, timeStamp: 0 }, { platform: 'desktop' });
     const m1 = microStab.filterPoint({ x: 8, y: 0, pressure: 0.011, _pressureFallback: false, timeStamp: 16.67 }, { stabilization: 0.40, scale: 1 });
     const m2 = microStab.filterPoint({ x: 16, y: 0, pressure: 0.017, _pressureFallback: false, timeStamp: 33.34 }, { stabilization: 0.40, scale: 1 });
     assert.ok(Math.abs(m1.pressure - 0.011) < 1e-6);
     assert.ok(Math.abs(m2.pressure - 0.017) < 1e-6);
-
-    const iosStab = createStrokeStabilizer({ x: 100, y: 100, pressure: 0.2, timeStamp: 0 }, { platform: 'ios' });
-    const deskStab = createStrokeStabilizer({ x: 100, y: 100, pressure: 0.2, timeStamp: 0 }, { platform: 'desktop' });
-    const rIos = iosStab.filterPoint({ x: 112, y: 100, pressure: 0.8, _pressureFallback: false, timeStamp: 4.16 }, { stabilization: 0.5, scale: 1 });
-    const rDesk = deskStab.filterPoint({ x: 112, y: 100, pressure: 0.8, _pressureFallback: false, timeStamp: 16.67 }, { stabilization: 0.5, scale: 1 });
-    assert.ok(rIos.pressure < rDesk.pressure, `240Hz iOS pressure step should ease smoothly (${rIos.pressure} vs ${rDesk.pressure})`);
-
-    const rawStab = createStrokeStabilizer({ x: 0, y: 0, pressure: 0.2, timeStamp: 0 }, { platform: 'desktop', pressureTauMs: 0 });
-    const smoothStab = createStrokeStabilizer({ x: 0, y: 0, pressure: 0.2, timeStamp: 0 }, { platform: 'desktop', pressureTauMs: 24 });
-    const rawOut = rawStab.filterPoint({ x: 10, y: 0, pressure: 0.8, _pressureFallback: false, timeStamp: 16.67 }, { stabilization: 0.5, scale: 1 });
-    const smoothOut = smoothStab.filterPoint({ x: 10, y: 0, pressure: 0.8, _pressureFallback: false, timeStamp: 16.67 }, { stabilization: 0.5, scale: 1 });
-    assert.ok(smoothOut.pressure < rawOut.pressure);
   });
 
   it('optimizes stabilizer behavior per platform (ios near-zero lag, desktop sharp corner, android irregular dt, zero hold tremor on all)', () => {

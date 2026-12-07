@@ -7,8 +7,7 @@
 import { state, viewport } from '../../shared/core/state.js';
 import {
   getDeviceProfile,
-  getPenCapabilities,
-  getAdaptivePressureTauMs
+  getPenCapabilities
 } from '../platform/profiles/index.js';
 import { SHAPE_CAPABLE_TOOLS, isPaperDark, sliderToBaseSize } from '../render/canvas-helpers.js';
 import { emit } from '../../shared/core/events.js';
@@ -37,7 +36,8 @@ import {
 } from './shapes/shapes.js';
 import {
   getPressureParams,
-  cloneInkParams
+  cloneInkParams,
+  createPressureSmoother
 } from './ink/pen-style.js';
 import {
   getZoomAwareDedupMinDistPx,
@@ -82,6 +82,7 @@ export function beginInkStroke(point, pageData = null) {
     style: state.currentStyle || 'solid',
     stabilization: state.stabilization,
     lazyString: !!state.lazyString,
+    pressureSmoothing: state.pressureSmoothing ?? 0,
     smoothing: state.smoothing,
     smoothingAlgorithm: state.smoothingAlgorithm || 'auto',
     captureScale: viewport.scale || 1.0,
@@ -94,13 +95,18 @@ export function beginInkStroke(point, pageData = null) {
     _hasSeenRealPressure: point.pointerType === 'pen' && !hasSyntheticInitial,
     _syntheticPointCount: hasSyntheticInitial ? 1 : 0,
     _needsOverlayRebase: false,
+    _pressureSmoother: (() => {
+      const caps = getPenCapabilities();
+      return createPressureSmoother(initialPt.pressure, {
+        initialTimeStamp: initialPt.timeStamp,
+        dtMsHint: caps.pointerMedianDtMs || caps.frameMedianDtMs
+      });
+    })(),
     _stabilizer: (() => {
       const caps = getPenCapabilities();
-      const profile = getDeviceProfile(state.platform?.family);
       return createStrokeStabilizer(initialPt, {
         platform: state.platform.family,
-        dtMsHint: caps.pointerMedianDtMs || caps.frameMedianDtMs,
-        pressureTauMs: getAdaptivePressureTauMs(profile, caps)
+        dtMsHint: caps.pointerMedianDtMs || caps.frameMedianDtMs
       });
     })(),
     _drawnIdx: 0,
@@ -287,7 +293,8 @@ export function endInkStroke(pageData) {
       stabilization: stroke.stabilization != null ? stroke.stabilization : state.stabilization,
       scale: viewport.scale,
       speedPx: stroke._emaSpeed || pts[pts.length - 1].speed || 0,
-      prevPoint: pts[pts.length - 2]
+      prevPoint: pts[pts.length - 2],
+      lastPressure: pts[pts.length - 1].pressure
     });
     for (let i = 0; i < tailPts.length; i++) {
       pts.push(tailPts[i]);

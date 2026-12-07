@@ -1176,6 +1176,14 @@ function _syncToolConfigPopoverControls(toolName) {
   const lazyToggle = document.getElementById('lazyStringToggle');
   if (lazyToggle) lazyToggle.checked = !!lazyVal;
 
+  const pressureSmoothingVal = typeof conf.pressureSmoothing === 'number'
+    ? conf.pressureSmoothing
+    : (settings.pressureSmoothing ?? 0);
+  const pressureSmoothingSlider = document.getElementById('pressureSmoothingSlider');
+  const pressureSmoothingLabel  = document.getElementById('pressureSmoothingValue');
+  if (pressureSmoothingSlider) pressureSmoothingSlider.value = String(pressureSmoothingVal);
+  if (pressureSmoothingLabel)  pressureSmoothingLabel.innerText = String(pressureSmoothingVal);
+
   const smoothingVal = typeof conf.smoothing === 'number'
     ? conf.smoothing
     : (settings.smoothing ?? 50);
@@ -1612,6 +1620,25 @@ export function updateLazyString(enabled) {
   _activateToolFromConfigPopover();
   const toggle = document.getElementById('lazyStringToggle');
   if (toggle) toggle.checked = nextLazy;
+}
+
+export function updatePressureSmoothing(val) {
+  const parsed = parseInt(val, 10);
+  const intVal = Number.isFinite(parsed) ? Math.max(0, Math.min(100, parsed)) : 0;
+  const current = getToolbarSettings();
+  const toolName = _getToolForConfigUpdate();
+  const tool = current.tools?.[toolName];
+  if (tool) {
+    updateToolbarSettings({
+      pressureSmoothing: intVal,
+      tools: { ...current.tools, [toolName]: { ...tool, pressureSmoothing: intVal } }
+    });
+  } else {
+    updateToolbarSettings({ pressureSmoothing: intVal });
+  }
+  _activateToolFromConfigPopover();
+  const label = document.getElementById('pressureSmoothingValue');
+  if (label) label.innerText = intVal;
 }
 
 export function updateSmoothing(val) {

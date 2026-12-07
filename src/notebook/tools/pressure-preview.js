@@ -22,7 +22,8 @@ import {
   samplePressureCurve,
   extractEventTilt,
   computeTiltNorm,
-  computeDirectionalNibFactor
+  computeDirectionalNibFactor,
+  createPressureSmoother
 } from './ink/pen-style.js';
 import { createStrokeStabilizer } from './filters/live-stabilizer.js';
 
@@ -109,6 +110,8 @@ function _onPressureTestDown(e) {
   _pressureTestState.current = {
     tool,
     size: state.strokeWidth || 4,
+    pressureSmoothing: state.pressureSmoothing ?? 0,
+    _pressureSmoother: createPressureSmoother(normP, { initialTimeStamp: firstPt.timeStamp }),
     _stabilizer: createStrokeStabilizer(firstPt, { platform: state.platform.family }),
     _lastRawValidPressure: rawPressure > 0 ? normP : 0,
     _pendingInitialPressure: rawPressure <= 0,
@@ -152,23 +155,30 @@ function _onPressureTestMove(e) {
           cur.points[k].rawPressure = rawPressure;
           cur.points[k].pressure = normP;
         }
-        if (typeof cur._stabilizer.seedInitialPressure === 'function') {
-          cur._stabilizer.seedInitialPressure(normP);
+        if (cur._pressureSmoother && typeof cur._pressureSmoother.seedInitialPressure === 'function') {
+          cur._pressureSmoother.seedInitialPressure(normP);
         }
       }
     }
 
-    const filtered = cur._stabilizer.filterPoint({
+    const ptPayload = {
       x: ev.clientX - rect.left,
       y: ev.clientY - rect.top,
       pressure: normP,
       _pressureFallback: isFallback,
       timeStamp: ev.timeStamp || performance.now()
-    }, {
+    };
+    const filtered = cur._stabilizer.filterPoint(ptPayload, {
       stabilization: state.stabilization,
       lazyString: !!state.lazyString,
       scale: 1.0
     });
+    const smoothedPressure = cur._pressureSmoother
+      ? cur._pressureSmoother.filterPressure(ptPayload, {
+          pressureSmoothing: cur.pressureSmoothing != null ? cur.pressureSmoothing : (state.pressureSmoothing ?? 0),
+          dtMs: filtered.dtMs
+        })
+      : filtered.pressure;
     if (!filtered.accepted) continue;
 
     const last = cur.points[cur.points.length - 1];
@@ -180,7 +190,7 @@ function _onPressureTestMove(e) {
       x: filtered.x,
       y: filtered.y,
       rawPressure,
-      pressure: filtered.pressure,
+      pressure: smoothedPressure,
       tiltX,
       tiltY,
       speed
