@@ -1,5 +1,11 @@
 # InkNote Studio — Changelog
 
+## v0.5.15 — 2026-12-07
+- **Mantenimento `DelegatedInk` attivo anche con Effetto cordino (`delegated-ink.js`, `ink.js`, `prediction.js`, `settings-modal.html`, `delegated-ink.test.js`)**:
+  - Rimossa la disattivazione automatica di `DelegatedInk` con `lazyString` in `shouldUseDelegatedInk` e in `moveInkStroke` (`ink.js`), mantenendo sospesa la sola predizione software `.prediction-canvas` quando il cordino è attivo e l'opzione `DelegatedInk` è spenta.
+- **Documentazione & Release `v0.5.15` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:
+  - Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari (`delegated-ink.test.js`) e sincronizzata la versione `0.5.15` su Web e Desktop Tauri.
+
 ## v0.5.14 — 2026-12-07
 - **Abilitazione `DelegatedInk` su tutto il range `0–100%` di Stabilizzazione live (`delegated-ink.js`, `prediction.js`, `settings-modal.html`, `delegated-ink.test.js`)**:
   - Rimossa la limitazione `stabilization < 0.5%` da `shouldUseDelegatedInk` (mantenendo esclusi `pencil`, `highlighter` e `lazyString` con stabilizzazione `>= 0.5%`, oltre alla sincronia `rAF` in `_doFlush` su `overlayCanvas`), così è possibile confrontare direttamente dalla spunta in Impostazioni l'effetto di Windows Ink anche con stabilizzazione live attiva.

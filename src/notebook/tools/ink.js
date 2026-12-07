@@ -238,12 +238,12 @@ export function moveInkStroke(pageData, e, { fromRawUpdate = false } = {}) {
     }
   }
 
-  if (e.pointerType === 'pen' && !state.scribbleMode && !(state.lazyString && state.stabilization >= 0.005)) {
+  if (e.pointerType === 'pen' && !state.scribbleMode) {
     if (isDelegatedInkReadyForStroke(pageData, e)) {
       clearPredictions(pageData);
       return;
     }
-    if (fromRawUpdate) {
+    if (fromRawUpdate || (state.lazyString && state.stabilization >= 0.005)) {
       return;
     }
     const rect = getCanvasRect(pageData.canvas);

@@ -2,18 +2,28 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.14",
-  "builtAt": "2026-12-07T11:44:25.178Z",
+  "version": "0.5.15",
+  "builtAt": "2026-12-07T11:47:33.116Z",
   "date": "2026-12-07",
   "currentNotes": [
-    "**Abilitazione `DelegatedInk` su tutto il range `0–100%` di Stabilizzazione live (`delegated-ink.js`, `prediction.js`, `settings-modal.html`, `delegated-ink.test.js`)**:",
-    "Rimossa la limitazione `stabilization < 0.5%` da `shouldUseDelegatedInk` (mantenendo esclusi `pencil`, `highlighter` e `lazyString` con stabilizzazione `>= 0.5%`, oltre alla sincronia `rAF` in `_doFlush` su `overlayCanvas`), così è possibile confrontare direttamente dalla spunta in Impostazioni l'effetto di Windows Ink anche con stabilizzazione live attiva.",
-    "**Documentazione & Release `v0.5.14` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
-    "Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari (`delegated-ink.test.js`) e sincronizzata la versione `0.5.14` su Web e Desktop Tauri."
+    "**Mantenimento `DelegatedInk` attivo anche con Effetto cordino (`delegated-ink.js`, `ink.js`, `prediction.js`, `settings-modal.html`, `delegated-ink.test.js`)**:",
+    "Rimossa la disattivazione automatica di `DelegatedInk` con `lazyString` in `shouldUseDelegatedInk` e in `moveInkStroke` (`ink.js`), mantenendo sospesa la sola predizione software `.prediction-canvas` quando il cordino è attivo e l'opzione `DelegatedInk` è spenta.",
+    "**Documentazione & Release `v0.5.15` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari (`delegated-ink.test.js`) e sincronizzata la versione `0.5.15` su Web e Desktop Tauri."
   ],
-  "notesSourceVersion": "0.5.14",
+  "notesSourceVersion": "0.5.15",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.15",
+      "date": "2026-12-07",
+      "items": [
+        "**Mantenimento `DelegatedInk` attivo anche con Effetto cordino (`delegated-ink.js`, `ink.js`, `prediction.js`, `settings-modal.html`, `delegated-ink.test.js`)**:",
+        "Rimossa la disattivazione automatica di `DelegatedInk` con `lazyString` in `shouldUseDelegatedInk` e in `moveInkStroke` (`ink.js`), mantenendo sospesa la sola predizione software `.prediction-canvas` quando il cordino è attivo e l'opzione `DelegatedInk` è spenta.",
+        "**Documentazione & Release `v0.5.15` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari (`delegated-ink.test.js`) e sincronizzata la versione `0.5.15` su Web e Desktop Tauri."
+      ]
+    },
     {
       "version": "0.5.14",
       "date": "2026-12-07",

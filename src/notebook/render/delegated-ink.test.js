@@ -46,7 +46,7 @@ describe('delegated-ink (navigator.ink.requestPresenter)', () => {
       nav: mockNav
     }), true);
 
-    // Must stay off for pencil/highlighter, mouse/touch, lazyString, scribble, pendingShape, panning, non-desktop
+    // Must stay off for pencil/highlighter, mouse/touch, scribble, pendingShape, panning, non-desktop
     assert.equal(shouldUseDelegatedInk({
       stroke: { tool: 'pencil', stabilization: 0, lazyString: false },
       pointerType: 'pen',
@@ -78,7 +78,7 @@ describe('delegated-ink (navigator.ink.requestPresenter)', () => {
       pointerType: 'pen',
       profile: desktop,
       nav: mockNav
-    }), false);
+    }), true);
     assert.equal(shouldUseDelegatedInk({
       stroke: penStroke,
       pointerType: 'pen',

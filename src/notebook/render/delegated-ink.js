@@ -39,8 +39,6 @@ export function shouldUseDelegatedInk({
   pendingShape = null,
   isPanning = false,
   isPinching = false,
-  stabilization = 0,
-  lazyString = false,
   profile = null,
   nav = _getDefaultNavigator()
 } = {}) {
@@ -52,12 +50,6 @@ export function shouldUseDelegatedInk({
     return false;
   }
   if (!DELEGATED_INK_TOOLS.has(stroke.tool)) return false;
-
-  const effectiveLazy = stroke.lazyString !== undefined ? Boolean(stroke.lazyString) : Boolean(lazyString);
-  const effectiveStab = Number.isFinite(stroke.stabilization)
-    ? stroke.stabilization
-    : (Number.isFinite(stabilization) ? stabilization : 0);
-  if (effectiveLazy && effectiveStab >= 0.005) return false;
 
   return isDelegatedInkSupported(nav);
 }

@@ -449,8 +449,8 @@ export function warmDelegatedInkPresenter(pageData) {
 }
 
 /**
- * Verifica se DelegatedInk è abilitato, compatibile con lo strumento/modalità correnti
- * (escluso effetto cordino) e già pronto su `pageData`.
+ * Verifica se DelegatedInk è abilitato, compatibile con lo strumento corrente
+ * e già pronto su `pageData`.
  */
 export function isDelegatedInkReadyForStroke(pageData, e) {
   const stroke = state.currentStroke;
@@ -466,8 +466,6 @@ export function isDelegatedInkReadyForStroke(pageData, e) {
     pendingShape: state.pendingShape,
     isPanning: false,
     isPinching: false,
-    stabilization: state.stabilization,
-    lazyString: state.lazyString,
     profile
   })) {
     return false;
@@ -495,8 +493,6 @@ export function presentDelegatedInkPoint(pageData, e, rect = null) {
     pendingShape: state.pendingShape,
     isPanning: false,
     isPinching: false,
-    stabilization: state.stabilization,
-    lazyString: state.lazyString,
     profile
   })) {
     return false;
