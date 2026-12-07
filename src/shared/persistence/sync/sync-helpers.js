@@ -156,7 +156,7 @@ export function sanitizeToolbarSettingsForCloud(raw) {
     tools: {
       pen: sanitizeTool('pen', '#000000', 1.0),
       pencil: sanitizeTool('pencil', '#000000', 1.0),
-      marker: sanitizeTool('marker', '#000000', 0.9),
+      marker: sanitizeTool('marker', '#000000', 1.0),
       highlighter: sanitizeTool('highlighter', '#ffeb3b', 0.35)
     },
     text: {

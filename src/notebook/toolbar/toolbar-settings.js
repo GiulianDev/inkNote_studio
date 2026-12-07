@@ -32,7 +32,7 @@ export const DEFAULT_TOOLBAR_SETTINGS = {
   tools: {
     pen:         { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, lazyString: false, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
     pencil:      { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, lazyString: false, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
-    marker:      { color: '#000000', width: 3, opacity: 0.9, style: 'solid', stabilization: 30, lazyString: false, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
+    marker:      { color: '#000000', width: 3, opacity: 1.0, style: 'solid', stabilization: 30, lazyString: false, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM },
     highlighter: { color: HIGHLIGHTER_DEFAULT_COLOR, width: 3, opacity: 0.35, style: 'solid', stabilization: 30, lazyString: false, smoothing: 50, smoothingAlgorithm: DEFAULT_SMOOTHING_ALGORITHM }
   },
   eraserSize: 3,

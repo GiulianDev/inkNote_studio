@@ -69,10 +69,12 @@ test('sanitizeToolbarSettingsForCloud strips undefined and preserves paperColor/
   assert.equal(cleaned.lazyString, false);
   assert.equal(cleaned.smoothing, 75);
   assert.equal(cleaned.smoothingAlgorithm, 'gaussian');
+  assert.equal(cleaned.tools.marker.opacity, 1.0);
   assert.equal(cleaned.tools.marker.stabilization, 40);
   assert.equal(cleaned.tools.marker.lazyString, false);
   assert.equal(cleaned.tools.marker.smoothing, 75);
   assert.equal(cleaned.tools.marker.smoothingAlgorithm, 'gaussian');
+  assert.equal(cleaned.tools.highlighter.opacity, 0.35);
   assert.equal(cleaned.text.fontFamily, 'mono');
   assert.equal(cleaned.text.fontSize, 72);
   assert.equal(cleaned.text.color, '#000000');

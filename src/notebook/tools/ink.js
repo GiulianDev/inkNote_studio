@@ -51,8 +51,14 @@ import {
 import { fastHypot } from '../../shared/core/helpers.js';
 import {
   pushPointsToBatch, getPendingBatchPoints, scheduleFlush,
-  isPredictionSupported, drawPredictions, clearLineHoldTimer
+  isPredictionSupported, drawPredictions, clearLineHoldTimer,
+  warmDelegatedInkPresenter, presentDelegatedInkPoint
 } from './tool-shared.js';
+import {
+  extractPointerEventsBatch,
+  filterUnseenPointerMoveEvents,
+  markRawPointerUpdateProcessed
+} from './raw-pointer-helpers.js';
 
 export function beginInkStroke(point, pageData = null) {
   clearLineHoldTimer();
@@ -104,6 +110,10 @@ export function beginInkStroke(point, pageData = null) {
     }]
   };
 
+  if (point?.pointerType === 'pen' && pageData) {
+    warmDelegatedInkPresenter(pageData);
+  }
+
   if (pageData && pageData.overlayCtx) {
     const stroke = state.currentStroke;
     const opacity = stroke.opacity != null ? stroke.opacity : 1.0;
@@ -139,8 +149,9 @@ export function beginInkStroke(point, pageData = null) {
   }
 }
 
-export function moveInkStroke(pageData, e) {
+export function moveInkStroke(pageData, e, { fromRawUpdate = false } = {}) {
   if (state.pendingShape) {
+    if (fromRawUpdate) return;
     const rawPoint = getCanvasCoords(e, pageData.canvas);
     const ps = state.pendingShape;
     if (Array.isArray(ps.basePoints) && ps.center && ps.holdAnchor) {
@@ -175,55 +186,71 @@ export function moveInkStroke(pageData, e) {
   }
 
   if (!state.currentStroke) return;
-  const coalesced = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : null;
-  const events = (coalesced && coalesced.length > 0) ? coalesced : [e];
-  const profile = getDeviceProfile(state.platform?.family);
-  const caps = getPenCapabilities();
-  const minDist = getAdaptiveDedupMinDistPx(profile, {
-    refreshTier: caps.refreshTier
-  });
+  const rawEvents = extractPointerEventsBatch(e);
+  const events = fromRawUpdate
+    ? rawEvents
+    : filterUnseenPointerMoveEvents(rawEvents, state.currentStroke);
 
-  const strokePts = state.currentStroke.points;
-  const lastStrokePt = strokePts && strokePts.length > 0 ? strokePts[strokePts.length - 1] : null;
-  const pending = getPendingBatchPoints();
-  const points = [];
-  for (const ev of events) {
-    const pt = getCanvasCoords(ev, pageData.canvas, e.pointerType);
-    if (pt.pointerType === 'pen' && !pt._pressureFallback) {
-      state.currentStroke._hasSeenRealPressure = true;
-    }
-    if (minDist > 0) {
-      if (points.length > 0) {
-        const prev = points[points.length - 1];
-        const d = Math.hypot(pt.x - prev.x, pt.y - prev.y);
-        const dp = Math.abs((pt.pressure || 0) - (prev.pressure || 0));
-        if (d < minDist && dp < 0.004) {
-          mergeLocalCentroidPoint(prev, pt);
-          continue;
-        }
-      } else if (pending.length > 0 && !(state.currentStroke._pendingInitialPressure && !pt._pressureFallback)) {
-        const prevPending = pending[pending.length - 1];
-        const d = Math.hypot(pt.x - prevPending.x, pt.y - prevPending.y);
-        const dp = Math.abs((pt.pressure || 0) - (prevPending.pressure || 0));
-        if (d < minDist && dp < 0.004) {
-          mergeLocalCentroidPoint(prevPending, pt);
-          continue;
-        }
-      } else if (lastStrokePt && !(state.currentStroke._pendingInitialPressure && !pt._pressureFallback)) {
-        const d = Math.hypot(pt.x - lastStrokePt.x, pt.y - lastStrokePt.y);
-        const dp = Math.abs((pt.pressure || 0) - (lastStrokePt.pressure || 0));
-        if (d < minDist && dp < 0.004) {
-          continue;
+  if (fromRawUpdate) {
+    markRawPointerUpdateProcessed(state.currentStroke, rawEvents, e);
+  }
+
+  if (events.length > 0) {
+    const profile = getDeviceProfile(state.platform?.family);
+    const caps = getPenCapabilities();
+    const minDist = getAdaptiveDedupMinDistPx(profile, {
+      refreshTier: caps.refreshTier
+    });
+
+    const strokePts = state.currentStroke.points;
+    const lastStrokePt = strokePts && strokePts.length > 0 ? strokePts[strokePts.length - 1] : null;
+    const pending = getPendingBatchPoints();
+    const points = [];
+    for (const ev of events) {
+      const pt = getCanvasCoords(ev, pageData.canvas, e.pointerType);
+      if (pt.pointerType === 'pen' && !pt._pressureFallback) {
+        state.currentStroke._hasSeenRealPressure = true;
+      }
+      if (minDist > 0) {
+        if (points.length > 0) {
+          const prev = points[points.length - 1];
+          const d = Math.hypot(pt.x - prev.x, pt.y - prev.y);
+          const dp = Math.abs((pt.pressure || 0) - (prev.pressure || 0));
+          if (d < minDist && dp < 0.004) {
+            mergeLocalCentroidPoint(prev, pt);
+            continue;
+          }
+        } else if (pending.length > 0 && !(state.currentStroke._pendingInitialPressure && !pt._pressureFallback)) {
+          const prevPending = pending[pending.length - 1];
+          const d = Math.hypot(pt.x - prevPending.x, pt.y - prevPending.y);
+          const dp = Math.abs((pt.pressure || 0) - (prevPending.pressure || 0));
+          if (d < minDist && dp < 0.004) {
+            mergeLocalCentroidPoint(prevPending, pt);
+            continue;
+          }
+        } else if (lastStrokePt && !(state.currentStroke._pendingInitialPressure && !pt._pressureFallback)) {
+          const d = Math.hypot(pt.x - lastStrokePt.x, pt.y - lastStrokePt.y);
+          const dp = Math.abs((pt.pressure || 0) - (lastStrokePt.pressure || 0));
+          if (d < minDist && dp < 0.004) {
+            continue;
+          }
         }
       }
+      points.push(pt);
     }
-    points.push(pt);
+    if (points.length > 0) {
+      pushPointsToBatch(points);
+      scheduleFlush(pageData);
+    }
   }
-  if (points.length === 0) return;
-  pushPointsToBatch(points);
-  scheduleFlush(pageData);
 
   if (e.pointerType === 'pen' && !state.scribbleMode && !(state.lazyString && state.stabilization >= 0.005)) {
+    const rect = getCanvasRect(pageData.canvas);
+    const osPresented = presentDelegatedInkPoint(pageData, e, rect);
+    if (fromRawUpdate || osPresented) {
+      return;
+    }
+
     const predicted = isPredictionSupported(e) ? e.getPredictedEvents() : null;
     const pending = getPendingBatchPoints();
     const latestStrokePt = state.currentStroke?.points?.length
@@ -234,7 +261,7 @@ export function moveInkStroke(pageData, e) {
       latestStrokePt &&
       fastHypot(pending[pending.length - 1].x - latestStrokePt.x, pending[pending.length - 1].y - latestStrokePt.y) >= 0.75;
     if (hasPredicted || hasVisibleBridge || (state.currentStroke?.points?.length >= 2)) {
-      drawPredictions(pageData, hasPredicted ? predicted : [], getCanvasRect(pageData.canvas), pending);
+      drawPredictions(pageData, hasPredicted ? predicted : [], rect, pending);
     }
   }
 }
@@ -359,6 +386,15 @@ function _renderFinalStroke(pageData, stroke, _snapped) {
   if (pageData.overlayCanvas) {
     pageData.overlayCanvas.style.opacity = '';
     pageData.overlayCanvas.style.mixBlendMode = '';
+  }
+
+  if (stroke.tool === 'highlighter' && pageData.ctx && pageData.canvas) {
+    const pad = Math.max(28, Math.ceil(sliderToBaseSize(stroke.size) * 4 + 14));
+    const dirtyRect = getStrokeBBox(stroke, pad);
+    if (dirtyRect) {
+      redrawPageCanvas(pageData, state.isDarkMode, { dirtyRect });
+      return;
+    }
   }
 
   // Ridisegna sempre in piena risoluzione sul canvas principale evitando blit 1.5x sfocati

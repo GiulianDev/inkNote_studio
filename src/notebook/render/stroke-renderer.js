@@ -425,7 +425,7 @@ export function renderFullStroke(ctx, stroke, forceTargetDark, overrideColor = n
     const opaqueHL = !!(opts && opts.opaqueHighlighter);
     ctx.save();
     ctx.globalCompositeOperation = opaqueHL ? 'source-over' : (forceTargetDark ? 'screen' : 'multiply');
-    ctx.globalAlpha = opaqueHL ? 1.0 : opacity;
+    ctx.globalAlpha = opaqueHL ? ((opts && opts.opaqueAlpha != null) ? opts.opaqueAlpha : 1.0) : opacity;
     ctx.strokeStyle = stroke.color;
     ctx.fillStyle = stroke.color;
     ctx.lineCap = 'round';

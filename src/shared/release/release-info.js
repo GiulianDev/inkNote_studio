@@ -2,19 +2,44 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.7",
-  "builtAt": "2026-12-07T08:28:43.159Z",
+  "version": "0.5.9",
+  "builtAt": "2026-12-07T08:55:24.358Z",
   "date": "2026-12-07",
   "currentNotes": [
-    "**Riduzione tetto massimo ed estensione sensibilità ai minimi per Stabilizzazione live e Post-Scrittura (`ink-calibration.js`, `stroke-geometry.js`, `post-smoothing.js`, `ios.js`)**:",
-    "**Stabilizzazione Live (`1..100`)**: ridotto il range massimo sopra il `60%` per evitare deformazioni e impastamento delle lettere anche al `100%` (`minCutoff` ora da `~47 Hz` a `1.35 Hz` invece di `0.45 Hz`, `beta` minimo `0.020` invece di `0.0048`, `fastSlope` residuo fino al `100%`, `lazyRadius` `0.05..13.5 px / zoom`), allargando la sensibilità fine nella fascia bassa (`1..40%`) e abbassando ulteriormente `baseDeadzone` (`0..0.28 px`), `restDeadzone` iniziale (`~0.001 px` a `1%`, curva Hill `k = 0.15`) e il gradino `minDeadzonePx` su iOS (`ios.js`).",
-    "**Post-Gaussiano & Scrittura (`1..100`)**: spostato verso il basso il range di `buildGaussianSmoothedPoints` e `fitHybridGoodNotesStroke` (`Scrittura`) per non deformare i caratteri piccoli: `sigmaArc` ridotto da `14.4 px` a `0.90..8.50 px` (supporto kernel `3.3σ` così anche i tratti radi a `60 Hz` mantengono i vicini attivi), `maxShift` ridotto a `0.02..2.50 px` (invece di `5.80 px`), `blend` contenuto a `<= 0.82`, seconda passata gaussiana spostata oltre `78%`, guardia angoli/cuspidi ristretta su corda di `8 px` (`minLeg > 5 px`) e `fitHybridGoodNotesStroke` con tolleranza `0.025..1.20 px`, pre-pulizia più lieve e `cornerCos >= 0.06` fino al `100%`.",
-    "**Documentazione & Release `v0.5.7` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
-    "Aggiornato `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.7` su Web e Desktop Tauri."
+    "**Opacità predefinita `100%` su Penna, livello uniforme Evidenziatore & Scribble disabilitato (`toolbar-settings.js`, `sync-helpers.js`, `highlighter-layer.js`, `render.js`, `stroke-renderer.js`, `ink.js`, `scribble.js`)**:",
+    "Portata al `100%` (`1.0`) l'opacità predefinita di `Penna` (`marker`, lasciando regolabile lo slider per eventuale trasparenza ed evitando il passaggio sul canvas offscreen `_strokeScratchCanvas` nei tratti standard), mantenendo trasparente l'`Evidenziatore` (`0.35`).",
+    "Introdotto il livello offscreen unificato dell'evidenziatore (`computeHighlighterLayerParams`, `acquireClearedHighlighterLayer`, `_drawUnifiedHighlighterPass` e recompositing del `dirtyRect` in `ink.js`): più passate sovrapposte sullo stesso punto con l'`Evidenziatore` mantengono densità e colore uniformi sotto i tratti di scrittura senza inscurirsi, mentre `Penna`, `Stilografica` e `Matita` conservano il naturale inscurimento alle intersezioni quando usate con opacità ridotta o grana grafite.",
+    "Disabilitato lo *scribble-to-erase* su `highlighter` (`isScribbleAllowedForTool`) così evidenziare con tratti rapidi avanti e indietro evidenzia regolarmente invece di attivare la cancellazione.",
+    "**Documentazione & Release `v0.5.9` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Aggiornato `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.9` su Web e Desktop Tauri."
   ],
-  "notesSourceVersion": "0.5.7",
+  "notesSourceVersion": "0.5.9",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.9",
+      "date": "2026-12-07",
+      "items": [
+        "**Opacità predefinita `100%` su Penna, livello uniforme Evidenziatore & Scribble disabilitato (`toolbar-settings.js`, `sync-helpers.js`, `highlighter-layer.js`, `render.js`, `stroke-renderer.js`, `ink.js`, `scribble.js`)**:",
+        "Portata al `100%` (`1.0`) l'opacità predefinita di `Penna` (`marker`, lasciando regolabile lo slider per eventuale trasparenza ed evitando il passaggio sul canvas offscreen `_strokeScratchCanvas` nei tratti standard), mantenendo trasparente l'`Evidenziatore` (`0.35`).",
+        "Introdotto il livello offscreen unificato dell'evidenziatore (`computeHighlighterLayerParams`, `acquireClearedHighlighterLayer`, `_drawUnifiedHighlighterPass` e recompositing del `dirtyRect` in `ink.js`): più passate sovrapposte sullo stesso punto con l'`Evidenziatore` mantengono densità e colore uniformi sotto i tratti di scrittura senza inscurirsi, mentre `Penna`, `Stilografica` e `Matita` conservano il naturale inscurimento alle intersezioni quando usate con opacità ridotta o grana grafite.",
+        "Disabilitato lo *scribble-to-erase* su `highlighter` (`isScribbleAllowedForTool`) così evidenziare con tratti rapidi avanti e indietro evidenzia regolarmente invece di attivare la cancellazione.",
+        "**Documentazione & Release `v0.5.9` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornato `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.9` su Web e Desktop Tauri."
+      ]
+    },
+    {
+      "version": "0.5.8",
+      "date": "2026-12-07",
+      "items": [
+        "**Windows Ink hardware (`DelegatedInkTrailPresenter`) & raccolta sub-frame `pointerrawupdate` (`delegated-ink.js`, `raw-pointer-helpers.js`, `prediction.js`, `desktop.js`, `dispatcher.js`, `ink.js`, `tool-shared.js`, `pages.js`)**:",
+        "Integrata la W3C **Delegated Ink Trail API** (`navigator.ink.requestPresenter`) sul profilo `desktopProfile` (Edge / Chrome / WebView2 Tauri su Windows, **Surface Go 1** incluso): acquisizione lazy non bloccante su `pointerdown`, passaggio diretto al compositore Windows Ink dell'evento trusted con colore effettivo/trasparenza/diametro scalato allo zoom e sospensione automatica del ridisegno software su `.prediction-canvas` quando il presenter OS è attivo (con fallback trasparente alla predizione software se `navigator.ink` non è supportato, è ancora in avvio o è attivo l'effetto cordino).",
+        "Attivato il listener passivo `pointerrawupdate` in `dispatcher.js` per aggiornare la punta sul presenter OS in sub-frame a `120–240 Hz` e accodare i campioni nel buffer `rAF`, con deduplica automatica rispetto a `pointermove` (`filterUnseenPointerMoveEvents`) per evitare campioni doppi o persi.",
+        "Mantenuta invariata l'opacità predefinita `0.9` di `Penna` (`marker`) per preservare l'effetto realistico di scurimento alle intersezioni tra tratti.",
+        "**Documentazione & Release `v0.5.8` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornato `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.8` su Web e Desktop Tauri."
+      ]
+    },
     {
       "version": "0.5.7",
       "date": "2026-12-07",

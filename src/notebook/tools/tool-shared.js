@@ -3,7 +3,13 @@
 // coordinate, smoothing, batching rAF, prediction clear, hold snap.
 // ============================================================
 
-import { drawPredictions, clearPredictions, isPredictionSupported } from '../render/prediction.js';
+import {
+  drawPredictions,
+  clearPredictions,
+  isPredictionSupported,
+  warmDelegatedInkPresenter,
+  presentDelegatedInkPoint
+} from '../render/prediction.js';
 import { drawIncrementalBatch, renderFullStroke, renderStrokeDot } from '../render/stroke-renderer.js';
 import { clearOverlay } from '../render/canvas-overlay.js';
 import { releaseHdLiveSurface } from '../render/hd-zoom.js';
@@ -37,9 +43,9 @@ const MAX_BATCH_POINTS = 16;
 // Hold-to-snap stile GoodNotes SOLO per forme geometriche (cerchi, ellissi, rettangoli, triangoli)
 const HOLD_SNAP_DELAY_MS = 320;
 
-// pointermove + getCoalescedEvents() + getPredictedEvents() garantisce
-// predizione attiva e minor carico CPU su Surface Go 1 / Android / WebView.
-export const _useRawPointerUpdate = false;
+// pointerrawupdate gestito in dispatcher.js su profili che lo abilitano (es. desktop Surface/Windows)
+// con deduplicazione automatica rispetto a pointermove.
+export const _useRawPointerUpdate = true;
 
 let _holdSnapTimer = null;
 let _holdPageData = null;
@@ -482,4 +488,9 @@ export function forceFlushNow(pageData) {
   }
 }
 
-export { isPredictionSupported, drawPredictions };
+export {
+  isPredictionSupported,
+  drawPredictions,
+  warmDelegatedInkPresenter,
+  presentDelegatedInkPoint
+};

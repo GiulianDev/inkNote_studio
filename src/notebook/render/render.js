@@ -40,6 +40,7 @@ import {
 import { drawPaperBackground, drawPaperBackgroundVector } from './paper-background.js';
 import { drawTextBoxOnCanvas } from './text-box-render.js';
 import { renderFullStroke, renderStrokeDot, getStrokeSmoothness } from './stroke-renderer.js';
+import { computeHighlighterLayerParams, acquireClearedHighlighterLayer } from './highlighter-layer.js';
 
 const SCRIBBLE_TARGET_COLOR = 'rgba(239, 68, 68, 0.75)';
 
@@ -166,6 +167,109 @@ export function drawStrokeWithCache(ctx, stroke, drawDpr, inkDark, isTarget = fa
   renderFullStroke(ctx, stroke, inkDark, isTarget ? SCRIBBLE_TARGET_COLOR : null);
 }
 
+function _drawUnifiedHighlighterPass(
+  ctx,
+  hlStrokes,
+  dpr,
+  inkDark,
+  baseOffsetX,
+  baseOffsetY,
+  px,
+  py,
+  pw,
+  ph,
+  useCache,
+  renderOpts = null
+) {
+  if (!hlStrokes || hlStrokes.length === 0) return;
+  if (hlStrokes.length === 1) {
+    const stroke = hlStrokes[0];
+    if (useCache) {
+      drawStrokeWithCache(ctx, stroke, dpr, inkDark, false, dpr);
+    } else {
+      renderFullStroke(ctx, stroke, inkDark, null, renderOpts);
+    }
+    return;
+  }
+
+  let uMinX = Infinity;
+  let uMinY = Infinity;
+  let uMaxX = -Infinity;
+  let uMaxY = -Infinity;
+  for (let i = 0; i < hlStrokes.length; i++) {
+    const stroke = hlStrokes[i];
+    const raw = getRawStrokeBBox(stroke);
+    if (!raw) continue;
+    const pad = Math.max(24, sliderToBaseSize(stroke.size) * 2.5 + 10);
+    if (raw.minX - pad < uMinX) uMinX = raw.minX - pad;
+    if (raw.minY - pad < uMinY) uMinY = raw.minY - pad;
+    if (raw.maxX + pad > uMaxX) uMaxX = raw.maxX + pad;
+    if (raw.maxY + pad > uMaxY) uMaxY = raw.maxY + pad;
+  }
+  if (!Number.isFinite(uMinX)) return;
+
+  const hlPx = Math.max(px, Math.floor((uMinX - baseOffsetX) * dpr));
+  const hlPy = Math.max(py, Math.floor((uMinY - baseOffsetY) * dpr));
+  const hlRight = Math.min(px + pw, Math.ceil((uMaxX - baseOffsetX) * dpr));
+  const hlBottom = Math.min(py + ph, Math.ceil((uMaxY - baseOffsetY) * dpr));
+  const hlPw = hlRight - hlPx;
+  const hlPh = hlBottom - hlPy;
+  if (hlPw <= 0 || hlPh <= 0) return;
+
+  const layer = acquireClearedHighlighterLayer(hlPw, hlPh);
+  if (!layer) {
+    for (let i = 0; i < hlStrokes.length; i++) {
+      if (useCache) {
+        drawStrokeWithCache(ctx, hlStrokes[i], dpr, inkDark, false, dpr);
+      } else {
+        renderFullStroke(ctx, hlStrokes[i], inkDark, null, renderOpts);
+      }
+    }
+    return;
+  }
+
+  const { layerAlpha, relativeAlphas } = computeHighlighterLayerParams(hlStrokes);
+  if (layerAlpha <= 0) return;
+
+  const hlCtx = layer.ctx;
+  hlCtx.save();
+  hlCtx.setTransform(dpr, 0, 0, dpr, -(baseOffsetX * dpr + hlPx), -(baseOffsetY * dpr + hlPy));
+
+  for (let i = 0; i < hlStrokes.length; i++) {
+    const stroke = hlStrokes[i];
+    const relAlpha = relativeAlphas[i];
+    let cached = null;
+    if (useCache) {
+      const strokeSmooth = getStrokeSmoothness(stroke);
+      cached = getStrokeBitmap(stroke, dpr, inkDark, strokeSmooth);
+      if (!cached) {
+        cached = buildStrokeBitmap(stroke, dpr, inkDark, strokeSmooth);
+      }
+    }
+    if (cached) {
+      hlCtx.save();
+      hlCtx.globalCompositeOperation = 'source-over';
+      hlCtx.globalAlpha = relAlpha;
+      hlCtx.drawImage(cached.canvas, cached.bbox.x, cached.bbox.y, cached.bbox.w, cached.bbox.h);
+      hlCtx.restore();
+    } else {
+      renderFullStroke(hlCtx, stroke, inkDark, null, {
+        ...(renderOpts || {}),
+        opaqueHighlighter: true,
+        opaqueAlpha: relAlpha
+      });
+    }
+  }
+  hlCtx.restore();
+
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = inkDark ? 'screen' : 'multiply';
+  ctx.globalAlpha = layerAlpha;
+  ctx.drawImage(layer.canvas, 0, 0, hlPw, hlPh, hlPx, hlPy, hlPw, hlPh);
+  ctx.restore();
+}
+
 export function redrawPageCanvas(pageData, forceTargetDark = state.isDarkMode, opts = {}) {
   const ctx = pageData.ctx;
   if (!ctx || !pageData.canvas) return;
@@ -185,18 +289,22 @@ export function redrawPageCanvas(pageData, forceTargetDark = state.isDarkMode, o
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 
+  let destPx = 0;
+  let destPy = 0;
+  let destPw = pageData.canvas.width;
+  let destPh = pageData.canvas.height;
   if (dirtyRect) {
-    const px = Math.max(0, Math.floor(dirtyRect.minX * dpr));
-    const py = Math.max(0, Math.floor(dirtyRect.minY * dpr));
-    const pw = Math.min(pageData.canvas.width - px, Math.ceil(dirtyRect.maxX * dpr) - px);
-    const ph = Math.min(pageData.canvas.height - py, Math.ceil(dirtyRect.maxY * dpr) - py);
-    if (pw <= 0 || ph <= 0) {
+    destPx = Math.max(0, Math.floor(dirtyRect.minX * dpr));
+    destPy = Math.max(0, Math.floor(dirtyRect.minY * dpr));
+    destPw = Math.min(pageData.canvas.width - destPx, Math.ceil(dirtyRect.maxX * dpr) - destPx);
+    destPh = Math.min(pageData.canvas.height - destPy, Math.ceil(dirtyRect.maxY * dpr) - destPy);
+    if (destPw <= 0 || destPh <= 0) {
       ctx.restore();
       return;
     }
-    ctx.clearRect(px, py, pw, ph);
+    ctx.clearRect(destPx, destPy, destPw, destPh);
     ctx.beginPath();
-    ctx.rect(px, py, pw, ph);
+    ctx.rect(destPx, destPy, destPw, destPh);
     ctx.clip();
   } else {
     ctx.clearRect(0, 0, pageData.canvas.width, pageData.canvas.height);
@@ -213,6 +321,8 @@ export function redrawPageCanvas(pageData, forceTargetDark = state.isDarkMode, o
   const selectedSet = (!isExport && state.selectedStrokes && state.selectedStrokes.length > 0)
     ? new Set(state.selectedStrokes) : null;
 
+  const hlStrokes = [];
+  const inkStrokes = [];
   for (let i = 0; i < pageData.strokes.length; i++) {
     const stroke = pageData.strokes[i];
     if (selectedSet && selectedSet.has(stroke)) continue;
@@ -225,6 +335,33 @@ export function redrawPageCanvas(pageData, forceTargetDark = state.isDarkMode, o
         : Math.max(20, baseSize * 2 + 12);
       if (!bboxesOverlap(raw, dirtyRect, pad)) continue;
     }
+    const isTarget = !!(targetSet && targetSet.has(stroke));
+    if (stroke.tool === 'highlighter' && !isTarget) {
+      hlStrokes.push(stroke);
+    } else {
+      inkStrokes.push(stroke);
+    }
+  }
+
+  if (hlStrokes.length > 0) {
+    _drawUnifiedHighlighterPass(
+      ctx,
+      hlStrokes,
+      dpr,
+      inkDark,
+      0,
+      0,
+      destPx,
+      destPy,
+      destPw,
+      destPh,
+      !isExport,
+      opts.renderOpts || null
+    );
+  }
+
+  for (let i = 0; i < inkStrokes.length; i++) {
+    const stroke = inkStrokes[i];
     const isTarget = !!(targetSet && targetSet.has(stroke));
     if (isExport) {
       renderFullStroke(ctx, stroke, inkDark, null, opts.renderOpts || null);
@@ -303,21 +440,28 @@ export function redrawPageRegion(ctx, pageData, region, hdDpr, forceTargetDark =
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 
+  const regionPxW = region.pxW || Math.round(region.w * dpr);
+  const regionPxH = region.pxH || Math.round(region.h * dpr);
+  let destPx = 0;
+  let destPy = 0;
+  let destPw = regionPxW;
+  let destPh = regionPxH;
+
   if (opts.dirtyRect) {
-    const px = Math.max(0, Math.floor((clipRect.minX - region.x) * dpr));
-    const py = Math.max(0, Math.floor((clipRect.minY - region.y) * dpr));
-    const pw = Math.min((region.pxW || Math.round(region.w * dpr)) - px, Math.ceil((clipRect.maxX - region.x) * dpr) - px);
-    const ph = Math.min((region.pxH || Math.round(region.h * dpr)) - py, Math.ceil((clipRect.maxY - region.y) * dpr) - py);
-    if (pw <= 0 || ph <= 0) {
+    destPx = Math.max(0, Math.floor((clipRect.minX - region.x) * dpr));
+    destPy = Math.max(0, Math.floor((clipRect.minY - region.y) * dpr));
+    destPw = Math.min(regionPxW - destPx, Math.ceil((clipRect.maxX - region.x) * dpr) - destPx);
+    destPh = Math.min(regionPxH - destPy, Math.ceil((clipRect.maxY - region.y) * dpr) - destPy);
+    if (destPw <= 0 || destPh <= 0) {
       ctx.restore();
       return;
     }
-    ctx.clearRect(px, py, pw, ph);
+    ctx.clearRect(destPx, destPy, destPw, destPh);
     ctx.beginPath();
-    ctx.rect(px, py, pw, ph);
+    ctx.rect(destPx, destPy, destPw, destPh);
     ctx.clip();
   } else {
-    ctx.clearRect(0, 0, region.pxW || Math.round(region.w * dpr), region.pxH || Math.round(region.h * dpr));
+    ctx.clearRect(0, 0, regionPxW, regionPxH);
   }
 
   ctx.setTransform(dpr, 0, 0, dpr, -region.x * dpr, -region.y * dpr);
@@ -329,6 +473,8 @@ export function redrawPageRegion(ctx, pageData, region, hdDpr, forceTargetDark =
     ? new Set(state.selectedStrokes) : null;
 
   const strokes = pageData.strokes || [];
+  const hlStrokes = [];
+  const inkStrokes = [];
   for (let i = 0; i < strokes.length; i++) {
     const stroke = strokes[i];
     if (selectedSet && selectedSet.has(stroke)) continue;
@@ -339,6 +485,33 @@ export function redrawPageRegion(ctx, pageData, region, hdDpr, forceTargetDark =
       ? Math.max(24, baseSize * 2.5 + 10)
       : Math.max(20, baseSize * 2 + 12);
     if (!bboxesOverlap(raw, clipRect, pad)) continue;
+    const isTarget = !!(targetSet && targetSet.has(stroke));
+    if (stroke.tool === 'highlighter' && !isTarget) {
+      hlStrokes.push(stroke);
+    } else {
+      inkStrokes.push(stroke);
+    }
+  }
+
+  if (hlStrokes.length > 0) {
+    _drawUnifiedHighlighterPass(
+      ctx,
+      hlStrokes,
+      dpr,
+      inkDark,
+      region.x,
+      region.y,
+      destPx,
+      destPy,
+      destPw,
+      destPh,
+      false,
+      null
+    );
+  }
+
+  for (let i = 0; i < inkStrokes.length; i++) {
+    const stroke = inkStrokes[i];
     const isTarget = !!(targetSet && targetSet.has(stroke));
     renderFullStroke(ctx, stroke, inkDark, isTarget ? SCRIBBLE_TARGET_COLOR : null);
   }

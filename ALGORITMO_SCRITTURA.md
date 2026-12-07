@@ -1,4 +1,4 @@
-# Algoritmo di scrittura in InkNote Studio (`v0.5.7`)
+# Algoritmo di scrittura in InkNote Studio (`v0.5.9`)
 
 Questo documento descrive in dettaglio l'intera pipeline di scrittura a mano libera in InkNote Studio: dalla cattura dell'evento grezzo del puntatore fino al rendering finale su pagina e all'offload in Web Worker, passando per la **deduplica a centroide indipendente dallo zoom**, il filtro live continuo **One Euro Filter 2D isotropico** con **Effetto cordino (Lazy String) opzionale**, i **3 filtri post-tratto separati per scopo** (**Automatico (Ibrido)**, **Scrittura**, **Disegno (Fluido)**) con adattamento alla velocità, la **protezione geometrica totale di forme e frecce (`smoothing: 0`)**, la modalità **bypass puro a `0%`**, l'opzione **Auto-range pressione stilo** e i profili dedicati per **Windows/Surface**, **iPadOS/iOS** e **Android**.
 
@@ -8,19 +8,20 @@ Questo documento descrive in dettaglio l'intera pipeline di scrittura a mano lib
 
 Ogni tratto attraversa 4 fasi ordinate e 3 livelli grafici separati:
 
-1. **Cattura & normalizzazione input** (`dispatcher.js`, `pointer-utils.js`, `ink.js`)
-   - Listener `pointerdown` / `pointermove` / `pointerup` / `pointercancel` agganciati al wrapper pagina (`.page-wrapper`).
+1. **Cattura & normalizzazione input** (`dispatcher.js`, `raw-pointer-helpers.js`, `pointer-utils.js`, `ink.js`)
+   - Listener `pointerdown` / `pointermove` / `pointerrawupdate` *(passivo su `desktopProfile`)* / `pointerup` / `pointercancel` agganciati al wrapper pagina (`.page-wrapper`), con deduplicazione temporale automatica tra `pointerrawupdate` e `pointermove`.
    - Rilevamento piattaforma, palm rejection, gomma posteriore/tasto laterale (`isPenEraser`) ed estrazione dei sub-campioni hardware `getCoalescedEvents()`.
    - Conversione in coordinate logiche pagina (`794 × 1123`) su oggetti preallocati (object pool zero-GC con reset `_clusterCount = 1`).
 2. **Telemetria hardware & riduzione a centroide locale** (`capabilities.js`, `ink.js`)
    - Aggiornamento del tracker hardware (`createPenCapabilityTracker`) su tempi penna, frame rate reale schermo, pressione min/max e quantizzazione stilo.
    - Compattazione locale a centroide (`getAdaptiveDedupMinDistPx` + `mergeLocalCentroidPoint`) indipendente da `viewport.scale`, così lo zoom-out non cancella dettagli reali visibili facendo poi zoom-in.
-3. **Preview istantanea (Predizione) + Batching `rAF` + One Euro Filter 2D live** (`prediction.js`, `tool-shared.js`, `ink-calibration.js`)
-   - Disegno immediato su `predictionCanvas` (solo per `pointerType === 'pen'`) usando `getPredictedEvents()` o estrapolazione cinematica adattata agli Hz del monitor.
+3. **Preview istantanea (`DelegatedInkTrailPresenter` + Predizione) + Batching `rAF` + One Euro Filter 2D live** (`delegated-ink.js`, `prediction.js`, `tool-shared.js`, `ink-calibration.js`)
+   - Su Edge / Chrome / WebView2 (`desktopProfile`), i movimenti penna aggiornano direttamente il compositore Windows Ink via `navigator.ink.requestPresenter()` (`updateInkTrailStartPoint`); su tutti gli altri runtime (o finché il presenter è in inizializzazione) subentra in automatico la predizione software su `predictionCanvas` (`getPredictedEvents()` o estrapolazione cinematica adattata agli Hz del monitor).
    - Al tick di `requestAnimationFrame`, i punti accumulati passano nello stabilizzatore causale O(1) (`createStrokeStabilizer` — **One Euro Filter 2D isotropico**) e vengono disegnati sull'`overlayCanvas` (o su `.hd-live-canvas` oltre il `150%` di zoom).
-4. **Rilascio, fitting post-tratto off-thread e commit finale** (`ink.js`, `post-smoothing.js`, `render.worker.js`, `stroke-renderer.js`, `ink-ribbon.js`)
+4. **Rilascio, fitting post-tratto off-thread e commit finale** (`ink.js`, `post-smoothing.js`, `render.worker.js`, `stroke-renderer.js`, `ink-ribbon.js`, `highlighter-layer.js`, `render.js`)
    - Pulizia conservativa delle code di stacco e riconoscimento opzionale di linee/forme/frecce/simboli (le forme riconosciute salvano `smoothing: 0` esplicito e mantengono geometria matematica esatta).
    - Disegno immediato a bassa latenza (`_postSmoothPending`) + invio non bloccante al Web Worker (`render.worker.js`, azione `smoothStroke`) per il fitting non distruttivo (`auto`, `hybrid` o `polynomial`) e aggiornamento silenzioso sul dirty-bbox (e layer HD se attivo).
+   - **Opacità e compositing per strumento**: `Penna` (`marker`) parte a `1.0` (`100%`) saltando `_strokeScratchCanvas` offscreen nei tratti standard; con opacità `< 100%` o grana grafite (`pencil`), i tratti di scrittura sovrapposti si inscuriscono naturalmente alle intersezioni, mentre l'`Evidenziatore` (`0.35`, con *scribble-to-erase* disabilitato) viene fuso su un livello offscreen unificato (`_drawUnifiedHighlighterPass`) sotto i tratti di penna per mantenere colore e trasparenza uniformi senza inscurire le sovrapposizioni.
 
 ---
 
@@ -59,10 +60,11 @@ Per questo motivo, `getAdaptiveDedupMinDistPx` calcola una soglia **puramente in
   - Riduce sensibilmente la lunghezza dei vettori nei tratti lenti o statici anche con filtri a `0%`, alleggerendo CPU/memoria su Surface Go 1;
   - Conserva integralmente le curvature reali quando si fa zoom-in anche se il tratto è stato scritto in zoom-out.
 
-### 3.2 Telemetria frequenza e predizione adattiva (`capabilities.js`, `prediction.js`)
+### 3.2 Telemetria frequenza e predizione hardware/software (`capabilities.js`, `delegated-ink.js`, `prediction.js`)
 `createPenCapabilityTracker` misura su finestre mobili da `64` campioni:
 - **Frequenza penna (`pointerMedianDtMs`)** e **Frequenza schermo (`frameMedianDtMs`)**, classificando **`promotion`** (`<= 11.5 ms`, `120/240 Hz`) vs **`standard`** (`~60 Hz`).
-- **`computeDynamicPredictionHorizonMs`**: adatta l'orizzonte della predizione su `predictionCanvas` (`{ desynchronized: true }`) tra `6.5 ms` (`120 Hz`) e `14.7 ms` (`60 Hz`), usando `getPredictedEvents()` o fallback cinematico anti-overshoot (`dot < -0.25`) + bridge dei punti coalesced in coda rAF.
+- **`DelegatedInkTrailPresenter` (`navigator.ink`)**: su Windows / Edge / WebView2 (`desktopProfile`), `warmDelegatedInkPresenter` pre-inizializza il presenter sulla pagina al `pointerdown` e `presentDelegatedInkPoint` invia subito al compositore OS colore, opacità e diametro scalato allo zoom per ogni evento trusted (`pointerrawupdate` / `pointermove`).
+- **`computeDynamicPredictionHorizonMs` *(fallback software)***: se `navigator.ink` non è disponibile o non è ancora pronto, adatta l'orizzonte della predizione su `predictionCanvas` (`{ desynchronized: true }`) tra `6.5 ms` (`120 Hz`) e `14.7 ms` (`60 Hz`), usando `getPredictedEvents()` o estrapolazione cinematica anti-overshoot (`dot < -0.25`) + bridge dei punti coalesced in coda rAF.
 
 ---
 

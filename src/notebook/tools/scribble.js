@@ -191,9 +191,16 @@ function isScribbleShape(pts, durationMs) {
   return true;
 }
 
+export function isScribbleAllowedForTool(tool) {
+  return tool !== 'eraser' && tool !== 'lasso' && tool !== 'highlighter' && tool !== 'text';
+}
+
 export function checkForScribble(pageData) {
   if (!state.currentStroke) return;
-  if (state.activeTool === 'eraser' || state.activeTool === 'lasso') return;
+  if (!isScribbleAllowedForTool(state.activeTool) ||
+      !isScribbleAllowedForTool(state.currentStroke.tool)) {
+    return;
+  }
   const pts = state.currentStroke.points;
   if (pts.length < SCRIBBLE_MIN_POINTS) return;
 

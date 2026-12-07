@@ -37,6 +37,10 @@ describe('toolbar-settings: activeTool & last-saved persistence', () => {
     assert.equal(s.activeTool, 'marker');
     assert.equal(getActiveTool(), 'marker');
     assert.equal(state.activeTool, 'marker');
+    assert.equal(DEFAULT_TOOLBAR_SETTINGS.tools.marker.opacity, 1.0);
+    assert.equal(s.tools.marker.opacity, 1.0);
+    assert.equal(DEFAULT_TOOLBAR_SETTINGS.tools.highlighter.opacity, 0.35);
+    assert.equal(s.tools.highlighter.opacity, 0.35);
   });
 
   it('persists activeTool and tool properties in getToolbarSettingsForSave and localStorage', () => {

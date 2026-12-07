@@ -13,6 +13,12 @@ import {
   getAdaptivePredictionDpr
 } from '../platform/profiles/index.js';
 import { getPressureParams, computePredictionWidth } from '../tools/ink-calibration.js';
+import {
+  acquireDelegatedInkPresenter,
+  isDelegatedInkSupported,
+  shouldUseDelegatedInk,
+  updateDelegatedInkTrail
+} from './delegated-ink.js';
 
 export const PREDICTION_ALPHA = 0.80;
 
@@ -415,6 +421,89 @@ export function drawPredictions(pageData, events, rect, bridgePoints = null) {
     w: (maxX - minX) + bboxPad * 2,
     h: (maxY - minY) + bboxPad * 2
   };
+}
+
+export function warmDelegatedInkPresenter(pageData) {
+  if (!pageData) return;
+  const profile = getDeviceProfile(state.platform?.family);
+  if (!profile?.input?.useDelegatedInk || !isDelegatedInkSupported()) return;
+  const area = pageData.wrapper || pageData.overlayCanvas || pageData.canvas;
+  acquireDelegatedInkPresenter(pageData, area);
+}
+
+/**
+ * Aggiorna la scia predittiva nativa tramite Windows Ink / DelegatedInkTrailPresenter.
+ * Restituisce `true` se l'OS compositore ha preso in carico l'evento (saltando il
+ * fallback software su `.prediction-canvas`); `false` altrimenti.
+ */
+export function presentDelegatedInkPoint(pageData, e, rect = null) {
+  const stroke = state.currentStroke;
+  if (!pageData || !stroke || !e) return false;
+
+  const profile = getDeviceProfile(state.platform?.family);
+  if (!shouldUseDelegatedInk({
+    stroke,
+    pointerType: e.pointerType,
+    scribbleMode: state.scribbleMode,
+    pendingShape: state.pendingShape,
+    isPanning: false,
+    isPinching: false,
+    stabilization: state.stabilization,
+    lazyString: state.lazyString,
+    profile
+  })) {
+    return false;
+  }
+
+  const ts = Number.isFinite(e.timeStamp) ? e.timeStamp : 0;
+  if (stroke._lastDelegatedInkTs && ts > 0 && ts <= stroke._lastDelegatedInkTs) {
+    return Boolean(stroke._delegatedInkActive);
+  }
+
+  const last = stroke.points && stroke.points.length > 0
+    ? stroke.points[stroke.points.length - 1]
+    : null;
+  const caps = getPenCapabilities();
+  const pressureParams = getPressureParams();
+  const baseSize = sliderToBaseSize(stroke.size != null ? stroke.size : state.strokeWidth);
+  const adaptivePressure = state.settings?.adaptivePressure !== false;
+  const tool = stroke.tool || state.activeTool;
+  const liveEventPressure = Number.isFinite(e.pressure) && e.pressure > 0 ? e.pressure : null;
+  const tipPoint = last || { pressure: liveEventPressure ?? 0.5 };
+  const strokeWidthPagePx = computePredictionWidth({
+    tool,
+    baseSize,
+    lastPoint: tipPoint,
+    predictedEvents: liveEventPressure != null ? [{ pressure: liveEventPressure }] : null,
+    inkParams: stroke.inkParams || pressureParams,
+    platform: state.platform.family,
+    sensitivity: pressureParams.sensitivity,
+    hasDynamicPressure: caps.hasDynamicPressure,
+    observedPressureMin: caps.pressureMin,
+    observedPressureMax: caps.pressureMax,
+    adaptivePressure
+  });
+
+  const resolvedRect = rect || pageData.canvas?.getBoundingClientRect?.();
+  const paperDark = isPaperDark(state.isDarkMode, state.paperColor);
+  const area = pageData.wrapper || pageData.overlayCanvas || pageData.canvas;
+  const res = updateDelegatedInkTrail(pageData, e, {
+    stroke,
+    strokeWidthPagePx,
+    rect: resolvedRect,
+    paperDark,
+    presentationArea: area
+  });
+
+  if (res.presented) {
+    stroke._delegatedInkActive = true;
+    if (ts > 0) stroke._lastDelegatedInkTs = ts;
+    if (pageData._lastPredBBox) {
+      clearPredictions(pageData);
+    }
+    return true;
+  }
+  return false;
 }
 
 export function isPredictionSupported(e) {
