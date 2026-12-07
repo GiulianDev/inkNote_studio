@@ -203,9 +203,12 @@ function _processPointerPoint(rawPoint, pageData) {
   };
   stroke.points.push(smoothedPoint);
   const profile = getDeviceProfile(state.platform?.family);
-  const landingRadius = profile.input.landingStabilizePx || 0;
+  const rawLandingRadius = profile.input.landingStabilizePx || 0;
   const stabLevel = stroke.stabilization != null ? stroke.stabilization : (state.stabilization ?? 0);
-  if (stabLevel >= 0.005 && landingRadius > 0 && stroke.points.length === 3) {
+  const landingRadius = stabLevel >= 0.005
+    ? rawLandingRadius * Math.min(1, stabLevel / 0.25)
+    : 0;
+  if (landingRadius >= 0.05 && stroke.points.length === 3) {
     const p0 = stroke.points[0];
     const p1 = stroke.points[1];
     const p2 = stroke.points[2];

@@ -1,5 +1,13 @@
 # InkNote Studio — Changelog
 
+## v0.5.20 — 2026-12-07
+- **Ricalibrazione graduata del filtro LIVE «Stabilizzazione live» ed «Effetto cordino» (`live-stabilizer.js`, `ink.js`, `tool-shared.js`, `ios.js`, `toolbar.html`)**:
+  - Ridotto il tetto massimo dello slider (`100%`) ai parametri del precedente `60%` (`minCutoff: 7.20 Hz`, `beta: 0.132`, `fastSlope: 0.12`, `lazyRadius: 7.20 px / zoom`, `baseDeadzone: 0.115 px`, `minDeadzonePx` iOS fino a `0.70 px`), eliminando la fascia alta troppo aggressiva e inutilizzabile.
+  - Reso impercettibile e progressivo il passaggio da `0` a `1` aumentando la risoluzione sui bassi valori: `minCutoff` parte quasi trasparente a `95.0 Hz` (`beta: 2.10`), rimosso il pavimento fisso iniziale da `0.05 px` sul cordino (`lazyRadius` parte da `~0.002 px` a `1%` con esponente `1.55`), spostata a destra la curva Hill stazionaria (`k = 0.19`, esponente `2.6`) e scalata progressivamente `landingStabilizePx` da `0` a `25%` (`tool-shared.js`).
+  - Introdotto `shouldSuspendPredictionForLazyString` (`ink.js`, `live-stabilizer.js`): con **Effetto cordino** attivo, `.prediction-canvas` resta attiva nei valori minimi e viene sospesa solo quando il raggio su schermo supera `0.35 px`, azzerando lo scatto di latenza al valore `1`.
+- **Documentazione, Test & Release `v0.5.20` (`ALGORITMO_SCRITTURA.md`, `live-stabilizer.test.js`, `package.json`, `scripts/sync-release.mjs`)**:
+  - Aggiornato `ALGORITMO_SCRITTURA.md`, estesi i test unitari in `src/notebook/tools/filters/live-stabilizer.test.js` e sincronizzata la versione `0.5.20` su Web e Desktop Tauri.
+
 ## v0.5.19 — 2026-12-07
 - **Eliminazione della pulizia forzata dell'intero overlay al frame 2 e al fine tratto (`ink.js`, `tool-shared.js`, `canvas-overlay.js`, `stroke-renderer.js`)**:
   - Sostituito `stroke._needsOverlayRebase = true` incondizionato in `beginInkStroke` (`src/notebook/tools/ink.js`) con `shouldRebaseAfterInitialDot(stroke)`: i tratti solidi di **Penna** (`marker`), **Stilografica** (`pen`) ed **Evidenziatore** (`highlighter`) con pressione reale non svuotano più l'overlay né ridisegnano da `drawnIdx = 0` al primo movimento, proseguendo subito in modalità puramente incrementale (il rebase iniziale resta attivo solo per `pencil`, stili tratteggiati/punteggiati e correzioni retroattive `_pendingInitialPressure` / `landingStabilizePx`).

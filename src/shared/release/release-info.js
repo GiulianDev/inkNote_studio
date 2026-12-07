@@ -2,20 +2,32 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.19",
-  "builtAt": "2026-12-07T13:06:37.516Z",
+  "version": "0.5.20",
+  "builtAt": "2026-12-07T13:21:00.315Z",
   "date": "2026-12-07",
   "currentNotes": [
-    "**Eliminazione della pulizia forzata dell'intero overlay al frame 2 e al fine tratto (`ink.js`, `tool-shared.js`, `canvas-overlay.js`, `stroke-renderer.js`)**:",
-    "Sostituito `stroke._needsOverlayRebase = true` incondizionato in `beginInkStroke` (`src/notebook/tools/ink.js`) con `shouldRebaseAfterInitialDot(stroke)`: i tratti solidi di **Penna** (`marker`), **Stilografica** (`pen`) ed **Evidenziatore** (`highlighter`) con pressione reale non svuotano più l'overlay né ridisegnano da `drawnIdx = 0` al primo movimento, proseguendo subito in modalità puramente incrementale (il rebase iniziale resta attivo solo per `pencil`, stili tratteggiati/punteggiati e correzioni retroattive `_pendingInitialPressure` / `landingStabilizePx`).",
-    "Aggiunta l'opzione `applyOpacity: false` in `renderStrokeDot` per i punti iniziali su overlay (`overlayCanvas` e `.hd-live-canvas`) in modo da delegare la trasparenza al solo CSS ed evitare doppia opacità su `p0` prima del segmento successivo.",
-    "Introdotto il tracciamento incrementale del bounding box sporco live (`trackOverlayDirtyPoints`, `_overlayDirtyBBox` / `_hdDirtyBBox`) e le funzioni selettive `clearActiveOverlayDirtyRect` / `clearCommittedStrokeOverlay` (`clearOverlayBBox` e `clearHdLiveBBox` in `src/notebook/render/canvas-overlay.js`): sia gli eventuali rebase sia la pulizia a fine tratto in `endInkStroke` svuotano ora il solo rettangolo sporcato invece dell'intera pagina A4 HiDPI.",
-    "**Documentazione, Test & Release `v0.5.19` (`ALGORITMO_SCRITTURA.md`, `canvas-overlay.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
-    "Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti i test unitari in `src/notebook/render/canvas-overlay.test.js` e allineata la versione `0.5.19` su Web e Desktop Tauri."
+    "**Ricalibrazione graduata del filtro LIVE «Stabilizzazione live» ed «Effetto cordino» (`live-stabilizer.js`, `ink.js`, `tool-shared.js`, `ios.js`, `toolbar.html`)**:",
+    "Ridotto il tetto massimo dello slider (`100%`) ai parametri del precedente `60%` (`minCutoff: 7.20 Hz`, `beta: 0.132`, `fastSlope: 0.12`, `lazyRadius: 7.20 px / zoom`, `baseDeadzone: 0.115 px`, `minDeadzonePx` iOS fino a `0.70 px`), eliminando la fascia alta troppo aggressiva e inutilizzabile.",
+    "Reso impercettibile e progressivo il passaggio da `0` a `1` aumentando la risoluzione sui bassi valori: `minCutoff` parte quasi trasparente a `95.0 Hz` (`beta: 2.10`), rimosso il pavimento fisso iniziale da `0.05 px` sul cordino (`lazyRadius` parte da `~0.002 px` a `1%` con esponente `1.55`), spostata a destra la curva Hill stazionaria (`k = 0.19`, esponente `2.6`) e scalata progressivamente `landingStabilizePx` da `0` a `25%` (`tool-shared.js`).",
+    "Introdotto `shouldSuspendPredictionForLazyString` (`ink.js`, `live-stabilizer.js`): con **Effetto cordino** attivo, `.prediction-canvas` resta attiva nei valori minimi e viene sospesa solo quando il raggio su schermo supera `0.35 px`, azzerando lo scatto di latenza al valore `1`.",
+    "**Documentazione, Test & Release `v0.5.20` (`ALGORITMO_SCRITTURA.md`, `live-stabilizer.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Aggiornato `ALGORITMO_SCRITTURA.md`, estesi i test unitari in `src/notebook/tools/filters/live-stabilizer.test.js` e sincronizzata la versione `0.5.20` su Web e Desktop Tauri."
   ],
-  "notesSourceVersion": "0.5.19",
+  "notesSourceVersion": "0.5.20",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.20",
+      "date": "2026-12-07",
+      "items": [
+        "**Ricalibrazione graduata del filtro LIVE «Stabilizzazione live» ed «Effetto cordino» (`live-stabilizer.js`, `ink.js`, `tool-shared.js`, `ios.js`, `toolbar.html`)**:",
+        "Ridotto il tetto massimo dello slider (`100%`) ai parametri del precedente `60%` (`minCutoff: 7.20 Hz`, `beta: 0.132`, `fastSlope: 0.12`, `lazyRadius: 7.20 px / zoom`, `baseDeadzone: 0.115 px`, `minDeadzonePx` iOS fino a `0.70 px`), eliminando la fascia alta troppo aggressiva e inutilizzabile.",
+        "Reso impercettibile e progressivo il passaggio da `0` a `1` aumentando la risoluzione sui bassi valori: `minCutoff` parte quasi trasparente a `95.0 Hz` (`beta: 2.10`), rimosso il pavimento fisso iniziale da `0.05 px` sul cordino (`lazyRadius` parte da `~0.002 px` a `1%` con esponente `1.55`), spostata a destra la curva Hill stazionaria (`k = 0.19`, esponente `2.6`) e scalata progressivamente `landingStabilizePx` da `0` a `25%` (`tool-shared.js`).",
+        "Introdotto `shouldSuspendPredictionForLazyString` (`ink.js`, `live-stabilizer.js`): con **Effetto cordino** attivo, `.prediction-canvas` resta attiva nei valori minimi e viene sospesa solo quando il raggio su schermo supera `0.35 px`, azzerando lo scatto di latenza al valore `1`.",
+        "**Documentazione, Test & Release `v0.5.20` (`ALGORITMO_SCRITTURA.md`, `live-stabilizer.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornato `ALGORITMO_SCRITTURA.md`, estesi i test unitari in `src/notebook/tools/filters/live-stabilizer.test.js` e sincronizzata la versione `0.5.20` su Web e Desktop Tauri."
+      ]
+    },
     {
       "version": "0.5.19",
       "date": "2026-12-07",
@@ -23,7 +35,7 @@ export const RELEASE_INFO = Object.freeze({
         "**Eliminazione della pulizia forzata dell'intero overlay al frame 2 e al fine tratto (`ink.js`, `tool-shared.js`, `canvas-overlay.js`, `stroke-renderer.js`)**:",
         "Sostituito `stroke._needsOverlayRebase = true` incondizionato in `beginInkStroke` (`src/notebook/tools/ink.js`) con `shouldRebaseAfterInitialDot(stroke)`: i tratti solidi di **Penna** (`marker`), **Stilografica** (`pen`) ed **Evidenziatore** (`highlighter`) con pressione reale non svuotano più l'overlay né ridisegnano da `drawnIdx = 0` al primo movimento, proseguendo subito in modalità puramente incrementale (il rebase iniziale resta attivo solo per `pencil`, stili tratteggiati/punteggiati e correzioni retroattive `_pendingInitialPressure` / `landingStabilizePx`).",
         "Aggiunta l'opzione `applyOpacity: false` in `renderStrokeDot` per i punti iniziali su overlay (`overlayCanvas` e `.hd-live-canvas`) in modo da delegare la trasparenza al solo CSS ed evitare doppia opacità su `p0` prima del segmento successivo.",
-        "Introdotto il tracciamento incrementale del bounding box sporco live (`trackOverlayDirtyPoints`, `_overlayDirtyBBox` / `_hdDirtyBBox`) e le funzioni selettive `clearActiveOverlayDirtyRect` / `clearCommittedStrokeOverlay` (`clearOverlayBBox` e `clearHdLiveBBox` in `src/notebook/render/canvas-overlay.js`): sia gli eventuali rebase sia la pulizia a fine tratto in `endInkStroke` svuotano ora il solo rettangolo sporcato invece dell'intera pagina A4 HiDPI.",
+        "Introdotto il tracciamento incrementale del bounding box sporco live (`trackOverlayDirtyPoints`, `_overlayDirtyBBox` / `_hdDirtyBBox`, `markOverlayDirty` / `_overlayDirty`) e le funzioni selettive `clearActiveOverlayDirtyRect` / `clearCommittedStrokeOverlay` (`clearOverlayBBox` e `clearHdLiveBBox` in `src/notebook/render/canvas-overlay.js`): sia gli eventuali rebase sia la pulizia a fine tratto in `endInkStroke` svuotano ora il solo rettangolo sporcato invece dell'intera pagina A4 HiDPI, evitando anche il `clearOverlay` ridondante al `pointerdown` successivo in `dispatcher.js` quando l'overlay è già pulito.",
         "**Documentazione, Test & Release `v0.5.19` (`ALGORITMO_SCRITTURA.md`, `canvas-overlay.test.js`, `package.json`, `scripts/sync-release.mjs`)**:",
         "Aggiornato `ALGORITMO_SCRITTURA.md`, aggiunti i test unitari in `src/notebook/render/canvas-overlay.test.js` e allineata la versione `0.5.19` su Web e Desktop Tauri."
       ]

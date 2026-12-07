@@ -59,7 +59,10 @@ import {
   getZoomAwareDedupMinDistPx,
   shouldDiscardDedupPoint
 } from './filters/dedup.js';
-import { createStrokeStabilizer } from './filters/live-stabilizer.js';
+import {
+  createStrokeStabilizer,
+  shouldSuspendPredictionForLazyString
+} from './filters/live-stabilizer.js';
 import { finalizeScribble } from './scribble.js';
 import { pushHistory } from '../history/history.js';
 import { scheduleSave } from '../../shared/persistence/autosave.js';
@@ -263,7 +266,10 @@ export function moveInkStroke(pageData, e, { fromRawUpdate = false } = {}) {
   }
 
   if (e.pointerType === 'pen' && !state.scribbleMode) {
-    if (fromRawUpdate || (state.lazyString && state.stabilization >= 0.005)) {
+    if (
+      fromRawUpdate ||
+      (state.lazyString && shouldSuspendPredictionForLazyString(state.stabilization, viewport.scale, state.platform?.family))
+    ) {
       return;
     }
     const rect = getCanvasRect(pageData.canvas);
