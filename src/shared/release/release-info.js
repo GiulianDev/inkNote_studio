@@ -2,24 +2,30 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.10",
-  "builtAt": "2026-12-07T10:26:52.702Z",
+  "version": "0.5.11",
+  "builtAt": "2026-12-07T11:08:15.747Z",
   "date": "2026-12-07",
   "currentNotes": [
-    "**Riorganizzazione modulare filtri vs stile tratto (`tools/ink/pen-style.js`, `tools/filters/dedup.js`, `tools/filters/live-stabilizer.js`, `tools/filters/post-smoothing.js`, `tools/shapes/line-snap.js`)**:",
-    "Separata l'espressività dello strumento (`pen-style.js`: pressione cross-device, inclinazione, curva spessore, velocità e contrasto pennino) dai filtri geometrici (`tools/filters/*`), mantenendo **Stabilizzazione live**, **Effetto cordino** e **Arrotondamento post-tratto** agnostici allo strumento su Penna, Matita e Stilografica. Spostati `getHoldMoveTolerancePx` e `trimStationaryTail` in `tools/shapes/line-snap.js` e rimossi i vecchi file `ink-calibration.js` e `render/post-smoothing.js`.",
-    "**Rendering live incrementale unificato (`drawIncrementalBatch`) & fedeltà grezza a `0%` (`stroke-renderer.js`, `tool-shared.js`, `ink.js`, `prediction.js`, `desktop.js`, `ios.js`, `android.js`, `pressure-preview.js`)**:",
-    "Unificato il rendering live su tutte le piattaforme su **`drawIncrementalBatch` lineare puro** (nessuna curva di post-smoothing né ridisegno continuo ad ogni frame durante la scrittura, disattivando `useContinuousRibbon` e `redrawActiveStrokeOnOverlay`), spostando tutte le curve post-tratto al termine della scrittura.",
-    "Ripristinata la vera fedeltà grezza a **`0%`**: deduplica pura in distanza adattiva allo zoom (`shouldDiscardDedupPoint` senza mai mutare XY via centroide), `timeStamp` preservato su `points[0]` e `smoothedPoint`, `landingStabilizePx` disattivato sotto `0.5%`, `prediction.js` lineare sotto `0.5%` e calibrazione più graduale sulla rampa `1..100%` di `live-stabilizer.js` (fix anche di `pressure-preview.js` con passaggio di `stabilization` e `lazyString`).",
-    "**Fase 1: `Arrotondamento post-tratto` a `0` di default, classificatore `11 px`, velocità su `captureScale` & cache Worker (`toolbar-settings.js`, `toolbar.html`, `state.js`, `sync-helpers.js`, `post-smoothing.js`, `stroke-bitmap-core.js`)**:",
-    "Impostato il default di `smoothing` a **`0`** in Fase 1, portata a **`11.0 px`** la corda di `classifyStrokeIntent` per resistere al jitter `120/240 Hz`, normalizzata la velocità sui segmenti sparsi per `captureScale` e serializzato/ripristinato `_postSmoothCache` tra main thread e Web Worker in `stroke-bitmap-core.js`.",
-    "**Documentazione, Regole & Release `v0.5.10` (`ALGORITMO_SCRITTURA.md`, `AGENTS.md`, `package.json`, `scripts/sync-release.mjs`)**:",
-    "Ristrutturato `ALGORITMO_SCRITTURA.md` con panoramica iniziale del flusso e mappa file, separando in sezioni dedicate la lettura dei dati grezzi, i tre livelli di filtraggio geometrico, la normalizzazione pressione/inchiostro (tratti leggeri e pesanti) e la guida rapida per modifiche future; aggiunta in `AGENTS.md` la regola obbligatoria di lettura e aggiornamento di `ALGORITMO_SCRITTURA.md` a ogni intervento sulla pipeline di scrittura.",
-    "Migrati/ampliati i test unitari nei nuovi moduli e allineata la versione `0.5.10` su Web e Desktop Tauri."
+    "**Disattivazione `DelegatedInk` e `pointerrawupdate` su Surface / Desktop (`desktop.js`, `dispatcher.js`, `tool-shared.js`, `profiles.test.js`)**:",
+    "Disabilitati `useDelegatedInk: false` e `useRawPointerUpdate: false` su `desktopProfile` (allineando `_useRawPointerUpdate = false` in `tool-shared.js`) per isolare e verificare l'alterazione dei tratti veloci su Surface mantenendo attivi `bridgePoints` e la preview software su `.prediction-canvas`.",
+    "Condizionata l'iscrizione del listener `pointerrawupdate` in `dispatcher.js` a `shouldUseRawPointerUpdate(getDeviceProfile(state.platform?.family))`, evitando l'invio di eventi DOM inutilizzati sul main thread e gli scarti per timestamp tra `pointerrawupdate` e `getCoalescedEvents()` di `pointermove`.",
+    "**Documentazione & Release `v0.5.11` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari in `profiles.test.js` e sincronizzata la versione `0.5.11` su Web e Desktop Tauri."
   ],
-  "notesSourceVersion": "0.5.10",
+  "notesSourceVersion": "0.5.11",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.11",
+      "date": "2026-12-07",
+      "items": [
+        "**Disattivazione `DelegatedInk` e `pointerrawupdate` su Surface / Desktop (`desktop.js`, `dispatcher.js`, `tool-shared.js`, `profiles.test.js`)**:",
+        "Disabilitati `useDelegatedInk: false` e `useRawPointerUpdate: false` su `desktopProfile` (allineando `_useRawPointerUpdate = false` in `tool-shared.js`) per isolare e verificare l'alterazione dei tratti veloci su Surface mantenendo attivi `bridgePoints` e la preview software su `.prediction-canvas`.",
+        "Condizionata l'iscrizione del listener `pointerrawupdate` in `dispatcher.js` a `shouldUseRawPointerUpdate(getDeviceProfile(state.platform?.family))`, evitando l'invio di eventi DOM inutilizzati sul main thread e gli scarti per timestamp tra `pointerrawupdate` e `getCoalescedEvents()` di `pointermove`.",
+        "**Documentazione & Release `v0.5.11` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari in `profiles.test.js` e sincronizzata la versione `0.5.11` su Web e Desktop Tauri."
+      ]
+    },
     {
       "version": "0.5.10",
       "date": "2026-12-07",

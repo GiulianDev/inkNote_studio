@@ -141,10 +141,12 @@ export function attachPointerListeners(pageData) {
     handlePointerMove(e, pageData);
   }, { passive: false });
 
-  target.addEventListener('pointerrawupdate', (e) => {
-    if (!pageData.canvas) return;
-    handlePointerRawUpdate(e, pageData);
-  }, { passive: true });
+  if (shouldUseRawPointerUpdate(getDeviceProfile(state.platform?.family))) {
+    target.addEventListener('pointerrawupdate', (e) => {
+      if (!pageData.canvas) return;
+      handlePointerRawUpdate(e, pageData);
+    }, { passive: true });
+  }
 
   target.addEventListener('pointerup', (e) => {
     _markPenActivity(e);

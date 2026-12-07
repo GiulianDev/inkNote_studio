@@ -1,5 +1,12 @@
 # InkNote Studio — Changelog
 
+## v0.5.11 — 2026-12-07
+- **Disattivazione `DelegatedInk` e `pointerrawupdate` su Surface / Desktop (`desktop.js`, `dispatcher.js`, `tool-shared.js`, `profiles.test.js`)**:
+  - Disabilitati `useDelegatedInk: false` e `useRawPointerUpdate: false` su `desktopProfile` (allineando `_useRawPointerUpdate = false` in `tool-shared.js`) per isolare e verificare l'alterazione dei tratti veloci su Surface mantenendo attivi `bridgePoints` e la preview software su `.prediction-canvas`.
+  - Condizionata l'iscrizione del listener `pointerrawupdate` in `dispatcher.js` a `shouldUseRawPointerUpdate(getDeviceProfile(state.platform?.family))`, evitando l'invio di eventi DOM inutilizzati sul main thread e gli scarti per timestamp tra `pointerrawupdate` e `getCoalescedEvents()` di `pointermove`.
+- **Documentazione & Release `v0.5.11` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:
+  - Aggiornati `ALGORITMO_SCRITTURA.md`, i test unitari in `profiles.test.js` e sincronizzata la versione `0.5.11` su Web e Desktop Tauri.
+
 ## v0.5.10 — 2026-12-07
 - **Riorganizzazione modulare filtri vs stile tratto (`tools/ink/pen-style.js`, `tools/filters/dedup.js`, `tools/filters/live-stabilizer.js`, `tools/filters/post-smoothing.js`, `tools/shapes/line-snap.js`)**:
   - Separata l'espressività dello strumento (`pen-style.js`: pressione cross-device, inclinazione, curva spessore, velocità e contrasto pennino) dai filtri geometrici (`tools/filters/*`), mantenendo **Stabilizzazione live**, **Effetto cordino** e **Arrotondamento post-tratto** agnostici allo strumento su Penna, Matita e Stilografica. Spostati `getHoldMoveTolerancePx` e `trimStationaryTail` in `tools/shapes/line-snap.js` e rimossi i vecchi file `ink-calibration.js` e `render/post-smoothing.js`.

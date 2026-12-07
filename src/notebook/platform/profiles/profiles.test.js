@@ -67,8 +67,8 @@ describe('platform profiles registry & Surface/iPadOS/Android separation', () =>
     assert.equal(desktopProfile.rendering.maxOverlayDpr, 2.0);
     assert.equal(desktopProfile.rendering.maxZoomDprBoost, 1.5);
     assert.equal(desktopProfile.input.capturePointerUpEndpoint, false);
-    assert.equal(desktopProfile.input.useRawPointerUpdate, true);
-    assert.equal(desktopProfile.input.useDelegatedInk, true);
+    assert.equal(desktopProfile.input.useRawPointerUpdate, false);
+    assert.equal(desktopProfile.input.useDelegatedInk, false);
     assert.equal(desktopProfile.input.dedupCoalescedMinDistPx, 0.65);
 
     // Desktop, iOS and Android all provide smooth spline subdivision without polygonal cap

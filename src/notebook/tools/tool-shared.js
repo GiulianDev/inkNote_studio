@@ -36,9 +36,9 @@ const MAX_BATCH_POINTS = 16;
 // Hold-to-snap stile GoodNotes SOLO per forme geometriche (cerchi, ellissi, rettangoli, triangoli)
 const HOLD_SNAP_DELAY_MS = 320;
 
-// pointerrawupdate gestito in dispatcher.js su profili che lo abilitano (es. desktop Surface/Windows)
-// con deduplicazione automatica rispetto a pointermove.
-export const _useRawPointerUpdate = true;
+// pointerrawupdate disabilitato sui profili attivi (compreso desktop/Surface):
+// la pipeline usa pointermove + getCoalescedEvents() con bridgePoints su predictionCanvas.
+export const _useRawPointerUpdate = false;
 
 let _holdSnapTimer = null;
 let _holdPageData = null;
