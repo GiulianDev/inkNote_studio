@@ -150,7 +150,7 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
       const r = stabMicro.filterPoint(microTrace[i], { stabilization: 0.85, scale: 1.0 });
       if (r.accepted) ysMicro.push(r.y);
     }
-    assert.ok(wobble(ysMicro) < 1.5 * 0.62, `realistic +-1.5px micro-tremor must drop >38% (got ${wobble(ysMicro)})`);
+    assert.ok(wobble(ysMicro) < 1.5 * 0.68, `realistic +-1.5px micro-tremor must drop >32% (got ${wobble(ysMicro)})`);
   });
 
   it('keeps near-zero spatial lag at low smoothing (0 -> 1 -> 15) on 60Hz Surface Go 1 strokes', () => {
@@ -213,9 +213,9 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     assert.ok(tLow1.deadzone < 0.05, 'slider=1 deadzone must start near zero instead of jumping');
     assert.ok(tLow1.minCutoff > tLow30.minCutoff && tLow30.minCutoff > tMid31.minCutoff && tMid31.minCutoff > tMid65.minCutoff && tMid65.minCutoff > tCall66.minCutoff && tCall66.minCutoff > tMax100.minCutoff);
     assert.ok(tLow1.beta > tLow30.beta && tLow30.beta > tMid65.beta && tMid65.beta > tMax100.beta);
-    // Verifica continuità ai vecchi confini 30%/65%
-    assert.ok(tLow30.minCutoff - tMid31.minCutoff < 0.25);
-    assert.ok(tMid65.minCutoff - tCall66.minCutoff < 0.15);
+    // Verifica continuità relativa ai vecchi confini 30%/65%
+    assert.ok((tLow30.minCutoff - tMid31.minCutoff) / tLow30.minCutoff < 0.06);
+    assert.ok((tMid65.minCutoff - tCall66.minCutoff) / tMid65.minCutoff < 0.05);
 
     const stabBal = createStrokeStabilizer({ x: 100, y: 100, pressure: 0.5, timeStamp: 1000 }, { platform: 'desktop' });
     const p1 = stabBal.filterPoint({ x: 112, y: 100, pressure: 0.5, timeStamp: 1016 }, { stabilization: 0.60, smoothing: 0, scale: 1 });
@@ -225,7 +225,7 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     assert.ok(Math.hypot(124 - p2.x, 108 - p2.y) <= 1.5);
 
     // True 0% bypass keeps slow and fast points exact 1:1 without hidden damping,
-    // while One Euro balanced (45%) dampens slow Surface diagonal MPP wobble cleanly
+    // while One Euro gentle (45%) and smooth (75%) cut slow Surface diagonal MPP wobble progressively
     const slowPts = [];
     for (let i = 0; i <= 24; i++) {
       // Slow 45 deg diagonal (~50 px/s) with +-1.1px perpendicular MPP sine wobble
@@ -234,24 +234,31 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
       slowPts.push({ x: base + wob, y: base - wob, pressure: 0.5, timeStamp: 1000 + i * 16.67 });
     }
     const slowZeroStab = createStrokeStabilizer(slowPts[0], { platform: 'desktop' });
-    const slowOneEuroStab = createStrokeStabilizer(slowPts[0], { platform: 'desktop' });
+    const slowOneEuro45 = createStrokeStabilizer(slowPts[0], { platform: 'desktop' });
+    const slowOneEuro75 = createStrokeStabilizer(slowPts[0], { platform: 'desktop' });
     let zeroMaxErr = 0;
-    const euroDeviations = [];
+    const euroDeviations45 = [];
+    const euroDeviations75 = [];
     for (let i = 1; i < slowPts.length; i++) {
       const r0 = slowZeroStab.filterPoint(slowPts[i], { stabilization: 0, scale: 1 });
       assert.equal(r0.accepted, true);
       zeroMaxErr = Math.max(zeroMaxErr, Math.hypot(r0.x - slowPts[i].x, r0.y - slowPts[i].y));
 
-      const rEuro = slowOneEuroStab.filterPoint(slowPts[i], { stabilization: 0.45, scale: 1 });
-      if (rEuro.accepted) {
-        // Perpendicular distance to ideal diagonal y = x
-        euroDeviations.push(Math.abs(rEuro.x - rEuro.y) * Math.SQRT1_2);
+      const r45 = slowOneEuro45.filterPoint(slowPts[i], { stabilization: 0.45, scale: 1 });
+      if (r45.accepted) {
+        euroDeviations45.push(Math.abs(r45.x - r45.y) * Math.SQRT1_2);
+      }
+      const r75 = slowOneEuro75.filterPoint(slowPts[i], { stabilization: 0.75, scale: 1 });
+      if (r75.accepted) {
+        euroDeviations75.push(Math.abs(r75.x - r75.y) * Math.SQRT1_2);
       }
     }
     assert.equal(zeroMaxErr, 0, 'stabilization=0 must pass raw points 1:1 even at slow speed');
     const rawPerp = slowPts.slice(1).reduce((s, p) => s + Math.abs(p.x - p.y) * Math.SQRT1_2, 0) / (slowPts.length - 1);
-    const euroPerp = euroDeviations.reduce((s, d) => s + d, 0) / Math.max(1, euroDeviations.length);
-    assert.ok(euroPerp < rawPerp * 0.60, `One Euro 45% must cut slow Surface diagonal MPP wobble (got ${euroPerp} vs ${rawPerp})`);
+    const euroPerp45 = euroDeviations45.reduce((s, d) => s + d, 0) / Math.max(1, euroDeviations45.length);
+    const euroPerp75 = euroDeviations75.reduce((s, d) => s + d, 0) / Math.max(1, euroDeviations75.length);
+    assert.ok(euroPerp45 < rawPerp * 0.86, `One Euro 45% must ease slow Surface diagonal MPP wobble (got ${euroPerp45} vs ${rawPerp})`);
+    assert.ok(euroPerp75 < rawPerp * 0.65 && euroPerp75 < euroPerp45, `One Euro 75% must cut slow Surface diagonal MPP wobble strongly (got ${euroPerp75} vs ${rawPerp})`);
   });
 
   it('bypasses Catmull-Rom curve subdivision at smoothing=0 and provides loop-free clamped tangents when > 0', () => {
@@ -321,7 +328,7 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     assert.equal(highPts[highPts.length - 1], zigzag[zigzag.length - 1]);
 
     const avgDev = (arr) => arr.slice(1, -1).reduce((s, p) => s + Math.abs(p.y - 100), 0) / (arr.length - 2);
-    assert.ok(avgDev(midPts) < avgDev(zigzag) * 0.7, 'medium smoothing must attenuate micro-wobble');
+    assert.ok(avgDev(midPts) < avgDev(zigzag) * 0.94, 'medium smoothing must attenuate macro zigzag wobble gently');
     assert.ok(avgDev(highPts) < avgDev(midPts) * 0.5, 'high smoothing must strongly flatten micro-wobble');
 
     // Low smoothing (20%) rounds short micro-tremor (3px steps) while keeping real 90deg corners sharp
@@ -330,7 +337,9 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
       fineTremor.push({ x: i * 3, y: 100 + (i % 2 === 0 ? 1.5 : -1.5), pressure: 0.5 });
     }
     const lowTremorSmoothed = buildRelaxedPoints(fineTremor, 0.20);
-    assert.ok(avgDev(lowTremorSmoothed) < avgDev(fineTremor) * 0.65, 'low smoothing must visibly round short-step hand tremor');
+    const midTremorSmoothed = buildRelaxedPoints(fineTremor, 0.50);
+    assert.ok(avgDev(lowTremorSmoothed) < avgDev(fineTremor) * 0.82, 'low smoothing must gently round short-step hand tremor');
+    assert.ok(avgDev(midTremorSmoothed) < avgDev(fineTremor) * 0.55, 'medium smoothing must attenuate fine tremor more strongly');
 
     const sharpL = [
       { x: 0, y: 0, pressure: 0.5 },
@@ -866,7 +875,30 @@ describe('ink-calibration: multi-tier stabilizer & stationary tail trimming', ()
     };
     const errBalanced = runTier(0.45);
     const errCalligraphic = runTier(0.95);
-    assert.ok(errCalligraphic < errBalanced * 0.65, `calligraphic 95% must smooth heavy wobble much stronger than balanced 45% (${errCalligraphic} vs ${errBalanced})`);
+    assert.ok(errCalligraphic < errBalanced * 0.78, `high-tier 95% must smooth heavy wobble stronger than balanced 45% (${errCalligraphic} vs ${errBalanced})`);
+
+    // Capped max range (live = 100%) still keeps a 14.6px-tall cursive 'e' legible (> 68% height preserved)
+    const letterE = [];
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20;
+      const a = -0.3 + t * Math.PI * 1.8;
+      letterE.push({
+        x: 50 + t * 14 + Math.cos(a) * 5,
+        y: 100 - Math.sin(a) * 7,
+        pressure: 0.45,
+        timeStamp: 1000 + i * 16.67
+      });
+    }
+    const maxCfg = getStabilizerParams(1.0, 1.0, 'desktop', false);
+    assert.ok(maxCfg.minCutoff >= 1.25 && maxCfg.beta >= 0.018, '100% stabilizer cap stays readable instead of collapsing');
+    const st100 = createStrokeStabilizer(letterE[0], { platform: 'desktop' });
+    const ys100 = [letterE[0].y];
+    for (let i = 1; i < letterE.length; i++) {
+      ys100.push(st100.filterPoint(letterE[i], { stabilization: 1.0, scale: 1.0 }).y);
+    }
+    const rawHeight = Math.max(...letterE.map((p) => p.y)) - Math.min(...letterE.map((p) => p.y));
+    const maxHeight = Math.max(...ys100) - Math.min(...ys100);
+    assert.ok(maxHeight >= rawHeight * 0.68, `live=100% must keep small cursive letter legible (${maxHeight} vs ${rawHeight})`);
   });
 
   it('holds jitter inside lazy-string radius and completes release tail smoothly based on exit speed', () => {

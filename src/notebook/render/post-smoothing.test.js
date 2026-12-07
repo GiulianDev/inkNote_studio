@@ -280,4 +280,29 @@ describe('post-smoothing: Automatico (Ibrido), Scrittura, e Disegno (Fluido)', (
       assert.ok(maxDrift < 0.25, `algorithm=${algorithm} at post=5% must stay almost 1:1 (maxDrift=${maxDrift}px)`);
     }
   });
+
+  it('preserves small handwritten letter geometry cleanly even at high post=50..100% in hybrid and Gaussian passes', () => {
+    const letterE = [];
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20;
+      const a = -0.3 + t * Math.PI * 1.8;
+      letterE.push({
+        x: 50 + t * 14 + Math.cos(a) * 5,
+        y: 100 - Math.sin(a) * 7 + (i % 2 === 0 ? 0.35 : -0.35),
+        pressure: 0.45,
+        speed: 0.9,
+        pointerType: 'pen',
+        timeStamp: 1000 + i * 16.67
+      });
+    }
+    const ySpan = (arr) => Math.max(...arr.map((p) => p.y)) - Math.min(...arr.map((p) => p.y));
+    const rawSpan = ySpan(letterE);
+
+    for (const s of [0.50, 1.00]) {
+      const hyb = fitHybridGoodNotesStroke(letterE, s, 'desktop', 1.0);
+      const gau = fitNaturalOneNoteStroke(letterE, s, 'desktop', 1.0);
+      assert.ok(ySpan(hyb) >= rawSpan * 0.92, `hybrid at post=${s} must preserve small letter span`);
+      assert.ok(ySpan(gau) >= rawSpan * 0.88, `gaussian at post=${s} must avoid warping small characters`);
+    }
+  });
 });

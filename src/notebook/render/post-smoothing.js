@@ -639,18 +639,18 @@ export function fitHybridGoodNotesStroke(pts, smoothness, platform = null, captu
   const meanSpeed = _computeMeanSpeed(pts);
   const speedFactor = meanSpeed == null ? 1.0 : (meanSpeed < 1.1 ? 1.15 : (meanSpeed > 3.0 ? 0.85 : 1.0));
 
-  // Fase 1: pulizia morbida continua proporzionale allo slider prima del fitting Schneider
-  const preSmoothLevel = _clamp((s * 0.33 * speedFactor) * scaleComp, 0, 0.36);
+  // Fase 1: pulizia morbida continua con sensibilità allargata ai bassi valori e tetto massimo contenuto
+  const preSmoothLevel = _clamp((Math.pow(s, 1.15) * 0.26 * speedFactor) * scaleComp, 0, 0.28);
   const prePts = buildGaussianSmoothedPoints(workPts, preSmoothLevel, platform);
   const preArc = _computeCumArc(prePts);
 
-  // Fase 2: rilevazione continua di vertici/occhielli stretti (minLegPx = 5px per proteggere lettere minute)
-  const cornerCos = 0.24 - s * 0.36;
+  // Fase 2: rilevazione continua di vertici/occhielli stretti (minLegPx = 5px, cos >= 0.06 anche al 100%)
+  const cornerCos = 0.28 - s * 0.22;
   const corners = _findCornerIndices(prePts, preArc, cornerCos, 5.0);
   const boundaries = [0, ...corners, prePts.length - 1];
 
-  // Tolleranza di fitting graduale da ~0.04 px (post=1) fino a ~1.94 px (post=100)
-  const maxErrorPx = (0.04 + Math.pow(s, 1.45) * 1.90) * scaleComp;
+  // Tolleranza di fitting graduale da ~0.025 px (post=1) fino a ~1.20 px (post=100) per non deformare i caratteri
+  const maxErrorPx = (0.025 + Math.pow(s, 1.55) * 1.175) * scaleComp;
   const errorSq = maxErrorPx * maxErrorPx;
 
   const allCurves = [];

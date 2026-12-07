@@ -1,5 +1,12 @@
 # InkNote Studio — Changelog
 
+## v0.5.7 — 2026-12-07
+- **Riduzione tetto massimo ed estensione sensibilità ai minimi per Stabilizzazione live e Post-Scrittura (`ink-calibration.js`, `stroke-geometry.js`, `post-smoothing.js`, `ios.js`)**:
+  - **Stabilizzazione Live (`1..100`)**: ridotto il range massimo sopra il `60%` per evitare deformazioni e impastamento delle lettere anche al `100%` (`minCutoff` ora da `~47 Hz` a `1.35 Hz` invece di `0.45 Hz`, `beta` minimo `0.020` invece di `0.0048`, `fastSlope` residuo fino al `100%`, `lazyRadius` `0.05..13.5 px / zoom`), allargando la sensibilità fine nella fascia bassa (`1..40%`) e abbassando ulteriormente `baseDeadzone` (`0..0.28 px`), `restDeadzone` iniziale (`~0.001 px` a `1%`, curva Hill `k = 0.15`) e il gradino `minDeadzonePx` su iOS (`ios.js`).
+  - **Post-Gaussiano & Scrittura (`1..100`)**: spostato verso il basso il range di `buildGaussianSmoothedPoints` e `fitHybridGoodNotesStroke` (`Scrittura`) per non deformare i caratteri piccoli: `sigmaArc` ridotto da `14.4 px` a `0.90..8.50 px` (supporto kernel `3.3σ` così anche i tratti radi a `60 Hz` mantengono i vicini attivi), `maxShift` ridotto a `0.02..2.50 px` (invece di `5.80 px`), `blend` contenuto a `<= 0.82`, seconda passata gaussiana spostata oltre `78%`, guardia angoli/cuspidi ristretta su corda di `8 px` (`minLeg > 5 px`) e `fitHybridGoodNotesStroke` con tolleranza `0.025..1.20 px`, pre-pulizia più lieve e `cornerCos >= 0.06` fino al `100%`.
+- **Documentazione & Release `v0.5.7` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:
+  - Aggiornato `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.7` su Web e Desktop Tauri.
+
 ## v0.5.6 — 2026-12-06
 - **Ricalibrazione graduale `0 → 1 → 100` dei filtri Live e Post-Scrittura (`ink-calibration.js`, `stroke-geometry.js`, `post-smoothing.js`)**:
   - **Stabilizzatore Live (`1..100`)**: rimosso il salto iniziale a `live = 1` portando `minCutoff` a partire quasi trasparente (`~31 Hz` a `1%` fino a `0.45 Hz` a `100%`, `beta 1.15 → 0.0048`) e scalando sia `lazyRadius` (`0.15..16.0 px / zoom`) sia `restDeadzone` con curva dolce ad S (Hill, pressoché zero a `live = 1..5`), così `live = 1..15` non mangia più dettagli minuti né angoli di scrittura.

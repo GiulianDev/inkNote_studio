@@ -73,7 +73,7 @@ export const iosProfile = Object.freeze({
     pressureTauMs: 28,
     minDeadzonePx(s) {
       const clamped = _clamp01(s);
-      return clamped >= 0.08 ? 1.15 * Math.min(1, clamped / 0.35) : 0;
+      return clamped > 0.03 ? Math.min(1.0, 1.05 * ((clamped - 0.03) / 0.85)) : 0;
     },
     restDeadzoneMinPx: 1.85,
     holdToleranceMinPx: 10.5

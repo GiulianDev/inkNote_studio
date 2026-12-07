@@ -445,27 +445,28 @@ export function getStabilizerParams(stabilization = 0.30, scale = 1.0, platform 
   const cutoffScale = plat === 'ios' ? 1.35 : (plat === 'android' ? 1.08 : 1.0);
   const t = _clamp01((s - 0.005) / 0.995);
 
-  // Curva unica C-infinito graduale su 1..100: parte quasi trasparente a 1% (~31 Hz) senza alterare i dettagli
-  const minCutoff = 36.0 * Math.pow(0.45 / 36.0, Math.pow(t, 0.65));
-  const beta = 1.15 * Math.pow(0.0048 / 1.15, Math.pow(t, 0.90));
-  const fastSlope = 0.50 * Math.pow(Math.max(0, 1 - t * t), 1.6);
-  const dCutoff = 6.2 - t * 4.7;
+  // Curva unica C-infinito ritarata: sensibilità ampia sul minimo (~47 Hz a 1%) e tetto massimo contenuto (1.35 Hz a 100%)
+  // così l'intera corsa 1..100 resta controllabile e leggibile anche sopra il 60% senza impastare le lettere
+  const minCutoff = 50.0 * Math.pow(1.35 / 50.0, Math.pow(t, 0.78));
+  const beta = 1.45 * Math.pow(0.020 / 1.45, Math.pow(t, 0.90));
+  const fastSlope = 0.012 + 0.54 * Math.pow(Math.max(0, 1 - t * t), 1.95);
+  const dCutoff = 7.0 - t * 4.5;
 
   const isLazy = !!lazyString;
   const lazyRadius = isLazy
-    ? ((0.15 + Math.pow(t, 1.05) * 15.85) / vpScale)
+    ? ((0.05 + Math.pow(t, 1.15) * 13.45) / vpScale)
     : 0;
 
-  const baseDeadzone = Math.pow(t, 1.15) * 0.45;
+  const baseDeadzone = Math.pow(t, 1.45) * 0.28;
   const profileMinDeadzone = typeof stabCfg.minDeadzonePx === 'function'
     ? stabCfg.minDeadzonePx(s)
     : (stabCfg.minDeadzonePx || 0);
-  const deadzone = Math.min(2.0, Math.max(profileMinDeadzone, baseDeadzone) / vpScale);
-  // Anti-tremolio stazionario con curva Hill S-shaped: pressoché nullo a live=1..5, pieno nella fascia 45..100
-  const restMax = Math.min(2.4, Math.max(deadzone, (stabCfg.restDeadzoneMinPx || 1.38) / vpScale));
-  const t16 = Math.pow(t, 1.6);
-  const k16 = Math.pow(0.11, 1.6);
-  const restHill = _clamp01((t16 / (t16 + k16)) * (1 + k16));
+  const deadzone = Math.min(1.4, Math.max(profileMinDeadzone, baseDeadzone) / vpScale);
+  // Anti-tremolio stazionario con curva Hill S-shaped: quasi nullo a live=1..12, graduale fino alla fascia alta
+  const restMax = Math.min(2.1, Math.max(deadzone, (stabCfg.restDeadzoneMinPx || 1.38) / vpScale));
+  const t20 = Math.pow(t, 2.0);
+  const k20 = Math.pow(0.15, 2.0);
+  const restHill = _clamp01((t20 / (t20 + k20)) * (1 + k20));
   const restDeadzone = deadzone + restHill * Math.max(0, restMax - deadzone);
 
   return {

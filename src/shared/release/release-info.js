@@ -2,22 +2,30 @@
 // NON modificare manualmente: viene rigenerato ad ogni `npm run build`.
 
 export const RELEASE_INFO = Object.freeze({
-  "version": "0.5.6",
-  "builtAt": "2026-12-06T15:40:58.365Z",
-  "date": "2026-12-06",
+  "version": "0.5.7",
+  "builtAt": "2026-12-07T08:28:43.159Z",
+  "date": "2026-12-07",
   "currentNotes": [
-    "**Ricalibrazione graduale `0 → 1 → 100` dei filtri Live e Post-Scrittura (`ink-calibration.js`, `stroke-geometry.js`, `post-smoothing.js`)**:",
-    "**Stabilizzatore Live (`1..100`)**: rimosso il salto iniziale a `live = 1` portando `minCutoff` a partire quasi trasparente (`~31 Hz` a `1%` fino a `0.45 Hz` a `100%`, `beta 1.15 → 0.0048`) e scalando sia `lazyRadius` (`0.15..16.0 px / zoom`) sia `restDeadzone` con curva dolce ad S (Hill, pressoché zero a `live = 1..5`), così `live = 1..15` non mangia più dettagli minuti né angoli di scrittura.",
-    "**Filtri Post-Tratto (`1..100`)**: eliminati tutti i pavimenti fissi che alteravano le linee già a `post = 5`:",
-    "`computeCurveWeight` (Catmull-Rom) passa da `0.06` (`post = 1`) a `1.0` anziché saltare subito a `0.86`;",
-    "`buildGaussianSmoothedPoints` e `computeRelaxWeight` partono vicino a zero (`sigmaArc` da `0.6 px`, `blend` da `~3%`, `maxShift` da `0.05 px`);",
-    "`fitHybridGoodNotesStroke` (**Scrittura**) e `fitPolynomialStroke` (**Disegno / Automatico**) rimuovono i minimi fissi su pre-pulizia e tolleranza (`maxErrorPx` da `~0.04 px`, `maxErrThreshold` da `~0.06 px` invece di `1.50 px` fisso), aggiungendo la guardia anti-Runge sul grado Chebyshev sugli span corti (`m <= floor((n-3)/2)`) ed evitando suddivisioni ridondanti sui tratti lineari (`dim = 0`).",
-    "**Documentazione & Release `v0.5.6` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
-    "Aggiornato `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.6` su Web e Desktop Tauri."
+    "**Riduzione tetto massimo ed estensione sensibilità ai minimi per Stabilizzazione live e Post-Scrittura (`ink-calibration.js`, `stroke-geometry.js`, `post-smoothing.js`, `ios.js`)**:",
+    "**Stabilizzazione Live (`1..100`)**: ridotto il range massimo sopra il `60%` per evitare deformazioni e impastamento delle lettere anche al `100%` (`minCutoff` ora da `~47 Hz` a `1.35 Hz` invece di `0.45 Hz`, `beta` minimo `0.020` invece di `0.0048`, `fastSlope` residuo fino al `100%`, `lazyRadius` `0.05..13.5 px / zoom`), allargando la sensibilità fine nella fascia bassa (`1..40%`) e abbassando ulteriormente `baseDeadzone` (`0..0.28 px`), `restDeadzone` iniziale (`~0.001 px` a `1%`, curva Hill `k = 0.15`) e il gradino `minDeadzonePx` su iOS (`ios.js`).",
+    "**Post-Gaussiano & Scrittura (`1..100`)**: spostato verso il basso il range di `buildGaussianSmoothedPoints` e `fitHybridGoodNotesStroke` (`Scrittura`) per non deformare i caratteri piccoli: `sigmaArc` ridotto da `14.4 px` a `0.90..8.50 px` (supporto kernel `3.3σ` così anche i tratti radi a `60 Hz` mantengono i vicini attivi), `maxShift` ridotto a `0.02..2.50 px` (invece di `5.80 px`), `blend` contenuto a `<= 0.82`, seconda passata gaussiana spostata oltre `78%`, guardia angoli/cuspidi ristretta su corda di `8 px` (`minLeg > 5 px`) e `fitHybridGoodNotesStroke` con tolleranza `0.025..1.20 px`, pre-pulizia più lieve e `cornerCos >= 0.06` fino al `100%`.",
+    "**Documentazione & Release `v0.5.7` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+    "Aggiornato `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.7` su Web e Desktop Tauri."
   ],
-  "notesSourceVersion": "0.5.6",
+  "notesSourceVersion": "0.5.7",
   "hasExactChangelog": true,
   "releases": [
+    {
+      "version": "0.5.7",
+      "date": "2026-12-07",
+      "items": [
+        "**Riduzione tetto massimo ed estensione sensibilità ai minimi per Stabilizzazione live e Post-Scrittura (`ink-calibration.js`, `stroke-geometry.js`, `post-smoothing.js`, `ios.js`)**:",
+        "**Stabilizzazione Live (`1..100`)**: ridotto il range massimo sopra il `60%` per evitare deformazioni e impastamento delle lettere anche al `100%` (`minCutoff` ora da `~47 Hz` a `1.35 Hz` invece di `0.45 Hz`, `beta` minimo `0.020` invece di `0.0048`, `fastSlope` residuo fino al `100%`, `lazyRadius` `0.05..13.5 px / zoom`), allargando la sensibilità fine nella fascia bassa (`1..40%`) e abbassando ulteriormente `baseDeadzone` (`0..0.28 px`), `restDeadzone` iniziale (`~0.001 px` a `1%`, curva Hill `k = 0.15`) e il gradino `minDeadzonePx` su iOS (`ios.js`).",
+        "**Post-Gaussiano & Scrittura (`1..100`)**: spostato verso il basso il range di `buildGaussianSmoothedPoints` e `fitHybridGoodNotesStroke` (`Scrittura`) per non deformare i caratteri piccoli: `sigmaArc` ridotto da `14.4 px` a `0.90..8.50 px` (supporto kernel `3.3σ` così anche i tratti radi a `60 Hz` mantengono i vicini attivi), `maxShift` ridotto a `0.02..2.50 px` (invece di `5.80 px`), `blend` contenuto a `<= 0.82`, seconda passata gaussiana spostata oltre `78%`, guardia angoli/cuspidi ristretta su corda di `8 px` (`minLeg > 5 px`) e `fitHybridGoodNotesStroke` con tolleranza `0.025..1.20 px`, pre-pulizia più lieve e `cornerCos >= 0.06` fino al `100%`.",
+        "**Documentazione & Release `v0.5.7` (`ALGORITMO_SCRITTURA.md`, `package.json`, `scripts/sync-release.mjs`)**:",
+        "Aggiornato `ALGORITMO_SCRITTURA.md` e sincronizzata la versione `0.5.7` su Web e Desktop Tauri."
+      ]
+    },
     {
       "version": "0.5.6",
       "date": "2026-12-06",
